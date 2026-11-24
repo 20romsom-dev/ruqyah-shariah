@@ -1,5 +1,19 @@
+import duaManifestRaw from '../data/duaAudioManifest.json';
 import type { BookPageData } from './bookPaginator';
 import { toArabicDigits } from './arabicNumerals';
+import { fnv1aHash } from './textHash';
+
+export interface DuaAudioEntry {
+  url: string;
+  dur: number;
+  endFracs: number[];
+}
+
+const duaManifest = duaManifestRaw as Record<string, DuaAudioEntry>;
+
+export function getDuaAudioEntry(text: string): DuaAudioEntry | undefined {
+  return duaManifest[fnv1aHash(text)];
+}
 
 export interface RecitationSegmentSpan {
   unitDomId: string;
@@ -11,10 +25,11 @@ export interface RecitationSegmentSpan {
 export interface RecitationQueueItem {
   id: string;
   sourceBlockId: string;
-  kind: 'quran_ayah' | 'bismillah' | 'dua_para';
+  kind: 'quran_ayah' | 'bismillah' | 'dua_audio';
   titleLabel: string;
   surahNumber?: number;
   ayahNumber?: number;
+  duaAudioUrl?: string;
   arabicText: string;
   spans: RecitationSegmentSpan[];
   blockFirstIdx: number;
@@ -25,14 +40,19 @@ export interface RecitationQueueItem {
 }
 
 /**
- * Computes relative Tajweed spoken duration weights for each space-separated Arabic word.
+ * Returns exact Neural WordBoundary cumulative end fractions if pre-synthesized in `duaAudioManifest.json`,
+ * or falls back to Tajweed letter/madd/waqf weights for Quranic verses.
  */
 export function computeWordCumulativeFractions(text: string): { words: string[]; endFracs: number[] } {
   const words = text.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return { words: [], endFracs: [] };
 
+  const neuralEntry = getDuaAudioEntry(text);
+  if (neuralEntry && neuralEntry.endFracs.length === words.length) {
+    return { words, endFracs: neuralEntry.endFracs };
+  }
+
   const weights = words.map((w) => {
-    // Strip harakat for base letter count
     const baseLetters = w.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '').length;
     const maddCount = (w.match(/[آاويٰٓ]/g) || []).length;
     const waqfBonus = /[ۖۗۚۛۜ]/.test(w) ? 1.8 : 0;
@@ -49,11 +69,9 @@ export function computeWordCumulativeFractions(text: string): { words: string[];
   return { words, endFracs };
 }
 
-/**
- * Builds the complete ordered recitation queue across all paginated book pages,
- * merging split multi-page segments of the same ayah into multi-span items so
- * page turns happen at the exact mid-ayah or end-of-page boundary.
- */
+export const COLOPHON_PRAYER_TEXT =
+  '«اللَّهُمَّ اجْعَلْهُ نُوراً وَشِفَاءً لَا يُغَادِرُ سَقَماً، وَحِرْزاً حَصِيناً لِكَاتِبِهِ وَقَارِئِهِ وَأَهْلِهِ وَزَوْجِهِ وَذُرِّيَّتِهِ وَسَائِرِ المُسْلِمِينَ، وَآخِرُ دَعْوَانَا أَنِ الحَمْدُ لِلَّهِ رَبِّ العَالَمِينَ.»';
+
 export function buildRecitationQueue(
   pages: BookPageData[],
   includeDuas: boolean
@@ -66,6 +84,37 @@ export function buildRecitationQueue(
       blockFirstIdxMap.set(sourceBlockId, idx);
     }
     return blockFirstIdxMap.get(sourceBlockId)!;
+  };
+
+  const pushDuaTextItem = (
+    unitDomId: string,
+    sourceBlockId: string,
+    titleLabel: string,
+    text: string,
+    pageNumber: number,
+    counter?: { id: string; target: number }
+  ) => {
+    const entry = getDuaAudioEntry(text);
+    const idx = queue.length;
+    const bFirst = registerBlockStart(sourceBlockId, idx);
+    queue.push({
+      id: unitDomId,
+      sourceBlockId,
+      kind: 'dua_audio',
+      titleLabel,
+      duaAudioUrl: entry?.url,
+      arabicText: text,
+      spans: [
+        {
+          unitDomId,
+          pageNumber,
+          startFrac: 0,
+          endFrac: 1,
+        },
+      ],
+      blockFirstIdx: bFirst,
+      counter,
+    });
   };
 
   for (const pg of pages) {
@@ -104,7 +153,6 @@ export function buildRecitationQueue(
               ? { id: slice.counter.id, target: slice.counter.target }
               : undefined;
 
-          // If this segment is a continuation of the exact same ayah from the previous page/segment
           if (
             prevItem &&
             prevItem.kind === 'quran_ayah' &&
@@ -161,7 +209,7 @@ export function buildRecitationQueue(
             id: unitDomId,
             sourceBlockId: slice.sourceBlockId,
             kind: 'quran_ayah',
-            titleLabel: `${slice.surahRef}`,
+            titleLabel: slice.surahRef,
             surahNumber: ar.surah,
             ayahNumber: ar.ayah,
             arabicText: ar.text,
@@ -177,35 +225,65 @@ export function buildRecitationQueue(
             counter: attachedCounter,
           });
         });
+      } else if (includeDuas && slice.kind === 'prose_slice') {
+        slice.items.forEach((it, iIdx) => {
+          pushDuaTextItem(
+            `sync_${slice.key}_item_${iIdx}`,
+            slice.sourceBlockId,
+            slice.title || 'مقدمة وإرشادات الرقية',
+            it.text,
+            pg.pageNumber
+          );
+        });
+      } else if (includeDuas && slice.kind === 'anointing_guide') {
+        slice.zones.forEach((z, zIdx) => {
+          pushDuaTextItem(
+            `sync_${slice.key}_zone_${zIdx}`,
+            slice.sourceBlockId,
+            `${slice.title} • ${z.label}`,
+            z.detail,
+            pg.pageNumber
+          );
+        });
       } else if (includeDuas && slice.kind === 'dua_slice') {
+        const hasNote = Boolean(slice.note);
         slice.paragraphs.forEach((para, pIdx) => {
-          const unitDomId = `sync_${slice.key}_para_${pIdx}`;
-          const idx = queue.length;
-          const bFirst = registerBlockStart(slice.sourceBlockId, idx);
-          const isLastPara = pIdx === slice.paragraphs.length - 1;
+          const isLastUnitOfSlice = !hasNote && pIdx === slice.paragraphs.length - 1;
           const attachedCounter =
-            isLastPara && slice.counter && slice.counter.unit !== 'يوماً'
+            isLastUnitOfSlice && slice.counter && slice.counter.unit !== 'يوماً'
               ? { id: slice.counter.id, target: slice.counter.target }
               : undefined;
-
-          queue.push({
-            id: unitDomId,
-            sourceBlockId: slice.sourceBlockId,
-            kind: 'dua_para',
-            titleLabel: slice.title,
-            arabicText: para,
-            spans: [
-              {
-                unitDomId,
-                pageNumber: pg.pageNumber,
-                startFrac: 0,
-                endFrac: 1,
-              },
-            ],
-            blockFirstIdx: bFirst,
-            counter: attachedCounter,
-          });
+          pushDuaTextItem(
+            `sync_${slice.key}_para_${pIdx}`,
+            slice.sourceBlockId,
+            slice.title,
+            para,
+            pg.pageNumber,
+            attachedCounter
+          );
         });
+        if (slice.note) {
+          const attachedCounter =
+            slice.counter && slice.counter.unit !== 'يوماً'
+              ? { id: slice.counter.id, target: slice.counter.target }
+              : undefined;
+          pushDuaTextItem(
+            `sync_${slice.key}_note`,
+            slice.sourceBlockId,
+            `${slice.title} • فائدة تطبيقية`,
+            slice.note,
+            pg.pageNumber,
+            attachedCounter
+          );
+        }
+      } else if (includeDuas && slice.kind === 'colophon_seal') {
+        pushDuaTextItem(
+          `sync_${slice.key}_prayer`,
+          slice.sourceBlockId,
+          'دعاء ختام الكتاب',
+          COLOPHON_PRAYER_TEXT,
+          pg.pageNumber
+        );
       }
     }
   }

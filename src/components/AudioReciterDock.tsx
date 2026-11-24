@@ -10,6 +10,7 @@ import {
   Loader2,
   X,
   Sparkles,
+  Power,
 } from 'lucide-react';
 import { RECITERS } from '../data/reciters';
 import type { ReciterInfo } from '../data/reciters';
@@ -25,6 +26,7 @@ interface AudioReciterDockProps {
   onToggleRepeatByCounter: () => void;
   includeDuas: boolean;
   onToggleIncludeDuas: () => void;
+  onDisableListening: () => void;
   progressFillRef: React.RefObject<HTMLDivElement | null>;
   onTogglePlay: () => void;
   onSkipNext: () => void;
@@ -42,6 +44,7 @@ export const AudioReciterDock: React.FC<AudioReciterDockProps> = React.memo(
     onToggleRepeatByCounter,
     includeDuas,
     onToggleIncludeDuas,
+    onDisableListening,
     progressFillRef,
     onTogglePlay,
     onSkipNext,
@@ -49,13 +52,17 @@ export const AudioReciterDock: React.FC<AudioReciterDockProps> = React.memo(
   }) => {
     const [pickerOpen, setPickerOpen] = useState(false);
 
+    const isDuaVoice = currentItem?.kind === 'dua_audio';
+    const voiceHeaderLabel = isDuaVoice
+      ? `${reciter.shortName} • نُطْقُ الأَدْعِيَةِ الفَصِيح`
+      : reciter.shortName;
+
     return (
       <>
         <div
           className={`reciter-audio-dock ${isPlaying ? 'is-dock-playing' : ''}`}
           onPointerDown={(e) => e.stopPropagation()}
         >
-          {/* Synchronized Live Progress Hairline */}
           <div className="dock-progress-track" aria-hidden="true">
             <div ref={progressFillRef} className="dock-progress-fill" />
           </div>
@@ -66,28 +73,28 @@ export const AudioReciterDock: React.FC<AudioReciterDockProps> = React.memo(
             id="btn-open-reciter-picker"
             className="dock-sheikh-btn"
             onClick={() => setPickerOpen(true)}
-            title="اختيار القارئ / الشيخ"
+            title="اختيار القارئ وإعدادات تلاوة السور والأدعية"
           >
             <span className="sheikh-mic-badge">
               <Mic2 size={14} />
             </span>
             <span className="sheikh-meta">
-              <span className="sheikh-name">{reciter.shortName}</span>
+              <span className="sheikh-name">{voiceHeaderLabel}</span>
               <span className="sheikh-now-playing">
-                {currentItem ? currentItem.titleLabel : 'اضغط للتلاوة المتزامنة ✦'}
+                {currentItem ? currentItem.titleLabel : 'اضغط للتلاوة والأدعية المتزامنة ✦'}
               </span>
             </span>
           </button>
 
-          {/* Center: Play / Pause / Skip Controls */}
+          {/* Center: Transport Controls */}
           <div className="dock-transport-group">
             <button
               type="button"
               id="btn-audio-prev"
               className="dock-icon-btn"
               onClick={onSkipPrev}
-              title="الآية السابقة"
-              aria-label="الآية السابقة"
+              title="المقطع السابق"
+              aria-label="المقطع السابق"
             >
               <SkipForward size={15} />
             </button>
@@ -97,14 +104,14 @@ export const AudioReciterDock: React.FC<AudioReciterDockProps> = React.memo(
               id="btn-audio-play-pause"
               className={`dock-play-btn ${isPlaying ? 'playing' : ''}`}
               onClick={onTogglePlay}
-              aria-label={isPlaying ? 'إيقاف مؤقت' : 'استماع للرقية'}
+              aria-label={isPlaying ? 'إيقاف مؤقت' : 'تشغيل الرقية المتزامنة'}
             >
               {isLoadingAudio ? (
-                <Loader2 size={18} className="spin-icon" />
+                <Loader2 size={17} className="spin-icon" />
               ) : isPlaying ? (
-                <Pause size={18} />
+                <Pause size={17} />
               ) : (
-                <Play size={18} />
+                <Play size={17} />
               )}
               <span className="play-btn-label">{isPlaying ? 'إيقاف' : 'استماع'}</span>
             </button>
@@ -114,31 +121,44 @@ export const AudioReciterDock: React.FC<AudioReciterDockProps> = React.memo(
               id="btn-audio-next"
               className="dock-icon-btn"
               onClick={onSkipNext}
-              title="الآية التالية"
-              aria-label="الآية التالية"
+              title="المقطع التالي"
+              aria-label="المقطع التالي"
             >
               <SkipBack size={15} />
             </button>
           </div>
 
-          {/* Left: Repeat-by-Counter Mode Toggle */}
-          <button
-            type="button"
-            id="btn-toggle-repeat-counter"
-            className={`dock-mode-btn ${repeatByCounter ? 'is-active-mode' : ''}`}
-            onClick={onToggleRepeatByCounter}
-            title={
-              repeatByCounter
-                ? 'التكرار التلقائي حسب عداد الرقية (مُفعّل)'
-                : 'تلاوة متصلة بدون تكرار الآية (اضغط لتفعيل تكرار العداد)'
-            }
-          >
-            <Repeat size={14} />
-            <span className="mode-btn-text">{repeatByCounter ? 'تكرار العداد' : '١× متصل'}</span>
-          </button>
+          {/* Left: Repeat-by-Counter + Disable Listening Button */}
+          <div className="dock-left-actions">
+            <button
+              type="button"
+              id="btn-toggle-repeat-counter"
+              className={`dock-mode-btn ${repeatByCounter ? 'is-active-mode' : ''}`}
+              onClick={onToggleRepeatByCounter}
+              title={
+                repeatByCounter
+                  ? 'التكرار التلقائي حسب عداد الرقية (مُفعّل)'
+                  : 'تلاوة متصلة (اضغط لتفعيل تكرار العداد تلقائياً)'
+              }
+            >
+              <Repeat size={13} />
+              <span className="mode-btn-text">{repeatByCounter ? 'تكرار العداد' : '١× متصل'}</span>
+            </button>
+
+            <button
+              type="button"
+              id="btn-dock-disable-listening"
+              className="dock-power-off-btn"
+              onClick={onDisableListening}
+              title="تعطيل وضع الاستماع وإخفاء المشغّل"
+              aria-label="تعطيل وضع الاستماع"
+            >
+              <Power size={14} />
+            </button>
+          </div>
         </div>
 
-        {/* Sheikh Picker Modal */}
+        {/* Sheikh & Supplication Voice Settings Modal */}
         {pickerOpen && (
           <div
             className="toc-backdrop"
@@ -146,14 +166,14 @@ export const AudioReciterDock: React.FC<AudioReciterDockProps> = React.memo(
             onPointerDown={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
-            aria-label="اختيار قارئ الرقية الشرعية"
+            aria-label="اختيار قارئ الرقية الشرعية والأدعية"
           >
             <div className="toc-sheet reciter-sheet" onClick={(e) => e.stopPropagation()}>
               <header className="toc-header">
                 <div className="toc-title-row">
                   <div className="toc-heading-group">
                     <Mic2 size={19} className="gold-icon" />
-                    <h2>اخْتَرْ قَارِئَ الرُّقْيَةِ الشَّرْعِيَّةِ</h2>
+                    <h2>قُرَّاءُ الرُّقْيَةِ وَنُطْقُ الأَدْعِيَةِ</h2>
                   </div>
                   <button
                     type="button"
@@ -171,14 +191,14 @@ export const AudioReciterDock: React.FC<AudioReciterDockProps> = React.memo(
                     className={`reciter-opt-chip ${includeDuas ? 'active' : ''}`}
                     onClick={onToggleIncludeDuas}
                   >
-                    {includeDuas ? '✓ شامل السور والأدعية' : 'السور والآيات القرآنية فقط'}
+                    {includeDuas ? '✓ شامل السور والأدعية كاملةً بحذافيرها' : 'السور والآيات القرآنية فقط'}
                   </button>
                   <button
                     type="button"
                     className={`reciter-opt-chip ${repeatByCounter ? 'active' : ''}`}
                     onClick={onToggleRepeatByCounter}
                   >
-                    {repeatByCounter ? '✓ تكرار تلقائي بعدد المرات (٧×)' : 'قراءة السورة مرة واحدة متصلة'}
+                    {repeatByCounter ? '✓ تكرار تلقائي بعدد المرات (٧×)' : 'تلاوة متصلة (مرة واحدة)'}
                   </button>
                 </div>
               </header>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Volume2 } from 'lucide-react';
 import type { RenderedSlice } from '../utils/bookPaginator';
+import { COLOPHON_PRAYER_TEXT } from '../utils/recitationQueue';
 import { toArabicDigits } from '../utils/arabicNumerals';
 import { TapCountdown } from './TapCountdown';
 import { SynchronizedWords } from './SynchronizedWords';
@@ -9,6 +10,7 @@ interface SliceRendererProps {
   slice: RenderedSlice;
   totalPages: number;
   counters: Record<string, number>;
+  listeningEnabled: boolean;
   activeUnitDomId: string | null;
   onClickPlayUnit?: (unitDomId: string) => void;
   onDecrementCounter: (id: string, target: number) => void;
@@ -20,6 +22,7 @@ export const SliceRenderer: React.FC<SliceRendererProps> = React.memo(
     slice,
     totalPages,
     counters,
+    listeningEnabled,
     activeUnitDomId,
     onClickPlayUnit,
     onDecrementCounter,
@@ -27,6 +30,8 @@ export const SliceRenderer: React.FC<SliceRendererProps> = React.memo(
   }) => {
     const getRemaining = (id: string, target: number) =>
       counters[id] !== undefined ? counters[id] : target;
+
+    const clickPlay = listeningEnabled ? onClickPlayUnit : undefined;
 
     switch (slice.kind) {
       case 'chapter_plate':
@@ -59,9 +64,14 @@ export const SliceRenderer: React.FC<SliceRendererProps> = React.memo(
           </div>
         );
 
-      case 'prose_slice':
+      case 'prose_slice': {
+        const firstItemId = `sync_${slice.key}_item_0`;
+        const isProseActive =
+          listeningEnabled &&
+          slice.items.some((_, idx) => activeUnitDomId === `sync_${slice.key}_item_${idx}`);
+
         return (
-          <div className={`prose-card prose-${slice.variant}`}>
+          <div className={`prose-card prose-${slice.variant} ${isProseActive ? 'is-block-reciting' : ''}`}>
             {slice.title && (
               <div className="prose-card-header">
                 <span className="prose-ornament" aria-hidden="true">
@@ -70,42 +80,102 @@ export const SliceRenderer: React.FC<SliceRendererProps> = React.memo(
                 <h3 className="prose-card-title">
                   {slice.isContinuation ? `تَتِمَّةٌ: ${slice.title}` : slice.title}
                 </h3>
+                {listeningEnabled && slice.items.length > 0 && (
+                  <button
+                    type="button"
+                    className="inline-listen-chip dua-listen-chip"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      clickPlay?.(firstItemId);
+                    }}
+                    title="استماع للنص كاملاً"
+                  >
+                    <Volume2 size={11} />
+                    <span>استماع</span>
+                  </button>
+                )}
               </div>
             )}
             <div className="prose-card-body">
-              {slice.items.map((item, i) =>
-                item.type === 'p' ? (
+              {slice.items.map((item, i) => {
+                const uId = `sync_${slice.key}_item_${i}`;
+                return item.type === 'p' ? (
                   <p key={i} className="prose-para">
-                    {item.text}
+                    <SynchronizedWords
+                      unitDomId={uId}
+                      text={item.text}
+                      isActive={listeningEnabled && activeUnitDomId === uId}
+                      onClickStart={clickPlay}
+                    />
                   </p>
                 ) : (
                   <div key={i} className="prose-bullet">
                     <span className="bullet-diamond" aria-hidden="true">
                       ❖
                     </span>
-                    <span>{item.text}</span>
+                    <span>
+                      <SynchronizedWords
+                        unitDomId={uId}
+                        text={item.text}
+                        isActive={listeningEnabled && activeUnitDomId === uId}
+                        onClickStart={clickPlay}
+                      />
+                    </span>
                   </div>
-                )
-              )}
+                );
+              })}
             </div>
           </div>
         );
+      }
 
-      case 'anointing_guide':
+      case 'anointing_guide': {
+        const firstZoneId = `sync_${slice.key}_zone_0`;
+        const isGuideActive =
+          listeningEnabled &&
+          slice.zones.some((_, idx) => activeUnitDomId === `sync_${slice.key}_zone_${idx}`);
+
         return (
-          <div className="anointing-card">
+          <div className={`anointing-card ${isGuideActive ? 'is-block-reciting' : ''}`}>
             <div className="anointing-header">
-              <span className="anointing-badge">✦ دَلِيلُ التَّطْبِيقِ اللَّيْلِيِّ المُصَوَّرِ ✦</span>
+              <div className="dua-header-row" style={{ justifyContent: 'center', gap: '8px' }}>
+                <span className="anointing-badge">✦ دَلِيلُ التَّطْبِيقِ اللَّيْلِيِّ المُصَوَّرِ ✦</span>
+                {listeningEnabled && slice.zones.length > 0 && (
+                  <button
+                    type="button"
+                    className="inline-listen-chip dua-listen-chip"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      clickPlay?.(firstZoneId);
+                    }}
+                  >
+                    <Volume2 size={11} />
+                    <span>استماع</span>
+                  </button>
+                )}
+              </div>
               <h3 className="anointing-title">{slice.title}</h3>
               {slice.subtitle && <p className="anointing-sub">{slice.subtitle}</p>}
             </div>
             <div className="anointing-zones">
-              {slice.zones.map((z, idx) => (
-                <div key={idx} className="anointing-zone-row">
-                  <div className="zone-label">{z.label}</div>
-                  <div className="zone-detail">{z.detail}</div>
-                </div>
-              ))}
+              {slice.zones.map((z, idx) => {
+                const uId = `sync_${slice.key}_zone_${idx}`;
+                return (
+                  <div key={idx} className="anointing-zone-row">
+                    <div className="zone-label">{z.label}</div>
+                    <div className="zone-detail">
+                      <SynchronizedWords
+                        unitDomId={uId}
+                        text={z.detail}
+                        isActive={listeningEnabled && activeUnitDomId === uId}
+                        onClickStart={clickPlay}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
             {slice.surahBadges.length > 0 && (
               <div className="anointing-surahs-bar">
@@ -119,30 +189,35 @@ export const SliceRenderer: React.FC<SliceRendererProps> = React.memo(
             )}
           </div>
         );
+      }
 
       case 'ayah_card': {
         const firstRefId = `sync_${slice.key}_ref_0`;
-        const isCardReciting = slice.ayahRefs.some(
-          (_, rIdx) => activeUnitDomId === `sync_${slice.key}_ref_${rIdx}`
-        );
+        const isCardReciting =
+          listeningEnabled &&
+          slice.ayahRefs.some((_, rIdx) => activeUnitDomId === `sync_${slice.key}_ref_${rIdx}`);
 
         return (
           <div className={`ayah-card ${isCardReciting ? 'is-block-reciting' : ''}`}>
             <div className="ayah-card-top">
               <span className="ayah-ref-pill">۞ {slice.surahRef}</span>
-              <button
-                type="button"
-                className="inline-listen-chip"
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onClickPlayUnit?.(firstRefId);
-                }}
-                title="استماع لهذه الآية بصوت الشيخ"
-              >
-                <Volume2 size={12} />
-                <span>{slice.themeBadge}</span>
-              </button>
+              {listeningEnabled ? (
+                <button
+                  type="button"
+                  className="inline-listen-chip"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    clickPlay?.(firstRefId);
+                  }}
+                  title="استماع لهذه الآية بصوت الشيخ"
+                >
+                  <Volume2 size={12} />
+                  <span>{slice.themeBadge}</span>
+                </button>
+              ) : (
+                <span className="ayah-theme-static">{slice.themeBadge}</span>
+              )}
             </div>
             <div className="ayah-card-verse">
               {slice.ayahRefs.map((ar, rIdx) => {
@@ -152,9 +227,9 @@ export const SliceRenderer: React.FC<SliceRendererProps> = React.memo(
                     key={uId}
                     unitDomId={uId}
                     text={ar.text}
-                    isActive={activeUnitDomId === uId}
+                    isActive={listeningEnabled && activeUnitDomId === uId}
                     trailingMarker={`﴿${toArabicDigits(ar.ayah)}﴾`}
-                    onClickStart={onClickPlayUnit}
+                    onClickStart={clickPlay}
                   />
                 );
               })}
@@ -176,9 +251,11 @@ export const SliceRenderer: React.FC<SliceRendererProps> = React.memo(
 
       case 'dua_slice': {
         const firstParaId = `sync_${slice.key}_para_0`;
-        const isDuaActive = slice.paragraphs.some(
-          (_, pIdx) => activeUnitDomId === `sync_${slice.key}_para_${pIdx}`
-        );
+        const noteId = `sync_${slice.key}_note`;
+        const isDuaActive =
+          listeningEnabled &&
+          (activeUnitDomId === noteId ||
+            slice.paragraphs.some((_, pIdx) => activeUnitDomId === `sync_${slice.key}_para_${pIdx}`));
 
         return (
           <div className={`dua-card dua-${slice.variant} ${isDuaActive ? 'is-block-reciting' : ''}`}>
@@ -187,19 +264,21 @@ export const SliceRenderer: React.FC<SliceRendererProps> = React.memo(
                 <span className="dua-badge">
                   {slice.isContinuation ? `تَتِمَّةٌ • ${slice.badge}` : `✦ ${slice.badge}`}
                 </span>
-                <button
-                  type="button"
-                  className="inline-listen-chip dua-listen-chip"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onClickPlayUnit?.(firstParaId);
-                  }}
-                  title="قراءة متزامنة للدعاء"
-                >
-                  <Volume2 size={11} />
-                  <span>قراءة</span>
-                </button>
+                {listeningEnabled && (
+                  <button
+                    type="button"
+                    className="inline-listen-chip dua-listen-chip"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      clickPlay?.(firstParaId);
+                    }}
+                    title="استماع للدعاء بصوت خاشع متزامن"
+                  >
+                    <Volume2 size={11} />
+                    <span>استماع للدعاء</span>
+                  </button>
+                )}
               </div>
               {!slice.isContinuation && <h3 className="dua-title">{slice.title}</h3>}
             </div>
@@ -211,14 +290,24 @@ export const SliceRenderer: React.FC<SliceRendererProps> = React.memo(
                     <SynchronizedWords
                       unitDomId={uId}
                       text={p}
-                      isActive={activeUnitDomId === uId}
-                      onClickStart={onClickPlayUnit}
+                      isActive={listeningEnabled && activeUnitDomId === uId}
+                      onClickStart={clickPlay}
                     />
                   </p>
                 );
               })}
             </div>
-            {slice.note && <div className="dua-note-box">❖ {slice.note}</div>}
+            {slice.note && (
+              <div className="dua-note-box">
+                ❖{' '}
+                <SynchronizedWords
+                  unitDomId={noteId}
+                  text={slice.note}
+                  isActive={listeningEnabled && activeUnitDomId === noteId}
+                  onClickStart={clickPlay}
+                />
+              </div>
+            )}
             {slice.counter && (
               <TapCountdown
                 id={slice.counter.id}
@@ -240,8 +329,9 @@ export const SliceRenderer: React.FC<SliceRendererProps> = React.memo(
           ? bismillahId
           : `sync_${slice.key}_seg_${slice.segments[0]?.segIndex ?? 0}`;
         const isSurahReciting =
-          activeUnitDomId === bismillahId ||
-          slice.segments.some((sg) => activeUnitDomId === `sync_${slice.key}_seg_${sg.segIndex}`);
+          listeningEnabled &&
+          (activeUnitDomId === bismillahId ||
+            slice.segments.some((sg) => activeUnitDomId === `sync_${slice.key}_seg_${sg.segIndex}`));
 
         return (
           <div className={`surah-slice-box ${isSurahReciting ? 'is-block-reciting' : ''}`}>
@@ -251,19 +341,23 @@ export const SliceRenderer: React.FC<SliceRendererProps> = React.memo(
                   <div className="surah-purpose-ribbon">{slice.purposeBadge}</div>
                 )}
                 <div className="surah-cartouche">
-                  <button
-                    type="button"
-                    className="surah-play-badge-btn"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onClickPlayUnit?.(firstPlayableId);
-                    }}
-                    title="استماع للسورة بصوت الشيخ"
-                  >
-                    <Volume2 size={13} />
-                    <span>تلاوة</span>
-                  </button>
+                  {listeningEnabled ? (
+                    <button
+                      type="button"
+                      className="surah-play-badge-btn"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        clickPlay?.(firstPlayableId);
+                      }}
+                      title="استماع للسورة بصوت الشيخ"
+                    >
+                      <Volume2 size={13} />
+                      <span>تلاوة</span>
+                    </button>
+                  ) : (
+                    <span className="cartouche-meta">﴿ {toArabicDigits(slice.surahNumber)} ﴾</span>
+                  )}
                   <h3 className="cartouche-name">{slice.surahName}</h3>
                   <span className="cartouche-meta">{slice.ayahCountLabel}</span>
                 </div>
@@ -272,8 +366,8 @@ export const SliceRenderer: React.FC<SliceRendererProps> = React.memo(
                     <SynchronizedWords
                       unitDomId={bismillahId}
                       text="بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ"
-                      isActive={activeUnitDomId === bismillahId}
-                      onClickStart={onClickPlayUnit}
+                      isActive={listeningEnabled && activeUnitDomId === bismillahId}
+                      onClickStart={clickPlay}
                     />
                   </div>
                 )}
@@ -296,12 +390,12 @@ export const SliceRenderer: React.FC<SliceRendererProps> = React.memo(
                     key={uId}
                     unitDomId={uId}
                     text={seg.text}
-                    isActive={activeUnitDomId === uId}
+                    isActive={listeningEnabled && activeUnitDomId === uId}
                     trailingMarker={
                       seg.showEndMarker ? `﴿${toArabicDigits(seg.ayahNum)}﴾` : undefined
                     }
                     className={`ayah-inline-seg ${seg.isHighlighted ? 'ayah-highlighted' : ''}`}
-                    onClickStart={onClickPlayUnit}
+                    onClickStart={clickPlay}
                   />
                 );
               })}
@@ -324,7 +418,8 @@ export const SliceRenderer: React.FC<SliceRendererProps> = React.memo(
         );
       }
 
-      case 'colophon_seal':
+      case 'colophon_seal': {
+        const prayerId = `sync_${slice.key}_prayer`;
         return (
           <div className="colophon-seal-card">
             <div className="colophon-rosette" aria-hidden="true">
@@ -339,13 +434,17 @@ export const SliceRenderer: React.FC<SliceRendererProps> = React.memo(
               <strong>{toArabicDigits(totalPages)} صَفْحَةً</strong> مُتَوَازِنَةً مَضْبُوطَةً.
             </p>
             <div className="colophon-prayer">
-              «اللَّهُمَّ اجْعَلْهُ نُوراً وَشِفَاءً لَا يُغَادِرُ سَقَماً، وَحِرْزاً حَصِيناً
-              لِكَاتِبِهِ وَقَارِئِهِ وَأَهْلِهِ وَزَوْجِهِ وَذُرِّيَّتِهِ وَسَائِرِ المُسْلِمِينَ،
-              وَآخِرُ دَعْوَانَا أَنِ الحَمْدُ لِلَّهِ رَبِّ العَالَمِينَ.»
+              <SynchronizedWords
+                unitDomId={prayerId}
+                text={COLOPHON_PRAYER_TEXT}
+                isActive={listeningEnabled && activeUnitDomId === prayerId}
+                onClickStart={clickPlay}
+              />
             </div>
             <div className="colophon-ornament-line">✦ ✧ ۞ ✧ ✦</div>
           </div>
         );
+      }
     }
   }
 );

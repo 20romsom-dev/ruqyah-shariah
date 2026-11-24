@@ -9,6 +9,7 @@ import {
   Plus,
   Minus,
   Download,
+  Headphones,
 } from 'lucide-react';
 import { BOOK_BLOCKS } from './data/bookContent';
 import { buildBalancedPages } from './utils/bookPaginator';
@@ -28,6 +29,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 const COUNTERS_STORAGE_KEY = 'ruqyah_book_counters_v1';
+const LISTENING_MODE_KEY = 'ruqyah_listening_enabled_v1';
 
 export function App() {
   const [viewport, setViewport] = useState(() => ({
@@ -38,11 +40,13 @@ export function App() {
   const [modeOverride, setModeOverride] = useState<'auto' | 'single' | 'spread'>('auto');
   const [fontScale, setFontScale] = useState<number>(1);
   const [soundOn, setSoundOn] = useState<boolean>(() => soundEngine.enabled);
+  const [listeningEnabled, setListeningEnabled] = useState<boolean>(() => {
+    const saved = localStorage.getItem(LISTENING_MODE_KEY);
+    return saved !== null ? saved !== 'false' : true;
+  });
   const [tocOpen, setTocOpen] = useState<boolean>(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
-  // Cache measured DOM metrics by (innerW, fontScale) so BookMeasurer UNMOUNTS completely
-  // after 1 frame (~15ms), dropping live DOM nodes by 98.5%!
   const metricsCacheRef = useRef<Map<string, MeasuredBlockMetrics>>(new Map());
   const [measuredKey, setMeasuredKey] = useState<string>('');
 
@@ -71,7 +75,14 @@ export function App() {
     }
   }, [counters]);
 
-  // Debounced resize/orientation handler so device rotation is silky-smooth
+  const toggleListeningEnabled = useCallback((nextVal?: boolean) => {
+    setListeningEnabled((prev) => {
+      const next = nextVal !== undefined ? nextVal : !prev;
+      localStorage.setItem(LISTENING_MODE_KEY, String(next));
+      return next;
+    });
+  }, []);
+
   useEffect(() => {
     let timer: number | null = null;
     const onResize = () => {
@@ -103,8 +114,8 @@ export function App() {
 
   const layout = useMemo(() => {
     const compactLandscape = viewport.h < 480;
-    const topBarH = compactLandscape ? 38 : 48;
-    const audioDockH = compactLandscape ? 42 : 54;
+    const topBarH = compactLandscape ? 38 : 46;
+    const audioDockH = listeningEnabled ? (compactLandscape ? 42 : 52) : 6;
     const stageMarginY = compactLandscape ? 8 : 16;
     const availH = Math.max(230, viewport.h - topBarH - audioDockH - stageMarginY);
 
@@ -119,7 +130,7 @@ export function App() {
       leafH = compactLandscape ? availH : Math.min(availH, Math.floor(leafW * 1.46));
     } else {
       const maxSingleW = Math.min(viewport.w - 18, 560);
-      leafH = Math.min(availH, 850);
+      leafH = Math.min(availH, 860);
       leafW = Math.max(260, Math.min(maxSingleW, Math.floor(leafH * 0.76)));
     }
 
@@ -146,7 +157,7 @@ export function App() {
       innerH,
       effectiveFontScale,
     };
-  }, [viewport.w, viewport.h, isTwoPage, fontScale]);
+  }, [viewport.w, viewport.h, isTwoPage, fontScale, listeningEnabled]);
 
   const currentMeasureKey = `${layout.innerW}_${layout.effectiveFontScale}`;
   const cachedMetrics = metricsCacheRef.current.get(currentMeasureKey) || null;
@@ -212,7 +223,6 @@ export function App() {
     [maxPosition, isTwoPage, pages]
   );
 
-  // Visible 1-based page numbers right now
   const visiblePageNumbers = useMemo(() => {
     if (position <= 0 || position >= maxPosition) return [];
     if (isTwoPage) {
@@ -238,7 +248,6 @@ export function App() {
     setCounters({});
   }, []);
 
-  // Automatic 3D page turner triggered when synchronized audio moves to another page!
   const positionLatestRef = useRef(position);
   positionLatestRef.current = position;
 
@@ -259,6 +268,7 @@ export function App() {
   );
 
   const player = useRecitationPlayer({
+    listeningEnabled,
     pages,
     visiblePageNumbers,
     countersRef,
@@ -315,7 +325,6 @@ export function App() {
         } as React.CSSProperties
       }
     >
-      {/* Transient 1-Frame Measurer: unmounts immediately once cached! */}
       {!cachedMetrics && (
         <BookMeasurer
           blocks={BOOK_BLOCKS}
@@ -339,11 +348,27 @@ export function App() {
             <span className="btn-label-hide-xs">الفِهْرِس</span>
           </button>
 
+          {/* Master Enable / Disable Listening Mode Button */}
+          <button
+            type="button"
+            id="btn-toggle-listening-mode"
+            className={`topbar-btn listening-master-toggle ${listeningEnabled ? 'is-enabled' : 'is-disabled'}`}
+            onClick={() => toggleListeningEnabled()}
+            title={
+              listeningEnabled
+                ? 'وضع الاستماع المتزامن مُفعّل (اضغط للتعطيل)'
+                : 'وضع الاستماع مُعطّل (اضغط لتفعيل الاستماع المتزامن)'
+            }
+          >
+            <Headphones size={15} />
+            <span>{listeningEnabled ? 'الاسْتِمَاع: مُفَعَّل' : 'الاسْتِمَاع: مُعَطَّل'}</span>
+          </button>
+
           {position > 0 && (
             <button
               type="button"
               id="btn-go-cover"
-              className="topbar-btn"
+              className="topbar-btn btn-label-hide-sm"
               onClick={() => {
                 soundEngine.playPageFlip('prev', true);
                 handlePositionChange(0);
@@ -351,7 +376,7 @@ export function App() {
               title="العودة للغلاف"
             >
               <BookOpen size={15} />
-              <span className="btn-label-hide-sm">الغِلَاف</span>
+              <span>الغِلَاف</span>
             </button>
           )}
         </div>
@@ -408,8 +433,8 @@ export function App() {
             id="btn-toggle-sound"
             className="topbar-icon-btn"
             onClick={toggleSound}
-            title={soundOn ? 'كتم صوت تقليب الصفحات' : 'تشغيل صوت تقليب الصفحات'}
-            aria-label="تبديل الصوت"
+            title={soundOn ? 'كتم صوت تقليب الورق' : 'تشغيل صوت تقليب الورق'}
+            aria-label="تبديل صوت التقليب"
           >
             {soundOn ? <Volume2 size={15} /> : <VolumeX size={15} />}
           </button>
@@ -452,6 +477,7 @@ export function App() {
           maxPosition={maxPosition}
           onChangePosition={handlePositionChange}
           counters={counters}
+          listeningEnabled={listeningEnabled}
           activeUnitDomId={player.activeUnitDomId}
           onClickPlayUnit={player.playFromUnitDomId}
           onDecrementCounter={handleDecrementCounter}
@@ -461,24 +487,27 @@ export function App() {
         />
       </main>
 
-      {/* Bottom Synchronized Reciter & Ruqyah Audio Dock */}
-      <footer className="sanctuary-audio-footer">
-        <AudioReciterDock
-          reciter={player.reciter}
-          onChangeReciter={player.changeReciter}
-          isPlaying={player.isPlaying}
-          isLoadingAudio={player.isLoadingAudio}
-          currentItem={player.currentItem}
-          repeatByCounter={player.repeatByCounter}
-          onToggleRepeatByCounter={() => player.setRepeatByCounter((v) => !v)}
-          includeDuas={player.includeDuas}
-          onToggleIncludeDuas={() => player.setIncludeDuas((v) => !v)}
-          progressFillRef={player.progressFillRef}
-          onTogglePlay={player.togglePlayPause}
-          onSkipNext={player.skipNextItem}
-          onSkipPrev={player.skipPrevItem}
-        />
-      </footer>
+      {/* Bottom Synchronized Reciter & Ruqyah Audio Dock (only shown when Listening Mode is ENABLED!) */}
+      {listeningEnabled && (
+        <footer className="sanctuary-audio-footer">
+          <AudioReciterDock
+            reciter={player.reciter}
+            onChangeReciter={player.changeReciter}
+            isPlaying={player.isPlaying}
+            isLoadingAudio={player.isLoadingAudio}
+            currentItem={player.currentItem}
+            repeatByCounter={player.repeatByCounter}
+            onToggleRepeatByCounter={() => player.setRepeatByCounter((v) => !v)}
+            includeDuas={player.includeDuas}
+            onToggleIncludeDuas={() => player.setIncludeDuas((v) => !v)}
+            onDisableListening={() => toggleListeningEnabled(false)}
+            progressFillRef={player.progressFillRef}
+            onTogglePlay={player.togglePlayPause}
+            onSkipNext={player.skipNextItem}
+            onSkipPrev={player.skipPrevItem}
+          />
+        </footer>
+      )}
 
       <TocModal
         open={tocOpen}

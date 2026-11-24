@@ -8,14 +8,26 @@ import { updateSynchronizedWordsDOM } from '../components/SynchronizedWords';
 import { soundEngine } from '../utils/soundEngine';
 
 interface UseRecitationPlayerOptions {
+  listeningEnabled: boolean;
   pages: BookPageData[];
-  visiblePageNumbers: number[]; // e.g. [5] in 1-page mode or [5, 6] in 2-page spread mode
+  visiblePageNumbers: number[];
   countersRef: React.MutableRefObject<Record<string, number>>;
   onDecrementCounter: (id: string, target: number) => void;
   onEnsurePageVisible: (pageNumber1Based: number) => void;
 }
 
+function resolveItemAudioUrl(item: RecitationQueueItem, reciterFolder: string): string | null {
+  if ((item.kind === 'quran_ayah' || item.kind === 'bismillah') && item.surahNumber && item.ayahNumber) {
+    return buildAyahAudioUrl(reciterFolder, item.surahNumber, item.ayahNumber);
+  }
+  if (item.kind === 'dua_audio' && item.duaAudioUrl) {
+    return item.duaAudioUrl;
+  }
+  return null;
+}
+
 export function useRecitationPlayer({
+  listeningEnabled,
   pages,
   visiblePageNumbers,
   countersRef,
@@ -36,15 +48,17 @@ export function useRecitationPlayer({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const preloadAudioRef = useRef<HTMLAudioElement | null>(null);
   const rafRef = useRef<number | null>(null);
-  const duaTimerRef = useRef<number | null>(null);
+  const fallbackTimerRef = useRef<number | null>(null);
   const activeUnitRef = useRef<string | null>(null);
   const isPlayingRef = useRef<boolean>(false);
   const currentIdxRef = useRef<number>(-1);
   const repeatByCounterRef = useRef<boolean>(repeatByCounter);
+  const listeningEnabledRef = useRef<boolean>(listeningEnabled);
 
   repeatByCounterRef.current = repeatByCounter;
   isPlayingRef.current = isPlaying;
   currentIdxRef.current = currentIdx;
+  listeningEnabledRef.current = listeningEnabled;
 
   const reciter: ReciterInfo = useMemo(
     () => RECITERS.find((r) => r.id === reciterId) || RECITERS[0],
@@ -72,16 +86,9 @@ export function useRecitationPlayer({
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
-    if (duaTimerRef.current !== null) {
-      window.clearInterval(duaTimerRef.current);
-      duaTimerRef.current = null;
-    }
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        // ignore
-      }
+    if (fallbackTimerRef.current !== null) {
+      window.clearInterval(fallbackTimerRef.current);
+      fallbackTimerRef.current = null;
     }
   }, []);
 
@@ -91,6 +98,7 @@ export function useRecitationPlayer({
       audioRef.current.pause();
       audioRef.current.onended = null;
       audioRef.current.onerror = null;
+      audioRef.current.onplaying = null;
     }
     setIsPlaying(false);
     setIsLoadingAudio(false);
@@ -99,6 +107,13 @@ export function useRecitationPlayer({
       progressFillRef.current.style.transform = 'scaleX(0)';
     }
   }, [cleanupTimers, setActiveUnit]);
+
+  // Immediately stop playback if user disables Listening Mode
+  useEffect(() => {
+    if (!listeningEnabled) {
+      stopPlayback();
+    }
+  }, [listeningEnabled, stopPlayback]);
 
   useEffect(() => {
     audioRef.current = new Audio();
@@ -118,7 +133,6 @@ export function useRecitationPlayer({
         progressFillRef.current.style.transform = `scaleX(${clamped.toFixed(4)})`;
       }
 
-      // Find which span (page segment) owns this fraction
       let targetSpan = item.spans[0];
       for (const sp of item.spans) {
         if (clamped >= sp.startFrac && clamped <= sp.endFrac + 0.001) {
@@ -142,6 +156,7 @@ export function useRecitationPlayer({
 
   const playQueueIndex = useCallback(
     (idx: number) => {
+      if (!listeningEnabledRef.current) return;
       const q = queueRef.current;
       if (idx < 0 || idx >= q.length) {
         stopPlayback();
@@ -160,7 +175,8 @@ export function useRecitationPlayer({
       }
 
       const handleItemFinished = () => {
-        // Check counter auto-decrement & optional loop
+        if (!listeningEnabledRef.current) return;
+
         if (item.counter) {
           const curRem =
             countersRef.current[item.counter.id] !== undefined
@@ -175,7 +191,6 @@ export function useRecitationPlayer({
               soundEngine.playCounterTap();
             }
 
-            // If user enabled automatic Ruqyah counter repetition, repeat from start of this block!
             if (repeatByCounterRef.current && curRem > 1) {
               playQueueIndex(item.blockFirstIdx);
               return;
@@ -183,40 +198,23 @@ export function useRecitationPlayer({
           }
         }
 
-        // Advance to next item in the book!
         playQueueIndex(idx + 1);
       };
 
-      // Preload next Quranic MP3 seamlessly
+      // Preload next MP3 (whether Sheikh Quranic MP3 or Neural Dua MP3!)
       const nextItem = q[idx + 1];
-      if (
-        nextItem &&
-        (nextItem.kind === 'quran_ayah' || nextItem.kind === 'bismillah') &&
-        nextItem.surahNumber &&
-        nextItem.ayahNumber &&
-        preloadAudioRef.current
-      ) {
-        preloadAudioRef.current.src = buildAyahAudioUrl(
-          reciterRef.current.folder,
-          nextItem.surahNumber,
-          nextItem.ayahNumber
-        );
-        preloadAudioRef.current.load();
+      if (nextItem && preloadAudioRef.current) {
+        const nextUrl = resolveItemAudioUrl(nextItem, reciterRef.current.folder);
+        if (nextUrl) {
+          preloadAudioRef.current.src = nextUrl;
+          preloadAudioRef.current.load();
+        }
       }
 
-      // CASE 1: Studio Sheikh MP3 for Quranic Ayah / Bismillah
-      if (
-        (item.kind === 'quran_ayah' || item.kind === 'bismillah') &&
-        item.surahNumber &&
-        item.ayahNumber &&
-        audioRef.current
-      ) {
+      const url = resolveItemAudioUrl(item, reciterRef.current.folder);
+
+      if (url && audioRef.current) {
         const audio = audioRef.current;
-        const url = buildAyahAudioUrl(
-          reciterRef.current.folder,
-          item.surahNumber,
-          item.ayahNumber
-        );
         setIsLoadingAudio(true);
         audio.src = url;
         audio.currentTime = 0;
@@ -224,7 +222,7 @@ export function useRecitationPlayer({
         let lastTick = 0;
         const syncLoop = (now: number) => {
           if (!isPlayingRef.current || currentIdxRef.current !== idx) return;
-          if (now - lastTick >= 32) {
+          if (now - lastTick >= 28) {
             lastTick = now;
             const dur = audio.duration;
             if (dur && Number.isFinite(dur) && dur > 0) {
@@ -244,20 +242,19 @@ export function useRecitationPlayer({
         };
         audio.onerror = () => {
           setIsLoadingAudio(false);
-          // Fallback to paced reading if network offline
           const wordCount = Math.max(4, item.arabicText.split(/\s+/).length);
-          const estMs = wordCount * 420;
+          const estMs = wordCount * 380;
           const t0 = performance.now();
-          duaTimerRef.current = window.setInterval(() => {
+          fallbackTimerRef.current = window.setInterval(() => {
             const f = (performance.now() - t0) / estMs;
             if (f >= 1) {
-              if (duaTimerRef.current) clearInterval(duaTimerRef.current);
+              if (fallbackTimerRef.current) clearInterval(fallbackTimerRef.current);
               applyGlobalFraction(item, 1);
               handleItemFinished();
             } else {
               applyGlobalFraction(item, f);
             }
-          }, 45);
+          }, 40);
         };
 
         audio.play().catch(() => {
@@ -266,64 +263,35 @@ export function useRecitationPlayer({
         return;
       }
 
-      // CASE 2: Dua Supplication Paragraph (Arabic SpeechSynthesis + Synchronized Word Pacer)
+      // Pure pacer fallback if any text has no URL
       setIsLoadingAudio(false);
-      if (audioRef.current) {
-        audioRef.current.pause();
-      }
-
-      const cleanSpeechText = item.arabicText.replace(/[«»﴿﴾۞✦❖]/g, '');
-      const wordCount = Math.max(4, cleanSpeechText.trim().split(/\s+/).length);
-      const estDurationMs = Math.max(2400, wordCount * 360);
+      const wordCount = Math.max(4, item.arabicText.split(/\s+/).length);
+      const estDurationMs = Math.max(2200, wordCount * 360);
       const startTime = performance.now();
-      let finished = false;
-
-      const finishOnce = () => {
-        if (finished) return;
-        finished = true;
-        if (duaTimerRef.current !== null) {
-          clearInterval(duaTimerRef.current);
-          duaTimerRef.current = null;
-        }
-        applyGlobalFraction(item, 1);
-        handleItemFinished();
-      };
-
-      let usingSpeechVoice = false;
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        try {
-          window.speechSynthesis.cancel();
-          const voices = window.speechSynthesis.getVoices();
-          const arVoice = voices.find((v) => v.lang.toLowerCase().startsWith('ar'));
-          if (arVoice) {
-            usingSpeechVoice = true;
-            const utter = new SpeechSynthesisUtterance(cleanSpeechText);
-            utter.voice = arVoice;
-            utter.lang = arVoice.lang;
-            utter.rate = 0.92;
-            utter.onend = () => finishOnce();
-            utter.onerror = () => finishOnce();
-            window.speechSynthesis.speak(utter);
-          }
-        } catch {
-          usingSpeechVoice = false;
-        }
-      }
-
-      duaTimerRef.current = window.setInterval(() => {
-        const elapsed = performance.now() - startTime;
-        const frac = elapsed / estDurationMs;
-        if (frac >= 1 && !usingSpeechVoice) {
-          finishOnce();
+      fallbackTimerRef.current = window.setInterval(() => {
+        const frac = (performance.now() - startTime) / estDurationMs;
+        if (frac >= 1) {
+          if (fallbackTimerRef.current) clearInterval(fallbackTimerRef.current);
+          applyGlobalFraction(item, 1);
+          handleItemFinished();
         } else {
-          applyGlobalFraction(item, Math.min(0.98, frac));
+          applyGlobalFraction(item, frac);
         }
       }, 40);
     },
-    [applyGlobalFraction, cleanupTimers, countersRef, onDecrementCounter, onEnsurePageVisible, setActiveUnit, stopPlayback]
+    [
+      applyGlobalFraction,
+      cleanupTimers,
+      countersRef,
+      onDecrementCounter,
+      onEnsurePageVisible,
+      setActiveUnit,
+      stopPlayback,
+    ]
   );
 
   const togglePlayPause = useCallback(() => {
+    if (!listeningEnabledRef.current) return;
     if (isPlaying) {
       cleanupTimers();
       audioRef.current?.pause();
@@ -331,7 +299,6 @@ export function useRecitationPlayer({
       return;
     }
 
-    // If paused on an active item that is on one of the currently visible pages, resume!
     if (currentIdx >= 0 && currentIdx < queue.length) {
       const curItem = queue[currentIdx];
       const onVisible = curItem.spans.some((sp) => visiblePageNumbers.includes(sp.pageNumber));
@@ -341,8 +308,6 @@ export function useRecitationPlayer({
       }
     }
 
-    // Otherwise start from the FIRST playable item on the currently visible page(s),
-    // or from item 0 if currently on Front Cover!
     let targetIdx = 0;
     if (visiblePageNumbers.length > 0) {
       const minVis = Math.min(...visiblePageNumbers);
@@ -356,6 +321,7 @@ export function useRecitationPlayer({
 
   const playFromUnitDomId = useCallback(
     (unitDomId: string) => {
+      if (!listeningEnabledRef.current) return;
       const foundIdx = queueRef.current.findIndex((it) =>
         it.spans.some((sp) => sp.unitDomId === unitDomId)
       );
@@ -367,12 +333,14 @@ export function useRecitationPlayer({
   );
 
   const skipNextItem = useCallback(() => {
+    if (!listeningEnabledRef.current) return;
     if (currentIdxRef.current + 1 < queueRef.current.length) {
       playQueueIndex(currentIdxRef.current + 1);
     }
   }, [playQueueIndex]);
 
   const skipPrevItem = useCallback(() => {
+    if (!listeningEnabledRef.current) return;
     if (currentIdxRef.current > 0) {
       playQueueIndex(currentIdxRef.current - 1);
     }

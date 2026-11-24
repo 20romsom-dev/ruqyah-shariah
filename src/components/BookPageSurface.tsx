@@ -11,6 +11,7 @@ interface BookPageSurfaceProps {
   pageData?: BookPageData;
   totalPages: number;
   counters: Record<string, number>;
+  listeningEnabled: boolean;
   activeUnitDomId: string | null;
   onClickPlayUnit?: (unitDomId: string) => void;
   onDecrementCounter: (id: string, target: number) => void;
@@ -28,6 +29,7 @@ export const BookPageSurface: React.FC<BookPageSurfaceProps> = React.memo(
     pageData,
     totalPages,
     counters,
+    listeningEnabled,
     activeUnitDomId,
     onClickPlayUnit,
     onDecrementCounter,
@@ -55,7 +57,7 @@ export const BookPageSurface: React.FC<BookPageSurfaceProps> = React.memo(
               <span className="cover-kicker">✦ سِفْرُ الرُّقْيَةِ الشَّرْعِيَّةِ الجَامِعُ ✦</span>
               <h1 className="cover-main-title">الشِّفَاءُ وَالحِصْنُ المَنِيعُ</h1>
               <p className="cover-subtitle">
-                الموسوعة التفاعلية لعلاج المسّ والسحر والعين بالسور القرآنية الكاملة والتلاوة الصوتية المتزامنة
+                الموسوعة التفاعلية لعلاج المسّ والسحر والعين بالسور القرآنية الكاملة والأدعية المنطوقة المتزامنة
               </p>
             </div>
 
@@ -81,7 +83,11 @@ export const BookPageSurface: React.FC<BookPageSurfaceProps> = React.memo(
                 </a>
               )}
               <div className="cover-swipe-hint">
-                <span>⟵ اسحب لليمين لتقليب الصفحات أو اضغط استماع بالأسفل</span>
+                <span>
+                  {listeningEnabled
+                    ? '⟵ اسحب لليمين لتقليب الصفحات أو اضغط استماع بالأسفل'
+                    : '⟵ اسحب لليمين أو اليسار لتقليب صفحات الكتاب'}
+                </span>
               </div>
             </div>
           </div>
@@ -174,6 +180,7 @@ export const BookPageSurface: React.FC<BookPageSurfaceProps> = React.memo(
               slice={slice}
               totalPages={totalPages}
               counters={counters}
+              listeningEnabled={listeningEnabled}
               activeUnitDomId={activeUnitDomId}
               onClickPlayUnit={onClickPlayUnit}
               onDecrementCounter={onDecrementCounter}

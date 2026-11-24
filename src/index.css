@@ -1828,3 +1828,54 @@ body,
   font-weight: 700;
   cursor: pointer;
 }
+
+/* =========================================================================
+   LISTENING ENABLE / DISABLE MASTER TOGGLE & DOCK POWER CONTROLS
+   ========================================================================= */
+.listening-master-toggle.is-enabled {
+  background: linear-gradient(135deg, hsl(154, 65%, 24%), hsl(160, 70%, 17%));
+  border-color: hsl(44, 86%, 62%);
+  color: #fffef7;
+}
+
+.listening-master-toggle.is-disabled {
+  background: hsla(161, 35%, 14%, 0.7);
+  border-color: hsla(42, 30%, 50%, 0.28);
+  color: hsla(42, 35%, 72%, 0.85);
+}
+
+.dock-left-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.dock-power-off-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid hsla(352, 62%, 52%, 0.42);
+  background: hsla(352, 58%, 26%, 0.35);
+  color: hsl(352, 85%, 82%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.dock-power-off-btn:hover {
+  background: hsla(352, 62%, 34%, 0.65);
+  color: #fff;
+}
+
+.ayah-theme-static {
+  font-family: var(--font-naskh);
+  font-size: calc(0.78rem * var(--book-font-scale));
+  font-weight: 700;
+  color: var(--bismillah-crimson);
+}
+
+.prose-card-header .dua-listen-chip {
+  margin-right: auto;
+}

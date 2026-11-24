@@ -22,6 +22,7 @@ interface InteractiveBookProps {
   maxPosition: number;
   onChangePosition: (newPos: number) => void;
   counters: Record<string, number>;
+  listeningEnabled: boolean;
   activeUnitDomId: string | null;
   onClickPlayUnit: (unitDomId: string) => void;
   onDecrementCounter: (id: string, target: number) => void;
@@ -39,6 +40,7 @@ export const InteractiveBook = forwardRef<InteractiveBookHandle, InteractiveBook
       maxPosition,
       onChangePosition,
       counters,
+      listeningEnabled,
       activeUnitDomId,
       onClickPlayUnit,
       onDecrementCounter,
@@ -359,6 +361,7 @@ export const InteractiveBook = forwardRef<InteractiveBookHandle, InteractiveBook
             side={side}
             totalPages={pages.length}
             counters={counters}
+            listeningEnabled={listeningEnabled}
             activeUnitDomId={activeUnitDomId}
             onClickPlayUnit={onClickPlayUnit}
             onDecrementCounter={onDecrementCounter}
@@ -375,6 +378,7 @@ export const InteractiveBook = forwardRef<InteractiveBookHandle, InteractiveBook
             side={side}
             totalPages={pages.length}
             counters={counters}
+            listeningEnabled={listeningEnabled}
             activeUnitDomId={activeUnitDomId}
             onClickPlayUnit={onClickPlayUnit}
             onDecrementCounter={onDecrementCounter}
@@ -393,6 +397,7 @@ export const InteractiveBook = forwardRef<InteractiveBookHandle, InteractiveBook
           pageData={pages[pos - 1]}
           totalPages={pages.length}
           counters={counters}
+          listeningEnabled={listeningEnabled}
           activeUnitDomId={activeUnitDomId}
           onClickPlayUnit={onClickPlayUnit}
           onDecrementCounter={onDecrementCounter}
@@ -411,6 +416,7 @@ export const InteractiveBook = forwardRef<InteractiveBookHandle, InteractiveBook
               side="single"
               totalPages={pages.length}
               counters={counters}
+              listeningEnabled={listeningEnabled}
               activeUnitDomId={activeUnitDomId}
               onClickPlayUnit={onClickPlayUnit}
               onDecrementCounter={onDecrementCounter}
@@ -430,6 +436,7 @@ export const InteractiveBook = forwardRef<InteractiveBookHandle, InteractiveBook
               side="single"
               totalPages={pages.length}
               counters={counters}
+              listeningEnabled={listeningEnabled}
               activeUnitDomId={activeUnitDomId}
               onClickPlayUnit={onClickPlayUnit}
               onDecrementCounter={onDecrementCounter}
@@ -452,6 +459,7 @@ export const InteractiveBook = forwardRef<InteractiveBookHandle, InteractiveBook
           pageData={pages[pIdx]}
           totalPages={pages.length}
           counters={counters}
+          listeningEnabled={listeningEnabled}
           activeUnitDomId={activeUnitDomId}
           onClickPlayUnit={onClickPlayUnit}
           onDecrementCounter={onDecrementCounter}
