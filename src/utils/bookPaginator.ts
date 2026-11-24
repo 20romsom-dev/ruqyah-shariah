@@ -1,10 +1,13 @@
 import type { BookBlock, AyahItem } from '../data/bookContent';
 
 export interface QuranInlineSegment {
+  segIndex: number;
   ayahNum: number;
   text: string;
   showEndMarker: boolean;
   isHighlighted: boolean;
+  partStartFrac: number;
+  partEndFrac: number;
 }
 
 export type RenderedSlice =
@@ -56,6 +59,7 @@ export type RenderedSlice =
       surahRef: string;
       themeBadge: string;
       ayahText: string;
+      ayahRefs: { surah: number; ayah: number; text: string }[];
       counter?: {
         id: string;
         target: number;
@@ -125,6 +129,7 @@ export function expandAyahsToInlineSegments(
 ): QuranInlineSegment[] {
   const out: QuranInlineSegment[] = [];
   const MAX_CHARS = 210;
+  let runningSegIdx = 0;
 
   for (const ayah of ayahs) {
     const isHighlighted = Boolean(
@@ -133,15 +138,17 @@ export function expandAyahsToInlineSegments(
     const txt = ayah.t.trim();
     if (txt.length <= MAX_CHARS) {
       out.push({
+        segIndex: runningSegIdx++,
         ayahNum: ayah.n,
         text: txt,
         showEndMarker: true,
         isHighlighted,
+        partStartFrac: 0,
+        partEndFrac: 1,
       });
       continue;
     }
 
-    // Split at Uthmani pause symbols (ۖ ۗ ۚ ۛ ۜ) or spaces around ~170 chars
     const words = txt.split(/\s+/);
     let current = '';
     const parts: string[] = [];
@@ -163,12 +170,20 @@ export function expandAyahsToInlineSegments(
       }
     }
 
+    const totalLen = Math.max(1, parts.reduce((acc, p) => acc + p.length, 0));
+    let charAcc = 0;
     parts.forEach((partText, idx) => {
+      const startF = charAcc / totalLen;
+      charAcc += partText.length;
+      const endF = idx === parts.length - 1 ? 1 : charAcc / totalLen;
       out.push({
+        segIndex: runningSegIdx++,
         ayahNum: ayah.n,
         text: partText,
         showEndMarker: idx === parts.length - 1,
         isHighlighted,
+        partStartFrac: startF,
+        partEndFrac: endF,
       });
     });
   }
@@ -380,6 +395,7 @@ export function buildBalancedPages(
           surahRef: block.surahRef,
           themeBadge: block.themeBadge,
           ayahText: block.ayahText,
+          ayahRefs: block.ayahRefs,
           counter: block.counter,
         },
         Math.min(h, SAFE_INNER_H)

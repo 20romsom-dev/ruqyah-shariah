@@ -301,15 +301,9 @@ export const BookMeasurer: React.FC<BookMeasurerProps> = ({
               </div>
               <div data-mpart="flow" className="quran-flow" style={{ position: 'relative' }}>
                 {segments.map((seg, i) => (
-                  <span
-                    key={i}
-                    data-mseg={i}
-                    className={`ayah-inline-seg ${seg.isHighlighted ? 'ayah-highlighted' : ''}`}
-                  >
-                    {seg.text}{' '}
-                    {seg.showEndMarker && (
-                      <span className="ayah-end-rosette">﴿{toArabicDigits(seg.ayahNum)}﴾ </span>
-                    )}
+                  <span key={i} data-mseg={i} className="ayah-inline-seg">
+                    {seg.text}
+                    {seg.showEndMarker ? ` ﴿${toArabicDigits(seg.ayahNum)}﴾ ` : ' '}
                   </span>
                 ))}
               </div>

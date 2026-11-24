@@ -87,6 +87,7 @@ export type BookBlock =
       surahRef: string;
       themeBadge: string;
       ayahText: string;
+      ayahRefs: { surah: number; ayah: number; text: string }[];
       counter?: {
         id: string;
         target: number;
@@ -116,16 +117,22 @@ export type BookBlock =
       chapterNumber: number;
     };
 
+const AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+function arNum(n: number | string): string {
+  return String(n).replace(/\d/g, (d) => AR_DIGITS[Number(d)]);
+}
+
 function getSurah(num: number): RawSurah {
   const s = quranData.surahs[String(num)];
   if (!s) throw new Error(`Missing surah ${num}`);
   return s;
 }
 
-function getAyahText(ref: string): { text: string; surahName: string; num: number } {
+function getAyahText(ref: string): { text: string; surahName: string; surahNum: number; num: number } {
   const a = quranData.ayahs[ref];
   if (!a) throw new Error(`Missing ayah ${ref}`);
-  return { text: a.text, surahName: a.surahName, num: a.numberInSurah };
+  const surahNum = Number(ref.split(':')[0]);
+  return { text: a.text, surahName: a.surahName, surahNum, num: a.numberInSurah };
 }
 
 function buildSurahBlock(
@@ -147,8 +154,8 @@ function buildSurahBlock(
 
   const isPartial = Boolean(opts?.range);
   const ayahCountLabel = isPartial
-    ? `الآيات ${opts!.range![0]} – ${opts!.range![1]}`
-    : `${s.numberOfAyahs} آية • ${s.revelationType === 'Meccan' ? 'مكية' : 'مدنية'}`;
+    ? `الآيات ${arNum(opts!.range![0])} – ${arNum(opts!.range![1])}`
+    : `${arNum(s.numberOfAyahs)} آية • ${s.revelationType === 'Meccan' ? 'مكية' : 'مدنية'}`;
 
   return {
     id,
@@ -174,12 +181,12 @@ function buildSingleAyahCard(
   targetCount: number,
   counterLabel: string
 ): BookBlock {
-  const combined = refs
-    .map((r) => {
-      const a = getAyahText(r);
-      return `${a.text} ﴿${a.num}﴾`;
-    })
-    .join(' ');
+  const ayahRefs = refs.map((r) => {
+    const a = getAyahText(r);
+    return { surah: a.surahNum, ayah: a.num, text: a.text };
+  });
+
+  const combined = ayahRefs.map((a) => `${a.text} ﴿${arNum(a.ayah)}﴾`).join(' ');
 
   return {
     id,
@@ -188,6 +195,7 @@ function buildSingleAyahCard(
     surahRef: surahRefLabel,
     themeBadge,
     ayahText: combined,
+    ayahRefs,
     counter: {
       id: `cnt_${id}`,
       target: targetCount,

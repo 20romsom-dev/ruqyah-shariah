@@ -11,6 +11,8 @@ interface BookPageSurfaceProps {
   pageData?: BookPageData;
   totalPages: number;
   counters: Record<string, number>;
+  activeUnitDomId: string | null;
+  onClickPlayUnit?: (unitDomId: string) => void;
   onDecrementCounter: (id: string, target: number) => void;
   onResetCounter: (id: string, target: number) => void;
   onOpenBook?: () => void;
@@ -19,169 +21,173 @@ interface BookPageSurfaceProps {
   apkAvailable?: boolean;
 }
 
-export const BookPageSurface: React.FC<BookPageSurfaceProps> = ({
-  kind,
-  side = 'single',
-  pageData,
-  totalPages,
-  counters,
-  onDecrementCounter,
-  onResetCounter,
-  onOpenBook,
-  onRestartBook,
-  onOpenToc,
-  apkAvailable,
-}) => {
-  if (kind === 'front_cover') {
-    return (
-      <div className={`book-cover-surface front-cover-surface side-${side}`}>
-        <img
-          src="/art/front-cover.webp"
-          alt="غلاف كتاب الشفاء والحصن المنيع"
-          className="cover-bg-img"
-          draggable={false}
-        />
-        <div className="cover-overlay-gradient" />
-
-        <div className="cover-content-frame">
-          <div className="cover-top-bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
-
-          <div className="cover-center-medallion">
-            <span className="cover-kicker">✦ سِفْرُ الرُّقْيَةِ الشَّرْعِيَّةِ الجَامِعُ ✦</span>
-            <h1 className="cover-main-title">الشِّفَاءُ وَالحِصْنُ المَنِيعُ</h1>
-            <p className="cover-subtitle">
-              الموسوعة الشاملة لعلاج المسّ والسحر والعين وتحصين الأهل والبيوت بالسور القرآنية الكاملة والأدعية المأثورة
-            </p>
-          </div>
-
-          <div className="cover-bottom-actions" onPointerDown={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              id="btn-open-book-cover"
-              className="cover-open-btn"
-              onClick={onOpenBook}
-            >
-              <BookOpen size={18} />
-              <span>افْتَحِ الكِتَابَ</span>
-            </button>
-            {apkAvailable && (
-              <a
-                href="/downloads/Ruqyah-Shariah-Book.apk"
-                download="Ruqyah-Shariah-Book.apk"
-                id="btn-download-apk-cover"
-                className="cover-apk-link"
-              >
-                <Download size={14} />
-                <span>تَحْمِيلُ تَطْبِيقِ الأَنْدْرُويْد (APK)</span>
-              </a>
-            )}
-            <div className="cover-swipe-hint">
-              <span>⟵ اسحب لليمين لتقليب الصفحات كالكتاب الحقيقي</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (kind === 'back_cover') {
-    return (
-      <div className={`book-cover-surface back-cover-surface side-${side}`}>
-        <img
-          src="/art/back-cover.webp"
-          alt="الغلاف الخلفي لكتاب الشفاء والحصن المنيع"
-          className="cover-bg-img"
-          draggable={false}
-        />
-        <div className="cover-overlay-gradient back-overlay" />
-
-        <div className="cover-content-frame back-cover-frame">
-          <div className="back-cover-quote-box">
-            <Sparkles size={20} className="gold-sparkle" />
-            <p className="back-cover-ayah">
-              ﴿فَاللَّهُ خَيْرٌ حَافِظًا وَهُوَ أَرْحَمُ الرَّاحِمِينَ﴾
-            </p>
-            <p className="back-cover-dedication">
-              حِصْنٌ وَشِفَاءٌ لِكُلِّ مَنْ قَرَأَ هَذِهِ الآيَاتِ وَالأَدْعِيَةَ بِيَقِينٍ وَإِخْلَاصٍ؛
-              تَقَبَّلَ اللَّهُ مِنَّا وَمِنْكُمْ صَالِحَ الأَعْمَالِ.
-            </p>
-            <div className="back-cover-meta">
-              عَدَدُ صَفَحَاتِ الكِتَابِ: {toArabicDigits(totalPages)} صَفْحَةً مُتَوَازِنَةً
-            </div>
-          </div>
-
-          <div className="cover-bottom-actions" onPointerDown={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              id="btn-restart-book"
-              className="cover-open-btn"
-              onClick={onRestartBook}
-            >
-              <RotateCcw size={17} />
-              <span>العَوْدَةُ إِلَى أَوَّلِ الكِتَابِ</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (!pageData) {
-    return <div className={`book-paper-page side-${side}`} />;
-  }
-
-  const chapterInfo =
-    CHAPTERS_META.find((c) => c.number === pageData.chapterNumber) || CHAPTERS_META[0];
-
-  return (
-    <article
-      className={`book-paper-page side-${side} ${pageData.isPlatePage ? 'is-plate-page' : ''}`}
-      aria-label={`صفحة ${pageData.pageNumber}`}
-    >
-      {/* Subtle corner arabesque ornaments */}
-      <span className="corner-arabesque tl" aria-hidden="true" />
-      <span className="corner-arabesque tr" aria-hidden="true" />
-      <span className="corner-arabesque bl" aria-hidden="true" />
-      <span className="corner-arabesque br" aria-hidden="true" />
-
-      {/* Running Top Margin Header */}
-      <header className="page-running-header">
-        <button
-          type="button"
-          className="running-chapter-btn"
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpenToc?.();
-          }}
-          onPointerDown={(e) => e.stopPropagation()}
-          title="فتح فهرس الأبواب والسور"
-        >
-          <span className="running-ornament">۞</span>
-          <span>{chapterInfo.label}: {chapterInfo.shortTitle}</span>
-        </button>
-        <span className="running-book-title">الشِّفَاءُ وَالحِصْنُ المَنِيعُ</span>
-      </header>
-
-      {/* Strictly Zero-Scroll Balanced Inner Content */}
-      <div className="page-inner-body">
-        {pageData.slices.map((slice) => (
-          <SliceRenderer
-            key={slice.key}
-            slice={slice}
-            totalPages={totalPages}
-            counters={counters}
-            onDecrementCounter={onDecrementCounter}
-            onResetCounter={onResetCounter}
+export const BookPageSurface: React.FC<BookPageSurfaceProps> = React.memo(
+  ({
+    kind,
+    side = 'single',
+    pageData,
+    totalPages,
+    counters,
+    activeUnitDomId,
+    onClickPlayUnit,
+    onDecrementCounter,
+    onResetCounter,
+    onOpenBook,
+    onRestartBook,
+    onOpenToc,
+    apkAvailable,
+  }) => {
+    if (kind === 'front_cover') {
+      return (
+        <div className={`book-cover-surface front-cover-surface side-${side}`}>
+          <img
+            src="/art/front-cover.webp"
+            alt="غلاف كتاب الشفاء والحصن المنيع"
+            className="cover-bg-img"
+            draggable={false}
           />
-        ))}
-      </div>
+          <div className="cover-overlay-gradient" />
 
-      {/* Bottom Ornamental Page Number Medallion */}
-      <footer className="page-running-footer">
-        <span className="footer-flourish">─── ✦ </span>
-        <span className="page-number-medallion">{toArabicDigits(pageData.pageNumber)}</span>
-        <span className="footer-flourish"> ✦ ───</span>
-      </footer>
-    </article>
-  );
-};
+          <div className="cover-content-frame">
+            <div className="cover-top-bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
+
+            <div className="cover-center-medallion">
+              <span className="cover-kicker">✦ سِفْرُ الرُّقْيَةِ الشَّرْعِيَّةِ الجَامِعُ ✦</span>
+              <h1 className="cover-main-title">الشِّفَاءُ وَالحِصْنُ المَنِيعُ</h1>
+              <p className="cover-subtitle">
+                الموسوعة التفاعلية لعلاج المسّ والسحر والعين بالسور القرآنية الكاملة والتلاوة الصوتية المتزامنة
+              </p>
+            </div>
+
+            <div className="cover-bottom-actions" onPointerDown={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                id="btn-open-book-cover"
+                className="cover-open-btn"
+                onClick={onOpenBook}
+              >
+                <BookOpen size={18} />
+                <span>افْتَحِ الكِتَابَ</span>
+              </button>
+              {apkAvailable && (
+                <a
+                  href="/downloads/Ruqyah-Shariah-Book.apk"
+                  download="Ruqyah-Shariah-Book.apk"
+                  id="btn-download-apk-cover"
+                  className="cover-apk-link"
+                >
+                  <Download size={14} />
+                  <span>تَحْمِيلُ تَطْبِيقِ الأَنْدْرُويْد (APK)</span>
+                </a>
+              )}
+              <div className="cover-swipe-hint">
+                <span>⟵ اسحب لليمين لتقليب الصفحات أو اضغط استماع بالأسفل</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (kind === 'back_cover') {
+      return (
+        <div className={`book-cover-surface back-cover-surface side-${side}`}>
+          <img
+            src="/art/back-cover.webp"
+            alt="الغلاف الخلفي لكتاب الشفاء والحصن المنيع"
+            className="cover-bg-img"
+            draggable={false}
+          />
+          <div className="cover-overlay-gradient back-overlay" />
+
+          <div className="cover-content-frame back-cover-frame">
+            <div className="back-cover-quote-box">
+              <Sparkles size={20} className="gold-sparkle" />
+              <p className="back-cover-ayah">
+                ﴿فَاللَّهُ خَيْرٌ حَافِظًا وَهُوَ أَرْحَمُ الرَّاحِمِينَ﴾
+              </p>
+              <p className="back-cover-dedication">
+                حِصْنٌ وَشِفَاءٌ لِكُلِّ مَنْ قَرَأَ هَذِهِ الآيَاتِ وَالأَدْعِيَةَ أَوِ اسْتَمَعَ
+                إِلَيْهَا بِيَقِينٍ وَإِخْلَاصٍ؛ تَقَبَّلَ اللَّهُ مِنَّا وَمِنْكُمْ صَالِحَ الأَعْمَالِ.
+              </p>
+              <div className="back-cover-meta">
+                عَدَدُ صَفَحَاتِ الكِتَابِ: {toArabicDigits(totalPages)} صَفْحَةً مُتَوَازِنَةً
+              </div>
+            </div>
+
+            <div className="cover-bottom-actions" onPointerDown={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                id="btn-restart-book"
+                className="cover-open-btn"
+                onClick={onRestartBook}
+              >
+                <RotateCcw size={17} />
+                <span>العَوْدَةُ إِلَى أَوَّلِ الكِتَابِ</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (!pageData) {
+      return <div className={`book-paper-page side-${side}`} />;
+    }
+
+    const chapterInfo =
+      CHAPTERS_META.find((c) => c.number === pageData.chapterNumber) || CHAPTERS_META[0];
+
+    return (
+      <article
+        className={`book-paper-page side-${side} ${pageData.isPlatePage ? 'is-plate-page' : ''}`}
+        aria-label={`صفحة ${pageData.pageNumber}`}
+      >
+        <span className="corner-arabesque tl" aria-hidden="true" />
+        <span className="corner-arabesque tr" aria-hidden="true" />
+        <span className="corner-arabesque bl" aria-hidden="true" />
+        <span className="corner-arabesque br" aria-hidden="true" />
+
+        <header className="page-running-header">
+          <button
+            type="button"
+            className="running-chapter-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenToc?.();
+            }}
+            onPointerDown={(e) => e.stopPropagation()}
+            title="فتح فهرس الأبواب والسور"
+          >
+            <span className="running-ornament">۞</span>
+            <span>
+              {chapterInfo.label}: {chapterInfo.shortTitle}
+            </span>
+          </button>
+          <span className="running-book-title">الشِّفَاءُ وَالحِصْنُ المَنِيعُ</span>
+        </header>
+
+        <div className="page-inner-body">
+          {pageData.slices.map((slice) => (
+            <SliceRenderer
+              key={slice.key}
+              slice={slice}
+              totalPages={totalPages}
+              counters={counters}
+              activeUnitDomId={activeUnitDomId}
+              onClickPlayUnit={onClickPlayUnit}
+              onDecrementCounter={onDecrementCounter}
+              onResetCounter={onResetCounter}
+            />
+          ))}
+        </div>
+
+        <footer className="page-running-footer">
+          <span className="footer-flourish">─── ✦ </span>
+          <span className="page-number-medallion">{toArabicDigits(pageData.pageNumber)}</span>
+          <span className="footer-flourish"> ✦ ───</span>
+        </footer>
+      </article>
+    );
+  }
+);
