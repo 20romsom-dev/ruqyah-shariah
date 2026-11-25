@@ -1879,3 +1879,512 @@ body,
 .prose-card-header .dua-listen-chip {
   margin-right: auto;
 }
+
+
+/* =========================================================================
+   RESPONSIVE TOPBAR IMPROVEMENTS (MOBILE + DESKTOP)
+   ========================================================================= */
+.listening-label-short {
+  display: none;
+}
+
+.appearance-trigger-btn {
+  background: linear-gradient(135deg, hsla(42, 65%, 34%, 0.42), hsla(160, 48%, 15%, 0.88));
+  border-color: hsla(43, 74%, 58%, 0.5);
+}
+
+@media (max-width: 720px) {
+  .desktop-only-control {
+    display: none !important;
+  }
+
+  .listening-label-full {
+    display: none;
+  }
+
+  .listening-label-short {
+    display: inline;
+  }
+
+  .sanctuary-topbar {
+    padding: 0 8px;
+    gap: 6px;
+  }
+
+  .topbar-right,
+  .topbar-left {
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .topbar-center {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .page-status-pill {
+    font-size: 0.72rem;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mini-progress-track {
+    width: 100%;
+    max-width: 96px;
+  }
+
+  .topbar-btn {
+    height: 30px;
+    padding: 0 8px;
+    font-size: 0.72rem;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 380px) {
+  .btn-label-hide-xs {
+    display: none;
+  }
+
+  .topbar-btn {
+    padding: 0 7px;
+  }
+}
+
+/* =========================================================================
+   MULTI-THEME PALETTES (5 LUXURY ISLAMIC BOOK THEMES)
+   ========================================================================= */
+[data-theme='amber-parchment'] {
+  --bg-sanctuary-deep: hsl(24, 46%, 9%);
+  --bg-sanctuary-mid: hsl(26, 40%, 15%);
+  --paper-cream: hsl(39, 60%, 91%);
+  --paper-warm: hsl(36, 48%, 85%);
+  --paper-tint: hsl(38, 52%, 88%);
+  --gold-bright: hsl(39, 80%, 54%);
+  --gold-antique: hsl(34, 68%, 40%);
+  --gold-deep: hsl(28, 70%, 26%);
+  --quran-emerald: hsl(24, 62%, 19%);
+  --bismillah-crimson: hsl(8, 66%, 30%);
+  --dua-lapis: hsl(208, 54%, 24%);
+  --ink-primary: hsl(24, 44%, 13%);
+  --ink-muted: hsl(28, 28%, 32%);
+}
+
+[data-theme='amber-parchment'].app-sanctuary-shell {
+  background:
+    radial-gradient(ellipse at 50% 42%, hsla(28, 46%, 20%, 0.8) 0%, transparent 70%),
+    linear-gradient(180deg, var(--bg-sanctuary-mid) 0%, var(--bg-sanctuary-deep) 100%);
+}
+
+[data-theme='amber-parchment'] .sanctuary-topbar,
+[data-theme='amber-parchment'] .sanctuary-audio-footer {
+  background: hsla(24, 48%, 9%, 0.94);
+}
+
+[data-theme='indigo-royal'] {
+  --bg-sanctuary-deep: hsl(222, 58%, 10%);
+  --bg-sanctuary-mid: hsl(224, 48%, 16%);
+  --paper-cream: hsl(220, 38%, 97%);
+  --paper-warm: hsl(220, 28%, 92%);
+  --paper-tint: hsl(222, 32%, 94%);
+  --gold-bright: hsl(42, 82%, 56%);
+  --gold-antique: hsl(39, 68%, 42%);
+  --gold-deep: hsl(35, 68%, 28%);
+  --quran-emerald: hsl(221, 66%, 20%);
+  --bismillah-crimson: hsl(345, 58%, 32%);
+  --dua-lapis: hsl(205, 70%, 24%);
+  --ink-primary: hsl(224, 38%, 14%);
+  --ink-muted: hsl(222, 20%, 36%);
+}
+
+[data-theme='indigo-royal'].app-sanctuary-shell {
+  background:
+    radial-gradient(ellipse at 50% 42%, hsla(224, 52%, 22%, 0.78) 0%, transparent 70%),
+    linear-gradient(180deg, var(--bg-sanctuary-mid) 0%, var(--bg-sanctuary-deep) 100%);
+}
+
+[data-theme='indigo-royal'] .sanctuary-topbar,
+[data-theme='indigo-royal'] .sanctuary-audio-footer {
+  background: hsla(222, 58%, 10%, 0.94);
+}
+
+[data-theme='rose-ivory'] {
+  --bg-sanctuary-deep: hsl(342, 48%, 10%);
+  --bg-sanctuary-mid: hsl(344, 40%, 16%);
+  --paper-cream: hsl(16, 55%, 97%);
+  --paper-warm: hsl(18, 40%, 92%);
+  --paper-tint: hsl(15, 45%, 94%);
+  --gold-bright: hsl(40, 78%, 54%);
+  --gold-antique: hsl(36, 64%, 40%);
+  --gold-deep: hsl(32, 66%, 28%);
+  --quran-emerald: hsl(344, 62%, 22%);
+  --bismillah-crimson: hsl(350, 68%, 32%);
+  --dua-lapis: hsl(218, 52%, 24%);
+  --ink-primary: hsl(346, 34%, 15%);
+  --ink-muted: hsl(345, 18%, 36%);
+}
+
+[data-theme='rose-ivory'].app-sanctuary-shell {
+  background:
+    radial-gradient(ellipse at 50% 42%, hsla(344, 44%, 22%, 0.78) 0%, transparent 70%),
+    linear-gradient(180deg, var(--bg-sanctuary-mid) 0%, var(--bg-sanctuary-deep) 100%);
+}
+
+[data-theme='rose-ivory'] .sanctuary-topbar,
+[data-theme='rose-ivory'] .sanctuary-audio-footer {
+  background: hsla(342, 48%, 10%, 0.94);
+}
+
+/* Full Night Reading Theme (Midnight Gold) */
+[data-theme='midnight-gold'] {
+  --bg-sanctuary-deep: hsl(222, 30%, 6%);
+  --bg-sanctuary-mid: hsl(222, 26%, 10%);
+  --paper-cream: hsl(222, 24%, 12%);
+  --paper-warm: hsl(222, 24%, 10%);
+  --paper-tint: hsl(222, 22%, 15%);
+  --gold-bright: hsl(43, 84%, 62%);
+  --gold-antique: hsl(41, 70%, 50%);
+  --gold-deep: hsl(40, 62%, 40%);
+  --gold-soft-bg: hsla(43, 80%, 56%, 0.14);
+  --quran-emerald: hsl(43, 68%, 82%);
+  --quran-highlight-bg: hsla(44, 88%, 56%, 0.22);
+  --bismillah-crimson: hsl(43, 84%, 66%);
+  --dua-lapis: hsl(195, 70%, 78%);
+  --dua-crimson: hsl(18, 76%, 76%);
+  --ink-primary: hsl(40, 32%, 88%);
+  --ink-muted: hsl(38, 18%, 68%);
+  --counter-amber: hsl(39, 86%, 64%);
+  --counter-done: hsl(154, 65%, 54%);
+}
+
+[data-theme='midnight-gold'].app-sanctuary-shell {
+  background:
+    radial-gradient(ellipse at 50% 42%, hsla(222, 32%, 14%, 0.85) 0%, transparent 70%),
+    linear-gradient(180deg, var(--bg-sanctuary-mid) 0%, var(--bg-sanctuary-deep) 100%);
+}
+
+[data-theme='midnight-gold'] .sanctuary-topbar,
+[data-theme='midnight-gold'] .sanctuary-audio-footer {
+  background: hsla(222, 30%, 6%, 0.96);
+}
+
+[data-theme='midnight-gold'] .book-page-inner {
+  background: linear-gradient(180deg, hsl(222, 24%, 13%), hsl(222, 24%, 10%));
+  color: var(--ink-primary);
+}
+
+[data-theme='midnight-gold'] .dua-card-box,
+[data-theme='midnight-gold'] .prose-note-box {
+  background: hsla(222, 24%, 17%, 0.85);
+  border-color: hsla(43, 62%, 52%, 0.28);
+}
+
+[data-theme='midnight-gold'] .surah-banner-frame {
+  background: linear-gradient(135deg, hsla(43, 68%, 45%, 0.18), hsla(222, 28%, 16%, 0.9));
+  border-color: hsla(43, 72%, 56%, 0.45);
+}
+
+[data-theme='midnight-gold'] .paper-stack-edge {
+  background: repeating-linear-gradient(
+    90deg,
+    hsl(222, 20%, 22%) 0px,
+    hsl(222, 22%, 15%) 1.5px,
+    hsl(222, 18%, 26%) 3px
+  );
+}
+
+/* =========================================================================
+   APPEARANCE & MOTION MODAL
+   ========================================================================= */
+.modal-backdrop-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(4, 10, 8, 0.72);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px;
+}
+
+@media (min-width: 640px) {
+  .modal-backdrop-scrim {
+    align-items: center;
+  }
+}
+
+.appearance-sheet {
+  width: 100%;
+  max-width: 500px;
+  max-height: 86dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  background: linear-gradient(180deg, hsl(161, 46%, 11%), hsl(162, 56%, 7%));
+  border: 1px solid hsla(43, 70%, 56%, 0.36);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  color: hsl(42, 60%, 90%);
+  overflow: hidden;
+}
+
+.appearance-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid hsla(43, 60%, 55%, 0.2);
+}
+
+.appearance-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.appearance-title-icon {
+  color: var(--gold-bright);
+}
+
+.appearance-title-wrap h3 {
+  font-family: var(--font-ui);
+  font-size: 1rem;
+  font-weight: 700;
+  color: hsl(43, 82%, 82%);
+}
+
+.modal-close-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid hsla(42, 50%, 55%, 0.25);
+  background: hsla(0, 0%, 100%, 0.06);
+  color: hsl(42, 65%, 86%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.appearance-body {
+  padding: 14px 16px 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.appearance-section {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.appearance-section-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: hsl(43, 74%, 74%);
+}
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 8px;
+}
+
+.theme-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  border: 1px solid hsla(42, 50%, 55%, 0.2);
+  background: hsla(0, 0%, 100%, 0.04);
+  color: hsl(42, 55%, 88%);
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
+}
+
+.theme-card.is-active {
+  border-color: var(--gold-bright);
+  background: hsla(43, 74%, 52%, 0.14);
+}
+
+.theme-swatch {
+  position: relative;
+  width: 44px;
+  height: 30px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid hsla(0, 0%, 100%, 0.18);
+}
+
+.theme-swatch-paper {
+  width: 24px;
+  height: 18px;
+  border-radius: 4px;
+  border: 1.5px solid;
+}
+
+.theme-check-badge {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--gold-bright);
+  color: #111;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.theme-card-name {
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.theme-card-sub {
+  font-size: 0.68rem;
+  color: hsla(42, 40%, 82%, 0.72);
+  text-align: center;
+}
+
+.flip-style-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.flip-style-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  border: 1px solid hsla(42, 50%, 55%, 0.2);
+  background: hsla(0, 0%, 100%, 0.04);
+  color: hsl(42, 55%, 88%);
+  text-align: right;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.flip-style-card.is-active {
+  border-color: var(--gold-bright);
+  background: hsla(43, 74%, 52%, 0.14);
+}
+
+.flip-style-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.flip-style-name {
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.flip-check-icon {
+  color: var(--gold-bright);
+}
+
+.flip-style-sub {
+  font-size: 0.7rem;
+  color: hsla(42, 40%, 82%, 0.72);
+}
+
+.appearance-controls-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.appearance-font-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: hsla(0, 0%, 100%, 0.04);
+  border: 1px solid hsla(42, 50%, 55%, 0.18);
+}
+
+.control-label {
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.appearance-font-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.stepper-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid hsla(43, 65%, 56%, 0.35);
+  background: hsla(160, 46%, 16%, 0.9);
+  color: hsl(43, 76%, 85%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.stepper-val {
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
+  font-weight: 700;
+  min-width: 40px;
+  text-align: center;
+}
+
+.appearance-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.quick-action-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  border: 1px solid hsla(42, 50%, 55%, 0.26);
+  background: hsla(0, 0%, 100%, 0.05);
+  color: hsl(42, 65%, 88%);
+  font-family: var(--font-ui);
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.quick-action-pill.is-on {
+  border-color: hsla(43, 78%, 58%, 0.6);
+  background: hsla(43, 74%, 52%, 0.16);
+}
+
+.quick-action-pill.is-accent {
+  background: linear-gradient(135deg, hsl(157, 62%, 21%), hsl(162, 66%, 15%));
+  border-color: hsla(43, 72%, 58%, 0.55);
+}

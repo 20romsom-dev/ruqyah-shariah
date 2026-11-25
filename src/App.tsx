@@ -10,8 +10,10 @@ import {
   Minus,
   Download,
   Headphones,
+  Palette,
 } from 'lucide-react';
 import { BOOK_BLOCKS } from './data/bookContent';
+import type { BookThemeId, FlipStyleId } from './data/themes';
 import { buildBalancedPages } from './utils/bookPaginator';
 import type { BookPageData, MeasuredBlockMetrics } from './utils/bookPaginator';
 import { BookMeasurer } from './components/BookMeasurer';
@@ -19,6 +21,7 @@ import { InteractiveBook } from './components/InteractiveBook';
 import type { InteractiveBookHandle } from './components/InteractiveBook';
 import { AudioReciterDock } from './components/AudioReciterDock';
 import { TocModal } from './components/TocModal';
+import { AppearanceModal } from './components/AppearanceModal';
 import { useRecitationPlayer } from './hooks/useRecitationPlayer';
 import { soundEngine } from './utils/soundEngine';
 import { toArabicDigits } from './utils/arabicNumerals';
@@ -30,6 +33,8 @@ interface BeforeInstallPromptEvent extends Event {
 
 const COUNTERS_STORAGE_KEY = 'ruqyah_book_counters_v1';
 const LISTENING_MODE_KEY = 'ruqyah_listening_enabled_v1';
+const THEME_STORAGE_KEY = 'ruqyah_book_theme_v1';
+const FLIP_STYLE_STORAGE_KEY = 'ruqyah_book_flip_style_v1';
 
 export function App() {
   const [viewport, setViewport] = useState(() => ({
@@ -44,7 +49,16 @@ export function App() {
     const saved = localStorage.getItem(LISTENING_MODE_KEY);
     return saved !== null ? saved !== 'false' : true;
   });
+  const [themeId, setThemeId] = useState<BookThemeId>(() => {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY) as BookThemeId | null;
+    return saved || 'emerald-cream';
+  });
+  const [flipStyle, setFlipStyle] = useState<FlipStyleId>(() => {
+    const saved = localStorage.getItem(FLIP_STYLE_STORAGE_KEY) as FlipStyleId | null;
+    return saved || 'flip3d';
+  });
   const [tocOpen, setTocOpen] = useState<boolean>(false);
+  const [appearanceOpen, setAppearanceOpen] = useState<boolean>(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
   const metricsCacheRef = useRef<Map<string, MeasuredBlockMetrics>>(new Map());
@@ -82,6 +96,22 @@ export function App() {
       return next;
     });
   }, []);
+
+  const handleSelectTheme = useCallback((nextTheme: BookThemeId) => {
+    setThemeId(nextTheme);
+    localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+    soundEngine.playCounterTap();
+  }, []);
+
+  const handleSelectFlipStyle = useCallback((nextStyle: FlipStyleId) => {
+    setFlipStyle(nextStyle);
+    localStorage.setItem(FLIP_STYLE_STORAGE_KEY, nextStyle);
+    soundEngine.playCounterTap();
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = themeId;
+  }, [themeId]);
 
   useEffect(() => {
     let timer: number | null = null;
@@ -313,6 +343,7 @@ export function App() {
   return (
     <div
       className={`app-sanctuary-shell ${layout.compactLandscape ? 'is-compact-landscape' : ''}`}
+      data-theme={themeId}
       style={
         {
           '--leaf-w': `${layout.leafW}px`,
@@ -334,7 +365,7 @@ export function App() {
         />
       )}
 
-      {/* Top Editorial Sanctuary Bar */}
+      {/* Top Editorial Sanctuary Bar — Clean & Responsive on Mobile + Desktop */}
       <header className="sanctuary-topbar">
         <div className="topbar-right">
           <button
@@ -361,14 +392,19 @@ export function App() {
             }
           >
             <Headphones size={15} />
-            <span>{listeningEnabled ? 'الاسْتِمَاع: مُفَعَّل' : 'الاسْتِمَاع: مُعَطَّل'}</span>
+            <span className="listening-label-full">
+              {listeningEnabled ? 'الاسْتِمَاع: مُفَعَّل' : 'الاسْتِمَاع: مُعَطَّل'}
+            </span>
+            <span className="listening-label-short">
+              {listeningEnabled ? 'مُفَعَّل' : 'مُعَطَّل'}
+            </span>
           </button>
 
           {position > 0 && (
             <button
               type="button"
               id="btn-go-cover"
-              className="topbar-btn btn-label-hide-sm"
+              className="topbar-btn desktop-only-control"
               onClick={() => {
                 soundEngine.playPageFlip('prev', true);
                 handlePositionChange(0);
@@ -389,7 +425,21 @@ export function App() {
         </div>
 
         <div className="topbar-left">
-          <div className="font-scale-group">
+          {/* Appearance, Themes & Motion Studio Button (always visible) */}
+          <button
+            type="button"
+            id="btn-open-appearance"
+            className="topbar-btn appearance-trigger-btn"
+            onClick={() => setAppearanceOpen(true)}
+            title="تغيير الثيم وطريقة حركة التقليب والإعدادات"
+            aria-label="المظهر والحركة"
+          >
+            <Palette size={15} />
+            <span className="btn-label-hide-xs">المَظْهَر</span>
+          </button>
+
+          {/* Desktop Quick Controls (moved inside AppearanceModal on mobile to prevent crowding) */}
+          <div className="font-scale-group desktop-only-control">
             <button
               type="button"
               id="btn-font-dec"
@@ -415,7 +465,7 @@ export function App() {
           <button
             type="button"
             id="btn-toggle-spread"
-            className="topbar-icon-btn"
+            className="topbar-icon-btn desktop-only-control"
             onClick={() =>
               setModeOverride((prev) => {
                 if (prev === 'auto') return isTwoPage ? 'single' : 'spread';
@@ -431,7 +481,7 @@ export function App() {
           <button
             type="button"
             id="btn-toggle-sound"
-            className="topbar-icon-btn"
+            className="topbar-icon-btn desktop-only-control"
             onClick={toggleSound}
             title={soundOn ? 'كتم صوت تقليب الورق' : 'تشغيل صوت تقليب الورق'}
             aria-label="تبديل صوت التقليب"
@@ -443,25 +493,25 @@ export function App() {
             <button
               type="button"
               id="btn-pwa-install"
-              className="topbar-btn install-pill-btn"
+              className="topbar-btn install-pill-btn desktop-only-control"
               onClick={async () => {
                 await installPrompt.prompt();
                 setInstallPrompt(null);
               }}
             >
               <Download size={14} />
-              <span className="btn-label-hide-sm">تَثْبِيت</span>
+              <span>تَثْبِيت</span>
             </button>
           ) : (
             <a
               href="/downloads/Ruqyah-Shariah-Book.apk"
               download="Ruqyah-Shariah-Book.apk"
               id="btn-apk-topbar"
-              className="topbar-btn install-pill-btn"
+              className="topbar-btn install-pill-btn desktop-only-control"
               title="تحميل تطبيق الأندرويد APK"
             >
               <Download size={14} />
-              <span className="btn-label-hide-sm">APK</span>
+              <span>APK</span>
             </a>
           )}
         </div>
@@ -472,6 +522,7 @@ export function App() {
         <InteractiveBook
           ref={bookRef}
           isTwoPage={isTwoPage}
+          flipStyle={flipStyle}
           pages={pages}
           position={position}
           maxPosition={maxPosition}
@@ -515,6 +566,37 @@ export function App() {
         pages={pages}
         onJumpToPage={handleJumpToPage}
         onResetAllCounters={handleResetAllCounters}
+      />
+
+      <AppearanceModal
+        isOpen={appearanceOpen}
+        onClose={() => setAppearanceOpen(false)}
+        themeId={themeId}
+        onSelectTheme={handleSelectTheme}
+        flipStyle={flipStyle}
+        onSelectFlipStyle={handleSelectFlipStyle}
+        fontScale={fontScale}
+        onChangeFontScale={setFontScale}
+        isTwoPage={isTwoPage}
+        onToggleSpread={() =>
+          setModeOverride((prev) => {
+            if (prev === 'auto') return isTwoPage ? 'single' : 'spread';
+            return 'auto';
+          })
+        }
+        soundOn={soundOn}
+        onToggleSound={toggleSound}
+        canGoCover={position > 0}
+        onGoCover={() => {
+          soundEngine.playPageFlip('prev', true);
+          handlePositionChange(0);
+        }}
+        hasInstallPrompt={Boolean(installPrompt)}
+        onInstallPwa={async () => {
+          if (!installPrompt) return;
+          await installPrompt.prompt();
+          setInstallPrompt(null);
+        }}
       />
     </div>
   );

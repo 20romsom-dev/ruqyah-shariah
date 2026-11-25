@@ -8,6 +8,7 @@ import React, {
 } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { BookPageData } from '../utils/bookPaginator';
+import type { FlipStyleId } from '../data/themes';
 import { BookPageSurface } from './BookPageSurface';
 import { soundEngine } from '../utils/soundEngine';
 
@@ -17,6 +18,7 @@ export interface InteractiveBookHandle {
 
 interface InteractiveBookProps {
   isTwoPage: boolean;
+  flipStyle: FlipStyleId;
   pages: BookPageData[];
   position: number;
   maxPosition: number;
@@ -35,6 +37,7 @@ export const InteractiveBook = forwardRef<InteractiveBookHandle, InteractiveBook
   (
     {
       isTwoPage,
+      flipStyle,
       pages,
       position,
       maxPosition,
@@ -111,47 +114,110 @@ export const InteractiveBook = forwardRef<InteractiveBookHandle, InteractiveBook
 
         if (!isTwoPage) {
           // 1-Page Portrait Mode
-          if (dir === 'next') {
-            const deg = p * 172;
-            const op = p > 0.84 ? Math.max(0, (1 - p) / 0.16) : 1;
-            leaf.style.transform = `perspective(1900px) translate3d(0,0,0) rotateY(${deg.toFixed(2)}deg)`;
+          if (flipStyle === 'slide') {
+            const tx = dir === 'next' ? p * 102 : (1 - p) * 102;
+            leaf.style.transform = `translate3d(${tx.toFixed(2)}%, 0, 0)`;
+            leaf.style.opacity = '1';
+            if (underShadowARef.current) {
+              underShadowARef.current.style.opacity = ((dir === 'next' ? 1 - p : p) * 0.28).toFixed(3);
+            }
+            if (sheenFrontRef.current) sheenFrontRef.current.style.opacity = '0';
+          } else if (flipStyle === 'stack') {
+            const k = dir === 'next' ? p : 1 - p;
+            const tx = k * 106;
+            const ty = -k * 14;
+            const sc = 1 - k * 0.08;
+            const rz = k * 3.5;
+            const op = k > 0.8 ? Math.max(0, (1 - k) / 0.2) : 1;
+            leaf.style.transform = `translate3d(${tx.toFixed(2)}%, ${ty.toFixed(1)}px, 0) scale(${sc.toFixed(3)}) rotateZ(${rz.toFixed(2)}deg)`;
             leaf.style.opacity = op.toFixed(3);
             if (underShadowARef.current) {
-              underShadowARef.current.style.opacity = ((1 - p) * 0.4).toFixed(3);
+              underShadowARef.current.style.opacity = ((1 - k) * 0.34).toFixed(3);
             }
+            if (sheenFrontRef.current) {
+              sheenFrontRef.current.style.opacity = (sinS * 0.16).toFixed(3);
+            }
+          } else if (flipStyle === 'fade') {
+            const k = dir === 'next' ? 1 - p : p;
+            const sc = 0.982 + k * 0.018;
+            leaf.style.transform = `translate3d(0, 0, 0) scale(${sc.toFixed(3)})`;
+            leaf.style.opacity = k.toFixed(3);
+            if (underShadowARef.current) underShadowARef.current.style.opacity = '0';
+            if (sheenFrontRef.current) sheenFrontRef.current.style.opacity = '0';
           } else {
-            const deg = (1 - p) * 172;
-            const op = p < 0.14 ? p / 0.14 : 1;
-            leaf.style.transform = `perspective(1900px) translate3d(0,0,0) rotateY(${deg.toFixed(2)}deg)`;
-            leaf.style.opacity = op.toFixed(3);
-            if (underShadowARef.current) {
-              underShadowARef.current.style.opacity = (p * 0.4).toFixed(3);
+            // Default: flip3d
+            if (dir === 'next') {
+              const deg = p * 172;
+              const op = p > 0.84 ? Math.max(0, (1 - p) / 0.16) : 1;
+              leaf.style.transform = `perspective(1900px) translate3d(0,0,0) rotateY(${deg.toFixed(2)}deg)`;
+              leaf.style.opacity = op.toFixed(3);
+              if (underShadowARef.current) {
+                underShadowARef.current.style.opacity = ((1 - p) * 0.4).toFixed(3);
+              }
+            } else {
+              const deg = (1 - p) * 172;
+              const op = p < 0.14 ? p / 0.14 : 1;
+              leaf.style.transform = `perspective(1900px) translate3d(0,0,0) rotateY(${deg.toFixed(2)}deg)`;
+              leaf.style.opacity = op.toFixed(3);
+              if (underShadowARef.current) {
+                underShadowARef.current.style.opacity = (p * 0.4).toFixed(3);
+              }
             }
-          }
-          if (sheenFrontRef.current) {
-            sheenFrontRef.current.style.opacity = (sinS * 0.36).toFixed(3);
+            if (sheenFrontRef.current) {
+              sheenFrontRef.current.style.opacity = (sinS * 0.36).toFixed(3);
+            }
           }
         } else {
           // 2-Page Spread Landscape Mode
-          const deg = dir === 'next' ? p * 180 : -p * 180;
-          leaf.style.transform = `perspective(2400px) translate3d(0,0,0) rotateY(${deg.toFixed(2)}deg)`;
-          leaf.style.opacity = '1';
+          if (flipStyle === 'slide') {
+            const tx = dir === 'next' ? p * 100 : -p * 100;
+            const op = Math.max(0, 1 - p * 0.85);
+            leaf.style.transform = `translate3d(${tx.toFixed(2)}%, 0, 0)`;
+            leaf.style.opacity = op.toFixed(3);
+            if (underShadowARef.current) underShadowARef.current.style.opacity = ((1 - p) * 0.2).toFixed(3);
+            if (underShadowBRef.current) underShadowBRef.current.style.opacity = (p * 0.2).toFixed(3);
+            if (sheenFrontRef.current) sheenFrontRef.current.style.opacity = '0';
+            if (sheenBackRef.current) sheenBackRef.current.style.opacity = '0';
+          } else if (flipStyle === 'stack') {
+            const tx = dir === 'next' ? p * 75 : -p * 75;
+            const sc = 1 - sinS * 0.06;
+            const op = Math.max(0, 1 - p * 0.92);
+            leaf.style.transform = `translate3d(${tx.toFixed(2)}%, ${(-sinS * 10).toFixed(1)}px, 0) scale(${sc.toFixed(3)})`;
+            leaf.style.opacity = op.toFixed(3);
+            if (underShadowARef.current) underShadowARef.current.style.opacity = ((1 - p) * 0.26).toFixed(3);
+            if (underShadowBRef.current) underShadowBRef.current.style.opacity = (p * 0.26).toFixed(3);
+            if (sheenFrontRef.current) sheenFrontRef.current.style.opacity = (sinS * 0.14).toFixed(3);
+            if (sheenBackRef.current) sheenBackRef.current.style.opacity = '0';
+          } else if (flipStyle === 'fade') {
+            const op = Math.max(0, 1 - p);
+            leaf.style.transform = `translate3d(0, 0, 0) scale(${(1 - p * 0.015).toFixed(3)})`;
+            leaf.style.opacity = op.toFixed(3);
+            if (underShadowARef.current) underShadowARef.current.style.opacity = '0';
+            if (underShadowBRef.current) underShadowBRef.current.style.opacity = '0';
+            if (sheenFrontRef.current) sheenFrontRef.current.style.opacity = '0';
+            if (sheenBackRef.current) sheenBackRef.current.style.opacity = '0';
+          } else {
+            // Default: flip3d
+            const deg = dir === 'next' ? p * 180 : -p * 180;
+            leaf.style.transform = `perspective(2400px) translate3d(0,0,0) rotateY(${deg.toFixed(2)}deg)`;
+            leaf.style.opacity = '1';
 
-          if (underShadowARef.current) {
-            underShadowARef.current.style.opacity = ((1 - p) * 0.38).toFixed(3);
-          }
-          if (underShadowBRef.current) {
-            underShadowBRef.current.style.opacity = (p * 0.38).toFixed(3);
-          }
-          if (sheenFrontRef.current) {
-            sheenFrontRef.current.style.opacity = (sinS * 0.34).toFixed(3);
-          }
-          if (sheenBackRef.current) {
-            sheenBackRef.current.style.opacity = (sinS * 0.34).toFixed(3);
+            if (underShadowARef.current) {
+              underShadowARef.current.style.opacity = ((1 - p) * 0.38).toFixed(3);
+            }
+            if (underShadowBRef.current) {
+              underShadowBRef.current.style.opacity = (p * 0.38).toFixed(3);
+            }
+            if (sheenFrontRef.current) {
+              sheenFrontRef.current.style.opacity = (sinS * 0.34).toFixed(3);
+            }
+            if (sheenBackRef.current) {
+              sheenBackRef.current.style.opacity = (sinS * 0.34).toFixed(3);
+            }
           }
         }
       },
-      [isTwoPage]
+      [isTwoPage, flipStyle]
     );
 
     // Ensure initial transform is painted the instant `flipDir` mounts the flipping leaf
