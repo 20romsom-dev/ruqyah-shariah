@@ -1,11 +1,12 @@
 import React from 'react';
 import { BookOpen, RotateCcw, Sparkles, Download } from 'lucide-react';
 import type { BookPageData } from '../utils/bookPaginator';
-import { CHAPTERS_META } from '../data/bookContent';
+import type { LibraryBookDefinition } from '../data/libraryCatalog';
 import { toArabicDigits } from '../utils/arabicNumerals';
 import { SliceRenderer } from './SliceRenderer';
 
 interface BookPageSurfaceProps {
+  bookMeta: LibraryBookDefinition;
   kind: 'front_cover' | 'back_cover' | 'inner';
   side?: 'single' | 'right' | 'left';
   pageData?: BookPageData;
@@ -24,6 +25,7 @@ interface BookPageSurfaceProps {
 
 export const BookPageSurface: React.FC<BookPageSurfaceProps> = React.memo(
   ({
+    bookMeta,
     kind,
     side = 'single',
     pageData,
@@ -43,8 +45,8 @@ export const BookPageSurface: React.FC<BookPageSurfaceProps> = React.memo(
       return (
         <div className={`book-cover-surface front-cover-surface side-${side}`}>
           <img
-            src="/art/front-cover.webp"
-            alt="غلاف كتاب الشفاء والحصن المنيع"
+            src={bookMeta.coverImage}
+            alt={bookMeta.coverMainTitle}
             className="cover-bg-img"
             draggable={false}
           />
@@ -54,11 +56,9 @@ export const BookPageSurface: React.FC<BookPageSurfaceProps> = React.memo(
             <div className="cover-top-bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
 
             <div className="cover-center-medallion">
-              <span className="cover-kicker">✦ سِفْرُ الرُّقْيَةِ الشَّرْعِيَّةِ الجَامِعُ ✦</span>
-              <h1 className="cover-main-title">الشِّفَاءُ وَالحِصْنُ المَنِيعُ</h1>
-              <p className="cover-subtitle">
-                الموسوعة التفاعلية لعلاج المسّ والسحر والعين بالسور القرآنية الكاملة والأدعية المنطوقة المتزامنة
-              </p>
+              <span className="cover-kicker">{bookMeta.coverKicker}</span>
+              <h1 className="cover-main-title">{bookMeta.coverMainTitle}</h1>
+              <p className="cover-subtitle">{bookMeta.coverSubtitle}</p>
             </div>
 
             <div className="cover-bottom-actions" onPointerDown={(e) => e.stopPropagation()}>
@@ -99,8 +99,8 @@ export const BookPageSurface: React.FC<BookPageSurfaceProps> = React.memo(
       return (
         <div className={`book-cover-surface back-cover-surface side-${side}`}>
           <img
-            src="/art/back-cover.webp"
-            alt="الغلاف الخلفي لكتاب الشفاء والحصن المنيع"
+            src={bookMeta.backCoverImage}
+            alt={`الغلاف الخلفي — ${bookMeta.coverMainTitle}`}
             className="cover-bg-img"
             draggable={false}
           />
@@ -142,7 +142,7 @@ export const BookPageSurface: React.FC<BookPageSurfaceProps> = React.memo(
     }
 
     const chapterInfo =
-      CHAPTERS_META.find((c) => c.number === pageData.chapterNumber) || CHAPTERS_META[0];
+      bookMeta.chapters.find((c) => c.number === pageData.chapterNumber) || bookMeta.chapters[0];
 
     return (
       <article
@@ -170,7 +170,7 @@ export const BookPageSurface: React.FC<BookPageSurfaceProps> = React.memo(
               {chapterInfo.label}: {chapterInfo.shortTitle}
             </span>
           </button>
-          <span className="running-book-title">الشِّفَاءُ وَالحِصْنُ المَنِيعُ</span>
+          <span className="running-book-title">{bookMeta.runningTitle}</span>
         </header>
 
         <div className="page-inner-body">

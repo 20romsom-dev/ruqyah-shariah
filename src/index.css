@@ -2388,3 +2388,498 @@ body,
   background: linear-gradient(135deg, hsl(157, 62%, 21%), hsl(162, 66%, 15%));
   border-color: hsla(43, 72%, 58%, 0.55);
 }
+
+
+/* =========================================================================
+   ANIMATED ISLAMIC PRELOAD SPLASH (2s ICON MORPH + SPARKLE BURST)
+   ========================================================================= */
+.sanctuary-preload-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 44%, hsla(43, 82%, 52%, 0.18) 0%, hsla(161, 64%, 11%, 0.92) 48%, hsl(163, 72%, 5%) 100%);
+  transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1), transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sanctuary-preload-overlay.stage-burst {
+  opacity: 0;
+  transform: scale(1.09);
+  pointer-events: none;
+}
+
+.preload-ambient-halo {
+  position: absolute;
+  width: 340px;
+  height: 340px;
+  border-radius: 50%;
+  background: radial-gradient(circle, hsla(43, 90%, 60%, 0.28) 0%, transparent 68%);
+  animation: preloadPulse 1.8s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+@keyframes preloadPulse {
+  from {
+    transform: scale(0.92);
+    opacity: 0.72;
+  }
+  to {
+    transform: scale(1.14);
+    opacity: 1;
+  }
+}
+
+.preload-center-core {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  padding: 24px;
+  text-align: center;
+}
+
+.preload-morph-emblem {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.emblem-octagram {
+  position: absolute;
+  width: 108px;
+  height: 108px;
+  border-radius: 18px;
+  border: 2px solid hsla(43, 85%, 60%, 0.62);
+  background: linear-gradient(135deg, hsla(161, 62%, 12%, 0.72), hsla(42, 72%, 30%, 0.22));
+  box-shadow: 0 0 28px hsla(43, 88%, 56%, 0.28), inset 0 0 16px hsla(43, 84%, 60%, 0.18);
+}
+
+.emblem-octagram.oct-a {
+  animation: spinOctA 6s linear infinite;
+}
+
+.emblem-octagram.oct-b {
+  transform: rotate(45deg);
+  animation: spinOctB 6s linear infinite;
+}
+
+@keyframes spinOctA {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(180deg);
+  }
+}
+
+@keyframes spinOctB {
+  from {
+    transform: rotate(45deg);
+  }
+  to {
+    transform: rotate(225deg);
+  }
+}
+
+.emblem-icon-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 4;
+  transition: transform 560ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 420ms ease;
+  filter: drop-shadow(0 6px 16px rgba(232, 188, 82, 0.48));
+}
+
+.sanctuary-preload-overlay.stage-crescent .icon-crescent {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+.sanctuary-preload-overlay.stage-crescent .icon-mushaf {
+  opacity: 0;
+  transform: scale(0.42) rotate(-35deg);
+}
+
+.sanctuary-preload-overlay.stage-mushaf .icon-crescent,
+.sanctuary-preload-overlay.stage-burst .icon-crescent {
+  opacity: 0;
+  transform: scale(0.38) rotate(40deg);
+}
+
+.sanctuary-preload-overlay.stage-mushaf .icon-mushaf {
+  opacity: 1;
+  transform: scale(1.06) rotate(0deg);
+}
+
+.sanctuary-preload-overlay.stage-burst .icon-mushaf {
+  opacity: 1;
+  transform: scale(1.36);
+}
+
+/* Sparkling Explosion Particles */
+.sparkle-burst-field {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 8;
+}
+
+.sparkle-particle {
+  position: absolute;
+  width: var(--sp-size, 7px);
+  height: var(--sp-size, 7px);
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, #ffe694 48%, #dfa42c 100%);
+  box-shadow: 0 0 12px #ffd86b, 0 0 22px #f5b938;
+  opacity: 0;
+  transform: translate3d(0, 0, 0) scale(0.2);
+}
+
+.sanctuary-preload-overlay.stage-burst .sparkle-particle {
+  animation: sparkleExplode 650ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation-delay: var(--sp-delay, 0ms);
+}
+
+@keyframes sparkleExplode {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.3);
+  }
+  70% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--tx), var(--ty), 0) scale(0.15);
+  }
+}
+
+.sparkle-shockwave-ring {
+  position: absolute;
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  border: 2.5px solid hsla(45, 96%, 76%, 0.9);
+  box-shadow: 0 0 32px hsla(44, 96%, 68%, 0.75);
+  opacity: 0;
+  transform: scale(0.4);
+}
+
+.sanctuary-preload-overlay.stage-burst .sparkle-shockwave-ring {
+  animation: shockwaveExpand 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes shockwaveExpand {
+  0% {
+    opacity: 1;
+    transform: scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(4.2);
+  }
+}
+
+.preload-typography {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  animation: preloadRiseIn 750ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes preloadRiseIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.preload-bismillah {
+  font-family: var(--font-quran);
+  font-size: 1.05rem;
+  color: hsl(43, 86%, 76%);
+  letter-spacing: 0.02em;
+}
+
+.preload-app-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 6vw, 2.45rem);
+  font-weight: 700;
+  background: linear-gradient(180deg, #fff6d1 0%, #e7b94c 58%, #c68c24 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.55));
+}
+
+.preload-app-subtitle {
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+  color: hsla(42, 55%, 86%, 0.86);
+}
+
+/* =========================================================================
+   SANCTUARY LIBRARY HOME MENU (4 AI-GENERATED BOOK MEDALLIONS)
+   ========================================================================= */
+.sanctuary-home-menu {
+  width: 100%;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: homeFadeIn 420ms ease both;
+}
+
+@keyframes homeFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.home-menu-topbar {
+  height: 48px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  background: hsla(162, 66%, 6%, 0.9);
+  border-bottom: 1px solid hsla(42, 62%, 52%, 0.26);
+}
+
+.home-brand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-ui);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: hsl(43, 82%, 82%);
+}
+
+.home-brand-star {
+  color: var(--gold-bright);
+  font-size: 1.05rem;
+}
+
+.home-menu-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.home-menu-scroll-stage {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  padding: 18px 16px 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.home-hero-heading {
+  text-align: center;
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.home-bismillah {
+  font-family: var(--font-quran);
+  font-size: 1rem;
+  color: hsl(43, 80%, 74%);
+}
+
+.home-main-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.45rem, 4.6vw, 2.05rem);
+  color: hsl(43, 88%, 85%);
+  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.45);
+}
+
+.home-main-subtitle {
+  font-family: var(--font-naskh);
+  font-size: 0.98rem;
+  line-height: 1.5;
+  color: hsla(42, 48%, 86%, 0.84);
+}
+
+.library-cards-grid {
+  width: 100%;
+  max-width: 960px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 640px) {
+  .library-cards-grid {
+    grid-template-columns: 1fr;
+    gap: 11px;
+  }
+
+  .home-menu-scroll-stage {
+    padding: 12px 12px 26px;
+    gap: 13px;
+  }
+}
+
+.library-book-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  border: 1px solid hsla(43, 72%, 56%, 0.36);
+  background: linear-gradient(145deg, hsla(161, 48%, 13%, 0.86), hsla(163, 58%, 7%, 0.94));
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42), inset 0 1px 0 hsla(43, 86%, 72%, 0.16);
+  color: hsl(42, 62%, 90%);
+  text-align: right;
+  cursor: pointer;
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+[data-theme='amber-parchment'] .library-book-card {
+  background: linear-gradient(145deg, hsla(26, 44%, 16%, 0.9), hsla(24, 52%, 9%, 0.95));
+}
+
+[data-theme='indigo-royal'] .library-book-card {
+  background: linear-gradient(145deg, hsla(223, 50%, 17%, 0.9), hsla(222, 60%, 10%, 0.95));
+}
+
+[data-theme='rose-ivory'] .library-book-card {
+  background: linear-gradient(145deg, hsla(344, 44%, 17%, 0.9), hsla(342, 54%, 10%, 0.95));
+}
+
+[data-theme='midnight-gold'] .library-book-card {
+  background: linear-gradient(145deg, hsla(222, 28%, 14%, 0.92), hsla(222, 32%, 8%, 0.96));
+}
+
+.library-book-card:hover {
+  transform: translateY(-3px);
+  border-color: hsla(43, 88%, 64%, 0.78);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.55), 0 0 20px hsla(43, 82%, 54%, 0.18);
+}
+
+.library-book-card:active {
+  transform: scale(0.985);
+}
+
+.library-icon-frame {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  flex-shrink: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2px solid hsla(43, 82%, 58%, 0.68);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+}
+
+@media (max-width: 420px) {
+  .library-icon-frame {
+    width: 84px;
+    height: 84px;
+  }
+}
+
+.library-ai-icon {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.library-icon-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.library-card-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.library-card-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: hsla(43, 78%, 52%, 0.16);
+  border: 1px solid hsla(43, 76%, 58%, 0.35);
+  font-family: var(--font-ui);
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: hsl(43, 86%, 76%);
+}
+
+.library-card-title {
+  font-family: var(--font-display);
+  font-size: 1.16rem;
+  font-weight: 700;
+  color: hsl(43, 88%, 86%);
+  line-height: 1.35;
+}
+
+.library-card-desc {
+  font-family: var(--font-naskh);
+  font-size: 0.88rem;
+  line-height: 1.42;
+  color: hsla(42, 42%, 85%, 0.82);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.library-open-cta {
+  margin-top: 3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-ui);
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: var(--gold-bright);
+}
+
+.library-home-btn {
+  background: linear-gradient(135deg, hsla(160, 56%, 18%, 0.92), hsla(42, 68%, 30%, 0.48));
+  border-color: hsla(43, 78%, 58%, 0.52);
+}

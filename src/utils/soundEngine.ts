@@ -173,6 +173,88 @@ class BookSoundEngine {
       osc.stop(t + 0.48);
     });
   }
+
+  /**
+   * Serene Hijaz/Rast spiritual harmonic chime + warm vocal-like resonance (~2 seconds)
+   * for the animated Islamic splash preload screen.
+   */
+  public playIslamicPreloadIntro(): boolean {
+    const ctx = this.ensureContext();
+    if (!ctx || ctx.state !== 'running') return false;
+    const now = ctx.currentTime;
+
+    // Warm spiritual drone pad (D3 + A3)
+    const padFreqs = [146.83, 220.0];
+    padFreqs.forEach((f) => {
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, now);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(620, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.09, now + 0.35);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 2.05);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 2.1);
+    });
+
+    // Gentle Hijaz spiritual melody (D4 -> F#4 -> G4 -> A4 -> D5)
+    const notes = [
+      { f: 293.66, t: 0.04, d: 0.55 },
+      { f: 369.99, t: 0.34, d: 0.55 },
+      { f: 392.0, t: 0.64, d: 0.55 },
+      { f: 440.0, t: 0.96, d: 0.65 },
+      { f: 587.33, t: 1.28, d: 0.85 },
+    ];
+    notes.forEach(({ f, t, d }) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now + t);
+      gain.gain.setValueAtTime(0.0001, now + t);
+      gain.gain.linearRampToValueAtTime(0.11, now + t + 0.045);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + t + d);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + t);
+      osc.stop(now + t + d + 0.03);
+    });
+
+    return true;
+  }
+
+  /**
+   * Crystalline luminous sparkle burst when transitioning from preload into the Sanctuary Menu!
+   */
+  public playSparkleBurst() {
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      navigator.vibrate([18, 30, 45]);
+    }
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const sparkles = [880, 1174.66, 1318.51, 1760, 2349.32];
+    sparkles.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      const t = now + i * 0.042;
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.095, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0006, t + 0.42);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.45);
+    });
+  }
 }
 
 export const soundEngine = new BookSoundEngine();

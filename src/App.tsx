@@ -11,8 +11,12 @@ import {
   Download,
   Headphones,
   Palette,
+  LayoutGrid,
 } from 'lucide-react';
-import { BOOK_BLOCKS } from './data/bookContent';
+import {
+  getLibraryBookById,
+  type LibraryBookId,
+} from './data/libraryCatalog';
 import type { BookThemeId, FlipStyleId } from './data/themes';
 import { buildBalancedPages } from './utils/bookPaginator';
 import type { BookPageData, MeasuredBlockMetrics } from './utils/bookPaginator';
@@ -22,6 +26,8 @@ import type { InteractiveBookHandle } from './components/InteractiveBook';
 import { AudioReciterDock } from './components/AudioReciterDock';
 import { TocModal } from './components/TocModal';
 import { AppearanceModal } from './components/AppearanceModal';
+import { PreloadSplash } from './components/PreloadSplash';
+import { LibraryHomeMenu } from './components/LibraryHomeMenu';
 import { useRecitationPlayer } from './hooks/useRecitationPlayer';
 import { soundEngine } from './utils/soundEngine';
 import { toArabicDigits } from './utils/arabicNumerals';
@@ -37,6 +43,14 @@ const THEME_STORAGE_KEY = 'ruqyah_book_theme_v1';
 const FLIP_STYLE_STORAGE_KEY = 'ruqyah_book_flip_style_v1';
 
 export function App() {
+  const [appPhase, setAppPhase] = useState<'preload' | 'menu' | 'reader'>('preload');
+  const [selectedBookId, setSelectedBookId] = useState<LibraryBookId>('mas-ashiq');
+
+  const activeBook = useMemo(
+    () => getLibraryBookById(selectedBookId),
+    [selectedBookId]
+  );
+
   const [viewport, setViewport] = useState(() => ({
     w: typeof window !== 'undefined' ? window.innerWidth : 412,
     h: typeof window !== 'undefined' ? window.innerHeight : 880,
@@ -189,7 +203,7 @@ export function App() {
     };
   }, [viewport.w, viewport.h, isTwoPage, fontScale, listeningEnabled]);
 
-  const currentMeasureKey = `${layout.innerW}_${layout.effectiveFontScale}`;
+  const currentMeasureKey = `${activeBook.id}_${layout.innerW}_${layout.effectiveFontScale}`;
   const cachedMetrics = metricsCacheRef.current.get(currentMeasureKey) || null;
 
   const handleMeasured = useCallback(
@@ -207,9 +221,9 @@ export function App() {
       proseChromeHeight: {},
       atomicHeights: {},
     };
-    return buildBalancedPages(BOOK_BLOCKS, activeMetrics, layout.innerH);
+    return buildBalancedPages(activeBook.blocks, activeMetrics, layout.innerH);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cachedMetrics, measuredKey, layout.innerH]);
+  }, [activeBook, cachedMetrics, measuredKey, layout.innerH]);
 
   const maxPosition = isTwoPage ? Math.ceil(pages.length / 2) + 1 : pages.length + 1;
 
@@ -275,8 +289,16 @@ export function App() {
 
   const handleResetAllCounters = useCallback(() => {
     soundEngine.playCounterTap();
-    setCounters({});
-  }, []);
+    setCounters((prev) => {
+      const next = { ...prev };
+      for (const b of activeBook.blocks) {
+        if ('counter' in b && b.counter) {
+          delete next[b.counter.id];
+        }
+      }
+      return next;
+    });
+  }, [activeBook]);
 
   const positionLatestRef = useRef(position);
   positionLatestRef.current = position;
@@ -298,13 +320,31 @@ export function App() {
   );
 
   const player = useRecitationPlayer({
-    listeningEnabled,
+    listeningEnabled: listeningEnabled && appPhase === 'reader',
     pages,
     visiblePageNumbers,
     countersRef,
     onDecrementCounter: handleDecrementCounter,
     onEnsurePageVisible: ensurePageVisibleForAudio,
   });
+
+  const handleSelectBookFromMenu = useCallback(
+    (bookId: LibraryBookId) => {
+      player.stopPlayback();
+      setSelectedBookId(bookId);
+      setAnchorBlockId(null);
+      setPosition(0);
+      setAppPhase('reader');
+    },
+    [player]
+  );
+
+  const handleReturnToLibraryMenu = useCallback(() => {
+    player.stopPlayback();
+    soundEngine.playCounterTap();
+    setTocOpen(false);
+    setAppPhase('menu');
+  }, [player]);
 
   const handleJumpToPage = useCallback(
     (pageNumber1Based: number) => {
@@ -328,7 +368,7 @@ export function App() {
   };
 
   const statusLabel = useMemo(() => {
-    if (position === 0) return 'الغِلَافُ الأَمَامِيُّ';
+    if (position === 0) return activeBook.cardTitle;
     if (position >= maxPosition) return 'الغِلَافُ الخَلْفِيُّ';
     if (isTwoPage) {
       const rPage = (position - 1) * 2 + 1;
@@ -336,7 +376,7 @@ export function App() {
       return `ص ${toArabicDigits(rPage)} – ${toArabicDigits(lPage)} مِنْ ${toArabicDigits(pages.length)}`;
     }
     return `صَفْحَة ${toArabicDigits(position)} مِنْ ${toArabicDigits(pages.length)}`;
-  }, [position, maxPosition, isTwoPage, pages.length]);
+  }, [position, maxPosition, isTwoPage, pages.length, activeBook.cardTitle]);
 
   const progressPct = maxPosition > 0 ? Math.round((position / maxPosition) * 100) : 0;
 
@@ -356,217 +396,250 @@ export function App() {
         } as React.CSSProperties
       }
     >
-      {!cachedMetrics && (
-        <BookMeasurer
-          blocks={BOOK_BLOCKS}
-          innerWidth={layout.innerW}
-          fontScale={layout.effectiveFontScale}
-          onMeasured={handleMeasured}
-        />
+      {/* 1. Animated Islamic Preload Splash (2s morph + sound + sparkle burst) */}
+      {appPhase === 'preload' && (
+        <PreloadSplash onComplete={() => setAppPhase('menu')} />
       )}
 
-      {/* Top Editorial Sanctuary Bar — Clean & Responsive on Mobile + Desktop */}
-      <header className="sanctuary-topbar">
-        <div className="topbar-right">
-          <button
-            type="button"
-            id="btn-open-toc"
-            className="topbar-btn gold-accent-btn"
-            onClick={() => setTocOpen(true)}
-            title="فهرس الأبواب والسور والأدعية"
-          >
-            <List size={16} />
-            <span className="btn-label-hide-xs">الفِهْرِس</span>
-          </button>
-
-          {/* Master Enable / Disable Listening Mode Button */}
-          <button
-            type="button"
-            id="btn-toggle-listening-mode"
-            className={`topbar-btn listening-master-toggle ${listeningEnabled ? 'is-enabled' : 'is-disabled'}`}
-            onClick={() => toggleListeningEnabled()}
-            title={
-              listeningEnabled
-                ? 'وضع الاستماع المتزامن مُفعّل (اضغط للتعطيل)'
-                : 'وضع الاستماع مُعطّل (اضغط لتفعيل الاستماع المتزامن)'
-            }
-          >
-            <Headphones size={15} />
-            <span className="listening-label-full">
-              {listeningEnabled ? 'الاسْتِمَاع: مُفَعَّل' : 'الاسْتِمَاع: مُعَطَّل'}
-            </span>
-            <span className="listening-label-short">
-              {listeningEnabled ? 'مُفَعَّل' : 'مُعَطَّل'}
-            </span>
-          </button>
-
-          {position > 0 && (
-            <button
-              type="button"
-              id="btn-go-cover"
-              className="topbar-btn desktop-only-control"
-              onClick={() => {
-                soundEngine.playPageFlip('prev', true);
-                handlePositionChange(0);
-              }}
-              title="العودة للغلاف"
-            >
-              <BookOpen size={15} />
-              <span>الغِلَاف</span>
-            </button>
-          )}
-        </div>
-
-        <div className="topbar-center">
-          <span className="page-status-pill">{statusLabel}</span>
-          <div className="mini-progress-track" aria-hidden="true">
-            <div className="mini-progress-fill" style={{ width: `${progressPct}%` }} />
-          </div>
-        </div>
-
-        <div className="topbar-left">
-          {/* Appearance, Themes & Motion Studio Button (always visible) */}
-          <button
-            type="button"
-            id="btn-open-appearance"
-            className="topbar-btn appearance-trigger-btn"
-            onClick={() => setAppearanceOpen(true)}
-            title="تغيير الثيم وطريقة حركة التقليب والإعدادات"
-            aria-label="المظهر والحركة"
-          >
-            <Palette size={15} />
-            <span className="btn-label-hide-xs">المَظْهَر</span>
-          </button>
-
-          {/* Desktop Quick Controls (moved inside AppearanceModal on mobile to prevent crowding) */}
-          <div className="font-scale-group desktop-only-control">
-            <button
-              type="button"
-              id="btn-font-dec"
-              className="topbar-icon-btn"
-              onClick={() => setFontScale((s) => Math.max(0.84, Number((s - 0.08).toFixed(2))))}
-              title="تصغير الخط"
-              aria-label="تصغير الخط"
-            >
-              <Minus size={14} />
-            </button>
-            <button
-              type="button"
-              id="btn-font-inc"
-              className="topbar-icon-btn"
-              onClick={() => setFontScale((s) => Math.min(1.22, Number((s + 0.08).toFixed(2))))}
-              title="تكبير الخط"
-              aria-label="تكبير الخط"
-            >
-              <Plus size={14} />
-            </button>
-          </div>
-
-          <button
-            type="button"
-            id="btn-toggle-spread"
-            className="topbar-icon-btn desktop-only-control"
-            onClick={() =>
-              setModeOverride((prev) => {
-                if (prev === 'auto') return isTwoPage ? 'single' : 'spread';
-                return 'auto';
-              })
-            }
-            title={isTwoPage ? 'عرض صفحة واحدة' : 'عرض صفحتين متقابلتين'}
-            aria-label="تبديل وضع الصفحة الواحدة والصفحتين"
-          >
-            {isTwoPage ? <FileText size={15} /> : <Columns2 size={15} />}
-          </button>
-
-          <button
-            type="button"
-            id="btn-toggle-sound"
-            className="topbar-icon-btn desktop-only-control"
-            onClick={toggleSound}
-            title={soundOn ? 'كتم صوت تقليب الورق' : 'تشغيل صوت تقليب الورق'}
-            aria-label="تبديل صوت التقليب"
-          >
-            {soundOn ? <Volume2 size={15} /> : <VolumeX size={15} />}
-          </button>
-
-          {installPrompt ? (
-            <button
-              type="button"
-              id="btn-pwa-install"
-              className="topbar-btn install-pill-btn desktop-only-control"
-              onClick={async () => {
-                await installPrompt.prompt();
-                setInstallPrompt(null);
-              }}
-            >
-              <Download size={14} />
-              <span>تَثْبِيت</span>
-            </button>
-          ) : (
-            <a
-              href="/downloads/Ruqyah-Shariah-Book.apk"
-              download="Ruqyah-Shariah-Book.apk"
-              id="btn-apk-topbar"
-              className="topbar-btn install-pill-btn desktop-only-control"
-              title="تحميل تطبيق الأندرويد APK"
-            >
-              <Download size={14} />
-              <span>APK</span>
-            </a>
-          )}
-        </div>
-      </header>
-
-      {/* Main 120FPS GPU Interactive Book Stage */}
-      <main className="sanctuary-book-main">
-        <InteractiveBook
-          ref={bookRef}
-          isTwoPage={isTwoPage}
-          flipStyle={flipStyle}
-          pages={pages}
-          position={position}
-          maxPosition={maxPosition}
-          onChangePosition={handlePositionChange}
-          counters={counters}
+      {/* 2. Sanctuary Home Library Menu (4 AI-Illustrated Books) */}
+      {appPhase === 'menu' && (
+        <LibraryHomeMenu
+          onSelectBook={handleSelectBookFromMenu}
+          onOpenAppearance={() => setAppearanceOpen(true)}
           listeningEnabled={listeningEnabled}
-          activeUnitDomId={player.activeUnitDomId}
-          onClickPlayUnit={player.playFromUnitDomId}
-          onDecrementCounter={handleDecrementCounter}
-          onResetCounter={handleResetCounter}
-          onOpenToc={() => setTocOpen(true)}
-          apkAvailable={true}
+          onToggleListening={() => toggleListeningEnabled()}
         />
-      </main>
-
-      {/* Bottom Synchronized Reciter & Ruqyah Audio Dock (only shown when Listening Mode is ENABLED!) */}
-      {listeningEnabled && (
-        <footer className="sanctuary-audio-footer">
-          <AudioReciterDock
-            reciter={player.reciter}
-            onChangeReciter={player.changeReciter}
-            isPlaying={player.isPlaying}
-            isLoadingAudio={player.isLoadingAudio}
-            currentItem={player.currentItem}
-            repeatByCounter={player.repeatByCounter}
-            onToggleRepeatByCounter={() => player.setRepeatByCounter((v) => !v)}
-            includeDuas={player.includeDuas}
-            onToggleIncludeDuas={() => player.setIncludeDuas((v) => !v)}
-            onDisableListening={() => toggleListeningEnabled(false)}
-            progressFillRef={player.progressFillRef}
-            onTogglePlay={player.togglePlayPause}
-            onSkipNext={player.skipNextItem}
-            onSkipPrev={player.skipPrevItem}
-          />
-        </footer>
       )}
 
-      <TocModal
-        open={tocOpen}
-        onClose={() => setTocOpen(false)}
-        pages={pages}
-        onJumpToPage={handleJumpToPage}
-        onResetAllCounters={handleResetAllCounters}
-      />
+      {/* 3. Interactive Book Reader Stage */}
+      {appPhase === 'reader' && (
+        <>
+          {!cachedMetrics && (
+            <BookMeasurer
+              key={currentMeasureKey}
+              blocks={activeBook.blocks}
+              innerWidth={layout.innerW}
+              fontScale={layout.effectiveFontScale}
+              onMeasured={handleMeasured}
+            />
+          )}
+
+          {/* Top Editorial Sanctuary Bar — Clean & Responsive on Mobile + Desktop */}
+          <header className="sanctuary-topbar">
+            <div className="topbar-right">
+              {/* Return to Library Menu Button */}
+              <button
+                type="button"
+                id="btn-back-library"
+                className="topbar-btn library-home-btn"
+                onClick={handleReturnToLibraryMenu}
+                title="العودة إلى قائمة المكتبة الرئيسية"
+              >
+                <LayoutGrid size={15} />
+                <span className="btn-label-hide-xs">المَكْتَبَة</span>
+              </button>
+
+              <button
+                type="button"
+                id="btn-open-toc"
+                className="topbar-btn gold-accent-btn"
+                onClick={() => setTocOpen(true)}
+                title="فهرس الأبواب والسور والأدعية"
+              >
+                <List size={16} />
+                <span className="btn-label-hide-xs">الفِهْرِس</span>
+              </button>
+
+              {/* Master Enable / Disable Listening Mode Button */}
+              <button
+                type="button"
+                id="btn-toggle-listening-mode"
+                className={`topbar-btn listening-master-toggle ${listeningEnabled ? 'is-enabled' : 'is-disabled'}`}
+                onClick={() => toggleListeningEnabled()}
+                title={
+                  listeningEnabled
+                    ? 'وضع الاستماع المتزامن مُفعّل (اضغط للتعطيل)'
+                    : 'وضع الاستماع مُعطّل (اضغط لتفعيل الاستماع المتزامن)'
+                }
+              >
+                <Headphones size={15} />
+                <span className="listening-label-full">
+                  {listeningEnabled ? 'الاسْتِمَاع: مُفَعَّل' : 'الاسْتِمَاع: مُعَطَّل'}
+                </span>
+                <span className="listening-label-short">
+                  {listeningEnabled ? 'مُفَعَّل' : 'مُعَطَّل'}
+                </span>
+              </button>
+
+              {position > 0 && (
+                <button
+                  type="button"
+                  id="btn-go-cover"
+                  className="topbar-btn desktop-only-control"
+                  onClick={() => {
+                    soundEngine.playPageFlip('prev', true);
+                    handlePositionChange(0);
+                  }}
+                  title="العودة للغلاف"
+                >
+                  <BookOpen size={15} />
+                  <span>الغِلَاف</span>
+                </button>
+              )}
+            </div>
+
+            <div className="topbar-center">
+              <span className="page-status-pill">{statusLabel}</span>
+              <div className="mini-progress-track" aria-hidden="true">
+                <div className="mini-progress-fill" style={{ width: `${progressPct}%` }} />
+              </div>
+            </div>
+
+            <div className="topbar-left">
+              <button
+                type="button"
+                id="btn-open-appearance"
+                className="topbar-btn appearance-trigger-btn"
+                onClick={() => setAppearanceOpen(true)}
+                title="تغيير الثيم وطريقة حركة التقليب والإعدادات"
+                aria-label="المظهر والحركة"
+              >
+                <Palette size={15} />
+                <span className="btn-label-hide-xs">المَظْهَر</span>
+              </button>
+
+              <div className="font-scale-group desktop-only-control">
+                <button
+                  type="button"
+                  id="btn-font-dec"
+                  className="topbar-icon-btn"
+                  onClick={() => setFontScale((s) => Math.max(0.84, Number((s - 0.08).toFixed(2))))}
+                  title="تصغير الخط"
+                  aria-label="تصغير الخط"
+                >
+                  <Minus size={14} />
+                </button>
+                <button
+                  type="button"
+                  id="btn-font-inc"
+                  className="topbar-icon-btn"
+                  onClick={() => setFontScale((s) => Math.min(1.22, Number((s + 0.08).toFixed(2))))}
+                  title="تكبير الخط"
+                  aria-label="تكبير الخط"
+                >
+                  <Plus size={14} />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                id="btn-toggle-spread"
+                className="topbar-icon-btn desktop-only-control"
+                onClick={() =>
+                  setModeOverride((prev) => {
+                    if (prev === 'auto') return isTwoPage ? 'single' : 'spread';
+                    return 'auto';
+                  })
+                }
+                title={isTwoPage ? 'عرض صفحة واحدة' : 'عرض صفحتين متقابلتين'}
+                aria-label="تبديل وضع الصفحة الواحدة والصفحتين"
+              >
+                {isTwoPage ? <FileText size={15} /> : <Columns2 size={15} />}
+              </button>
+
+              <button
+                type="button"
+                id="btn-toggle-sound"
+                className="topbar-icon-btn desktop-only-control"
+                onClick={toggleSound}
+                title={soundOn ? 'كتم صوت تقليب الورق' : 'تشغيل صوت تقليب الورق'}
+                aria-label="تبديل صوت التقليب"
+              >
+                {soundOn ? <Volume2 size={15} /> : <VolumeX size={15} />}
+              </button>
+
+              {installPrompt ? (
+                <button
+                  type="button"
+                  id="btn-pwa-install"
+                  className="topbar-btn install-pill-btn desktop-only-control"
+                  onClick={async () => {
+                    await installPrompt.prompt();
+                    setInstallPrompt(null);
+                  }}
+                >
+                  <Download size={14} />
+                  <span>تَثْبِيت</span>
+                </button>
+              ) : (
+                <a
+                  href="/downloads/Ruqyah-Shariah-Book.apk"
+                  download="Ruqyah-Shariah-Book.apk"
+                  id="btn-apk-topbar"
+                  className="topbar-btn install-pill-btn desktop-only-control"
+                  title="تحميل تطبيق الأندرويد APK"
+                >
+                  <Download size={14} />
+                  <span>APK</span>
+                </a>
+              )}
+            </div>
+          </header>
+
+          {/* Main 120FPS GPU Interactive Book Stage */}
+          <main className="sanctuary-book-main">
+            <InteractiveBook
+              ref={bookRef}
+              bookMeta={activeBook}
+              isTwoPage={isTwoPage}
+              flipStyle={flipStyle}
+              pages={pages}
+              position={position}
+              maxPosition={maxPosition}
+              onChangePosition={handlePositionChange}
+              counters={counters}
+              listeningEnabled={listeningEnabled}
+              activeUnitDomId={player.activeUnitDomId}
+              onClickPlayUnit={player.playFromUnitDomId}
+              onDecrementCounter={handleDecrementCounter}
+              onResetCounter={handleResetCounter}
+              onOpenToc={() => setTocOpen(true)}
+              apkAvailable={true}
+            />
+          </main>
+
+          {/* Bottom Synchronized Reciter & Ruqyah Audio Dock */}
+          {listeningEnabled && (
+            <footer className="sanctuary-audio-footer">
+              <AudioReciterDock
+                reciter={player.reciter}
+                onChangeReciter={player.changeReciter}
+                isPlaying={player.isPlaying}
+                isLoadingAudio={player.isLoadingAudio}
+                currentItem={player.currentItem}
+                repeatByCounter={player.repeatByCounter}
+                onToggleRepeatByCounter={() => player.setRepeatByCounter((v) => !v)}
+                includeDuas={player.includeDuas}
+                onToggleIncludeDuas={() => player.setIncludeDuas((v) => !v)}
+                onDisableListening={() => toggleListeningEnabled(false)}
+                progressFillRef={player.progressFillRef}
+                onTogglePlay={player.togglePlayPause}
+                onSkipNext={player.skipNextItem}
+                onSkipPrev={player.skipPrevItem}
+              />
+            </footer>
+          )}
+
+          <TocModal
+            open={tocOpen}
+            onClose={() => setTocOpen(false)}
+            bookMeta={activeBook}
+            pages={pages}
+            onJumpToPage={handleJumpToPage}
+            onResetAllCounters={handleResetAllCounters}
+          />
+        </>
+      )}
 
       <AppearanceModal
         isOpen={appearanceOpen}
@@ -586,7 +659,7 @@ export function App() {
         }
         soundOn={soundOn}
         onToggleSound={toggleSound}
-        canGoCover={position > 0}
+        canGoCover={appPhase === 'reader' && position > 0}
         onGoCover={() => {
           soundEngine.playPageFlip('prev', true);
           handlePositionChange(0);

@@ -9,6 +9,7 @@ import React, {
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { BookPageData } from '../utils/bookPaginator';
 import type { FlipStyleId } from '../data/themes';
+import type { LibraryBookDefinition } from '../data/libraryCatalog';
 import { BookPageSurface } from './BookPageSurface';
 import { soundEngine } from '../utils/soundEngine';
 
@@ -17,6 +18,7 @@ export interface InteractiveBookHandle {
 }
 
 interface InteractiveBookProps {
+  bookMeta: LibraryBookDefinition;
   isTwoPage: boolean;
   flipStyle: FlipStyleId;
   pages: BookPageData[];
@@ -36,6 +38,7 @@ interface InteractiveBookProps {
 export const InteractiveBook = forwardRef<InteractiveBookHandle, InteractiveBookProps>(
   (
     {
+      bookMeta,
       isTwoPage,
       flipStyle,
       pages,
@@ -423,6 +426,7 @@ export const InteractiveBook = forwardRef<InteractiveBookHandle, InteractiveBook
       if (pos <= 0) {
         return (
           <BookPageSurface
+            bookMeta={bookMeta}
             kind="front_cover"
             side={side}
             totalPages={pages.length}
@@ -440,6 +444,7 @@ export const InteractiveBook = forwardRef<InteractiveBookHandle, InteractiveBook
       if (pos >= maxPosition) {
         return (
           <BookPageSurface
+            bookMeta={bookMeta}
             kind="back_cover"
             side={side}
             totalPages={pages.length}
@@ -458,6 +463,7 @@ export const InteractiveBook = forwardRef<InteractiveBookHandle, InteractiveBook
       }
       return (
         <BookPageSurface
+          bookMeta={bookMeta}
           kind="inner"
           side={side}
           pageData={pages[pos - 1]}
@@ -478,6 +484,7 @@ export const InteractiveBook = forwardRef<InteractiveBookHandle, InteractiveBook
         if (half === 'left') {
           return (
             <BookPageSurface
+              bookMeta={bookMeta}
               kind="front_cover"
               side="single"
               totalPages={pages.length}
@@ -498,6 +505,7 @@ export const InteractiveBook = forwardRef<InteractiveBookHandle, InteractiveBook
         if (half === 'right') {
           return (
             <BookPageSurface
+              bookMeta={bookMeta}
               kind="back_cover"
               side="single"
               totalPages={pages.length}
@@ -520,6 +528,7 @@ export const InteractiveBook = forwardRef<InteractiveBookHandle, InteractiveBook
       const pIdx = half === 'right' ? (spreadIdx - 1) * 2 : (spreadIdx - 1) * 2 + 1;
       return (
         <BookPageSurface
+          bookMeta={bookMeta}
           kind="inner"
           side={half}
           pageData={pages[pIdx]}

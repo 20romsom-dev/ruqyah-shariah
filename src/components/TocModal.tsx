@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { X, BookOpen, Sparkles, RotateCcw, Compass } from 'lucide-react';
-import { CHAPTERS_META, BOOK_BLOCKS } from '../data/bookContent';
+import type { LibraryBookDefinition } from '../data/libraryCatalog';
 import type { BookPageData } from '../utils/bookPaginator';
 import { toArabicDigits } from '../utils/arabicNumerals';
 
 interface TocModalProps {
   open: boolean;
   onClose: () => void;
+  bookMeta: LibraryBookDefinition;
   pages: BookPageData[];
   onJumpToPage: (pageNumber1Based: number) => void;
   onResetAllCounters: () => void;
@@ -15,6 +16,7 @@ interface TocModalProps {
 export const TocModal: React.FC<TocModalProps> = ({
   open,
   onClose,
+  bookMeta,
   pages,
   onJumpToPage,
   onResetAllCounters,
@@ -28,14 +30,14 @@ export const TocModal: React.FC<TocModalProps> = ({
     return found ? found.pageNumber : 1;
   };
 
-  const surahEntries = BOOK_BLOCKS.filter((b) => b.type === 'surah_full').map((b) => ({
+  const surahEntries = bookMeta.blocks.filter((b) => b.type === 'surah_full').map((b) => ({
     id: b.id,
     name: b.type === 'surah_full' ? b.surahName : '',
     badge: b.type === 'surah_full' ? b.purposeBadge || b.ayahCountLabel : '',
     page: findPageOfBlock(b.id),
   }));
 
-  const duaEntries = BOOK_BLOCKS.filter((b) => b.type === 'dua_card').map((b) => ({
+  const duaEntries = bookMeta.blocks.filter((b) => b.type === 'dua_card').map((b) => ({
     id: b.id,
     title: b.type === 'dua_card' ? b.title : '',
     badge: b.type === 'dua_card' ? b.badge : '',
@@ -56,7 +58,7 @@ export const TocModal: React.FC<TocModalProps> = ({
           <div className="toc-title-row">
             <div className="toc-heading-group">
               <Compass size={19} className="gold-icon" />
-              <h2>فِهْرِسُ الكِتَابِ وَالأَوْرَادِ</h2>
+              <h2>فِهْرِسُ: {bookMeta.cardTitle}</h2>
             </div>
             <button
               type="button"
@@ -75,14 +77,14 @@ export const TocModal: React.FC<TocModalProps> = ({
               className={`toc-tab ${tab === 'chapters' ? 'active' : ''}`}
               onClick={() => setTab('chapters')}
             >
-              <BookOpen size={14} /> الأَبْوَابُ ({toArabicDigits(CHAPTERS_META.length)})
+              <BookOpen size={14} /> الأَبْوَابُ ({toArabicDigits(bookMeta.chapters.length)})
             </button>
             <button
               type="button"
               className={`toc-tab ${tab === 'surahs' ? 'active' : ''}`}
               onClick={() => setTab('surahs')}
             >
-              <Sparkles size={14} /> السُّوَرُ الكَامِلَةُ ({toArabicDigits(surahEntries.length)})
+              <Sparkles size={14} /> السُّوَرُ ({toArabicDigits(surahEntries.length)})
             </button>
             <button
               type="button"
@@ -96,7 +98,7 @@ export const TocModal: React.FC<TocModalProps> = ({
 
         <div className="toc-list-body">
           {tab === 'chapters' &&
-            CHAPTERS_META.map((ch) => {
+            bookMeta.chapters.map((ch) => {
               const pg = findPageOfBlock(ch.blockId);
               return (
                 <button

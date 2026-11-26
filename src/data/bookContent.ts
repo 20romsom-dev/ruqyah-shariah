@@ -135,7 +135,7 @@ function getAyahText(ref: string): { text: string; surahName: string; surahNum: 
   return { text: a.text, surahName: a.surahName, surahNum, num: a.numberInSurah };
 }
 
-function buildSurahBlock(
+export function buildSurahBlock(
   id: string,
   chapterNumber: number,
   surahNumber: number,
@@ -172,7 +172,7 @@ function buildSurahBlock(
   };
 }
 
-function buildSingleAyahCard(
+export function buildSingleAyahCard(
   id: string,
   chapterNumber: number,
   refs: string[],
