@@ -799,7 +799,7 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
             title="العودة إلى المكتبة الرئيسية"
           >
             <LayoutGrid size={15} />
-            <span className="btn-label-hide-xs">المَكْتَبَة</span>
+            <span className="btn-label-hide-xs">الرَّئِيسِيَّة</span>
           </button>
 
           <button

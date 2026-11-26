@@ -1,61 +1,112 @@
-import segmentsRaw from './ghareebSegments.json';
+import transcriptRaw from './ghareebTranscript.json';
 import type { BookBlock, ChapterMeta } from './bookContent';
 
 export const GHAREEB_AUDIO_URL = '/audio/ghareeb_mosuli_full.mp3';
 
-interface Seg {
-  s: number;
-  e: number;
-  t: string;
-}
-const SEGMENTS = segmentsRaw as Seg[];
+export type GhareebSegmentCategory = 'speech' | 'dua' | 'quran';
 
-/** sourceBlockId -> ordered [startSec, endSec] per paragraph (one paragraph = one timed clip). */
+export interface GhareebQuranRef {
+  surahNumber: number;
+  surahName: string;
+  ayahStart: number;
+  ayahEnd: number;
+  label: string;
+  uthmaniText: string;
+}
+
+export interface GhareebTimedSegment {
+  id: string;
+  index: number;
+  startSec: number;
+  endSec: number;
+  category: GhareebSegmentCategory;
+  spokenText: string;
+  quranRef?: GhareebQuranRef;
+  reviewNote?: string;
+}
+
+export interface GhareebReviewNote {
+  segmentId: string;
+  startSec: number;
+  endSec: number;
+  quranRef?: string;
+  uthmaniText?: string;
+  note: string;
+}
+
+export interface GhareebTranscriptBundle {
+  metadata: {
+    title: string;
+    audioFile: string;
+    durationSec: number;
+    quranReferenceEdition: string;
+    methodology: string;
+    totalSegments: number;
+    reviewNotesCount: number;
+    unclearCount: number;
+  };
+  reviewNotes: GhareebReviewNote[];
+  segments: GhareebTimedSegment[];
+}
+
+export const GHAREEB_TRANSCRIPT = transcriptRaw as GhareebTranscriptBundle;
+export const GHAREEB_SEGMENTS: GhareebTimedSegment[] = GHAREEB_TRANSCRIPT.segments;
+
+/** Maps BookBlock sourceBlockId -> [startSec, endSec][] for the 3D Book Reader mode */
 export const GHAREEB_CLIPS: Record<string, [number, number][]> = {};
 
 const AR = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 const ar = (n: number | string) => String(n).replace(/\d/g, (d) => AR[Number(d)]);
-const mmss = (sec: number) => {
+export const formatGhareebTimestamp = (sec: number): string => {
   const m = Math.floor(sec / 60);
   const s = Math.floor(sec % 60);
-  return `${ar(m)}:${ar(String(s).padStart(2, '0'))}`;
+  return `${ar(String(m).padStart(2, '0'))}:${ar(String(s).padStart(2, '0'))}`;
 };
 
 const CHAPTER_DEFS = [
   {
     from: 0,
     label: 'البَابُ الأَوَّلُ',
-    title: 'الافتتاحُ وَالتَّحْصِينُ وَرُقْيَةُ المَسِّ العَاشِقِ',
-    short: 'الافتتاح والتحصين',
-    sub: 'الحمد والصلاة، ثم الرقية بالأذكار المأثورة وفاتحة الكتاب',
-    epigraph: '«بِسْمِ اللَّهِ يُرْقِيكَ وَاللَّهُ يَشْفِيكَ»',
+    title: 'الافْتِتَاحُ وَالتَّحْصِينُ وَفَاتِحَةُ الكِتَابِ',
+    short: 'الافتتاح والفاتحة',
+    sub: 'خطبة الحاجة وأدعية التحصين المأثورة وتلاوة سورة الفاتحة',
+    epigraph: '«بِسْمِ اللَّهِ أَرْقِيكُمْ وَاللَّهُ يَشْفِيكُمْ مِنْ كُلِّ دَاءٍ فِيكُمْ»',
     image: '/art/quranic-light.webp',
   },
   {
-    from: 142,
+    from: 181,
     label: 'البَابُ الثَّانِي',
-    title: 'آيَاتُ الفَوَاحِشِ وَالمَسِّ مِنَ البَقَرَةِ إِلَى الأَنْعَامِ',
-    short: 'آيات البقرة إلى الأنعام',
-    sub: 'تلاوة الآيات المتعلقة بالشيطان والفاحشة مع التكرار والاستعاذة',
+    title: 'آيَاتُ البَقَرَةِ وَآلِ عِمْرَانَ وَالنِّسَاءِ وَالمَائِدَةِ وَالأَنْعَامِ',
+    short: 'البقرة إلى الأنعام',
+    sub: 'آيات إبطال المس والفحشاء مع التكرار الصوتي والأدعية المتخللة',
     epigraph: '«إِنَّمَا يَأْمُرُكُمْ بِالسُّوءِ وَالْفَحْشَاءِ»',
     image: '/art/fortress-shield.webp',
   },
   {
-    from: 1210,
+    from: 1255,
     label: 'البَابُ الثَّالِثُ',
-    title: 'مِنَ الأَنْعَامِ إِلَى النَّاسِ — الآياتُ المُكَرَّرَةُ',
-    short: 'الآيات المكررة',
-    sub: 'الأعراف ويونس وهود ويوسف ومريم والنور وغيرها حتى المعوذتين',
-    epigraph: '«وَإِنْ يَمْسَسْكَ اللَّهُ بِضُرٍّ فَلَا كَاشِفَ لَهُ إِلَّا هُوَ»',
+    title: 'مِنْ سُورَةِ الأَعْرَافِ إِلَى سُورَةِ النُّورِ',
+    short: 'الأعراف إلى النور',
+    sub: 'آيات الأعراف ويونس وهود ويوسف والحجر والإسراء والكهف ومريم وطه والأنبياء والمؤمنون والنور',
+    epigraph: '«كَذَٰلِكَ لِنَصْرِفَ عَنْهُ السُّوءَ وَالْفَحْشَاءَ»',
     image: '/art/mihrab-dua.webp',
   },
   {
-    from: 3248,
+    from: 2626,
     label: 'البَابُ الرَّابِعُ',
-    title: 'أَدْعِيَةُ الرُّقْيَةِ عَلَى الجِنِّ العَاشِقِ وَفَكُّ العُقَدِ',
-    short: 'أدعية الرقية والختام',
-    sub: 'الدعاء المنطوق بتفجير العقد والحصون والتحصين الجامع والختام',
-    epigraph: '«اللَّهُمَّ فَجِّرْ عُقَدَ الجِنِّ العَاشِقِ»',
+    title: 'مِنْ سُورَةِ الشُّعَرَاءِ إِلَى المُعَوِّذَتَيْنِ',
+    short: 'الشعراء إلى الناس',
+    sub: 'آيات الشعراء والنمل ولقمان والسجدة والأحزاب وسبأ والشورى والأحقاف والفتح والرحمن والواقعة والقلم والمعوذتين',
+    epigraph: '«وَحِيلَ بَيْنَهُمْ وَبَيْنَ مَا يَشْتَهُونَ»',
+    image: '/art/night-adhkar.webp',
+  },
+  {
+    from: 3248,
+    label: 'البَابُ الخَامِسُ',
+    title: 'أَدْعِيَةُ الرُّقْيَةِ وَتَفْجِيرُ العُقَدِ وَالحُصُونِ وَالخِتَامُ',
+    short: 'أدعية تفجير العقد والختام',
+    sub: 'الأدعية المنطوقة لطرد الجن العاشق وتفجير العقد والحصون والتحصين الجامع والصلاة على النبي ﷺ',
+    epigraph: '«اللَّهُمَّ يَا وَاسِعَ العَطَاءِ يَا مُنْزِلَ الشِّفَاءِ»',
     image: '/art/rawdah-madinah.webp',
   },
 ];
@@ -68,11 +119,36 @@ export const GHAREEB_MOSULI_CHAPTERS: ChapterMeta[] = CHAPTER_DEFS.map((c, i) =>
   blockId: `gm_ch${i + 1}_plate`,
 }));
 
-const VARIANTS = ['emerald', 'gold', 'lapis', 'crimson'] as const;
-const PER_CARD = 5;
+function categoryBadge(seg: GhareebTimedSegment): string {
+  const timeStr = `${formatGhareebTimestamp(seg.startSec)} – ${formatGhareebTimestamp(seg.endSec)}`;
+  if (seg.category === 'quran') {
+    return `قُرْآنٌ كَرِيمٌ • ${seg.quranRef?.label || ''} • ${timeStr}`;
+  }
+  if (seg.category === 'speech') {
+    return `كَلَامٌ وَتَقْدِيمٌ • ${timeStr}`;
+  }
+  return `دُعَاءٌ وَاسْتِعَاذَةٌ • ${timeStr}`;
+}
 
-function build(): BookBlock[] {
+function categoryVariant(cat: GhareebSegmentCategory): 'emerald' | 'gold' | 'lapis' | 'crimson' {
+  if (cat === 'quran') return 'emerald';
+  if (cat === 'speech') return 'gold';
+  return 'lapis';
+}
+
+function categoryTitle(seg: GhareebTimedSegment): string {
+  if (seg.category === 'quran' && seg.quranRef) {
+    return seg.quranRef.label;
+  }
+  if (seg.category === 'speech') {
+    return 'تَقْدِيمٌ وَعُنْوَانُ الرُّقْيَةِ';
+  }
+  return 'دُعَاءٌ وَتَحْصِينٌ مَسْمُوعٌ';
+}
+
+function buildBlocks(): BookBlock[] {
   const blocks: BookBlock[] = [];
+
   CHAPTER_DEFS.forEach((c, ci) => {
     const to = ci + 1 < CHAPTER_DEFS.length ? CHAPTER_DEFS[ci + 1].from : Infinity;
     blocks.push({
@@ -85,24 +161,37 @@ function build(): BookBlock[] {
       epigraph: c.epigraph,
       image: c.image,
     });
-    const segs = SEGMENTS.filter((x) => x.s >= c.from && x.s < to);
-    for (let i = 0, k = 0; i < segs.length; i += PER_CARD, k++) {
-      const grp = segs.slice(i, i + PER_CARD);
-      const id = `gm_ch${ci + 1}_c${k}`;
-      GHAREEB_CLIPS[id] = grp.map((g) => [g.s, Math.max(g.e, g.s + 0.3)] as [number, number]);
+
+    const segs = GHAREEB_SEGMENTS.filter((x) => x.startSec >= c.from && x.startSec < to);
+    for (const seg of segs) {
+      const id = `gm_card_${seg.id}`;
+      // Only sync the spoken paragraph with the audio clip; note is separate non-recited review metadata
+      GHAREEB_CLIPS[id] = [[seg.startSec, Math.max(seg.endSec, seg.startSec + 0.4)]];
+      const noteText =
+        seg.reviewNote && seg.quranRef
+          ? `النص القرآني الموثّق: ﴿${seg.quranRef.uthmaniText}﴾ — ملاحظة المراجعة: ${seg.reviewNote}`
+          : seg.reviewNote;
+
       blocks.push({
         id,
         type: 'dua_card',
         chapterNumber: ci + 1,
-        badge: `بِصَوْتِ الشَّيْخِ • ${mmss(grp[0].s)} – ${mmss(grp[grp.length - 1].e)}`,
-        title: 'رُقْيَةُ الغَرِيبِ المَوْصِلِيِّ',
-        variant: VARIANTS[k % VARIANTS.length],
-        paragraphs: grp.map((g) => g.t),
+        badge: categoryBadge(seg),
+        title: categoryTitle(seg),
+        variant: seg.reviewNote ? 'crimson' : categoryVariant(seg.category),
+        paragraphs: [seg.spokenText],
+        note: noteText,
       });
     }
   });
-  blocks.push({ id: 'gm_colophon', type: 'colophon_seal', chapterNumber: CHAPTER_DEFS.length });
+
+  blocks.push({
+    id: 'gm_colophon',
+    type: 'colophon_seal',
+    chapterNumber: CHAPTER_DEFS.length,
+  });
+
   return blocks;
 }
 
-export const GHAREEB_MOSULI_BLOCKS: BookBlock[] = build();
+export const GHAREEB_MOSULI_BLOCKS: BookBlock[] = buildBlocks();

@@ -252,8 +252,8 @@ export const AppearanceModal: React.FC<AppearanceModalProps> = ({
                   </button>
                 ) : (
                   <a
-                    href="/downloads/Ruqyah-Shariah-Book.apk"
-                    download="Ruqyah-Shariah-Book.apk"
+                    href="/downloads/Ruqyah-Shariah-v10.apk"
+                    download="Ruqyah-Shariah-v10.apk"
                     className="quick-action-pill is-accent"
                   >
                     <Download size={14} />

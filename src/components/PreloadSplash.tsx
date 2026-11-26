@@ -1,88 +1,128 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { soundEngine } from '../utils/soundEngine';
 
 interface PreloadSplashProps {
+  soundEnabled: boolean;
   onComplete: () => void;
 }
 
-const SPARKLES = Array.from({ length: 28 }, (_, i) => {
-  const angle = (i / 28) * Math.PI * 2 + (i % 2 === 0 ? 0.08 : -0.08);
-  const dist = 120 + (i % 4) * 58;
+const SPARKLES = Array.from({ length: 24 }, (_, i) => {
+  const angle = (i / 24) * Math.PI * 2 + (i % 2 === 0 ? 0.08 : -0.08);
+  const dist = 115 + (i % 4) * 52;
   const tx = Math.cos(angle) * dist;
   const ty = Math.sin(angle) * dist;
   const size = 5 + (i % 4) * 3;
-  const delay = (i % 5) * 22;
+  const delay = (i % 5) * 25;
   return { id: i, tx, ty, size, delay };
 });
 
-export const PreloadSplash: React.FC<PreloadSplashProps> = ({ onComplete }) => {
-  const [stage, setStage] = useState<'crescent' | 'mushaf' | 'burst'>('crescent');
-  const audioPlayedRef = useRef(false);
-  const bismillahAudioRef = useRef<HTMLAudioElement | null>(null);
+/**
+ * 6-second Cold-Launch Intro:
+ * - 0.0s -> 4.0s: Calm Islamic geometric/crescent/mushaf visual + original instrumental MP3 (`/audio/intro_islamic_ambient.mp3`, NO spoken Bismillah or voiceover).
+ * - 4.0s -> 6.0s: Footer phrase «تمت البرمجة بواسطة أكيو ديزاين» animates smoothly from the footer to the center of the screen with a dedicated golden gleam sweep + signature chime (`/audio/accu_badge_chime.mp3`).
+ * - Honors sound mute (`soundEnabled`) and `prefers-reduced-motion`.
+ */
+export const PreloadSplash: React.FC<PreloadSplashProps> = ({ soundEnabled, onComplete }) => {
+  const [phase, setPhase] = useState<'islamic_intro' | 'mushaf_glow' | 'accu_spotlight'>('islamic_intro');
+  const [reducedMotion] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
 
-  const triggerIntroSound = () => {
-    if (audioPlayedRef.current) return;
-    const ok = soundEngine.playIslamicPreloadIntro();
-    if (!bismillahAudioRef.current) {
-      const a = new Audio('/audio/intro_bismillah.mp3');
-      a.volume = 0.92;
-      bismillahAudioRef.current = a;
+  const ambientAudioRef = useRef<HTMLAudioElement | null>(null);
+  const badgeAudioRef = useRef<HTMLAudioElement | null>(null);
+  const ambientStartedRef = useRef(false);
+  const badgePlayedRef = useRef(false);
+  const startMsRef = useRef<number>(0);
+
+  const tryPlayAmbient = () => {
+    if (!soundEnabled || ambientStartedRef.current) return;
+    if (phase === 'accu_spotlight') return;
+    if (!ambientAudioRef.current) {
+      const a = new Audio('/audio/intro_islamic_ambient.mp3');
+      a.volume = 0.85;
+      ambientAudioRef.current = a;
     }
-    bismillahAudioRef.current
-      .play()
-      .then(() => {
-        audioPlayedRef.current = true;
-      })
-      .catch(() => {
-        if (ok) audioPlayedRef.current = true;
-      });
+    const elapsedSec = Math.max(0, (performance.now() - startMsRef.current) / 1000);
+    if (elapsedSec < 3.7) {
+      try {
+        ambientAudioRef.current.currentTime = elapsedSec;
+      } catch {
+        // ignore
+      }
+      ambientAudioRef.current
+        .play()
+        .then(() => {
+          ambientStartedRef.current = true;
+        })
+        .catch(() => {});
+    }
   };
 
   useEffect(() => {
-    // Attempt immediate autoplay (works seamlessly in Android Capacitor APK WebView!)
-    triggerIntroSound();
+    startMsRef.current = performance.now();
+    tryPlayAmbient();
 
-    // Also attach 1-time pointer/touch unlock for mobile browsers that defer audio until touch
-    const unlock = () => triggerIntroSound();
+    const unlock = () => tryPlayAmbient();
     window.addEventListener('pointerdown', unlock, { once: true });
 
-    const tMorph = window.setTimeout(() => {
-      setStage('mushaf');
-    }, 950);
+    const tMushaf = window.setTimeout(() => {
+      setPhase('mushaf_glow');
+    }, 1800);
 
-    const tBurst = window.setTimeout(() => {
-      setStage('burst');
-      soundEngine.playSparkleBurst();
-    }, 2000);
+    // At exactly 4.0s (4000ms): transition to ACCU DESIGN center badge + gleam + distinct sound effect
+    const tAccu = window.setTimeout(() => {
+      setPhase('accu_spotlight');
+      if (ambientAudioRef.current) {
+        ambientAudioRef.current.pause();
+      }
+      if (soundEnabled && !badgePlayedRef.current) {
+        badgePlayedRef.current = true;
+        const b = new Audio('/audio/accu_badge_chime.mp3');
+        b.volume = 0.9;
+        badgeAudioRef.current = b;
+        b.play().catch(() => {});
+      }
+    }, 4000);
 
+    // At exactly 6.0s (6000ms): open Home Dashboard immediately
     const tDone = window.setTimeout(() => {
       onComplete();
-    }, 2680);
+    }, 6000);
 
     return () => {
       window.removeEventListener('pointerdown', unlock);
-      window.clearTimeout(tMorph);
-      window.clearTimeout(tBurst);
+      window.clearTimeout(tMushaf);
+      window.clearTimeout(tAccu);
       window.clearTimeout(tDone);
+      ambientAudioRef.current?.pause();
+      badgeAudioRef.current?.pause();
     };
-  }, [onComplete]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onComplete, soundEnabled]);
+
+  const stageClass =
+    phase === 'islamic_intro'
+      ? 'stage-crescent'
+      : phase === 'mushaf_glow'
+      ? 'stage-mushaf'
+      : 'stage-accu-center';
 
   return (
     <div
-      className={`sanctuary-preload-overlay stage-${stage}`}
-      onPointerDown={triggerIntroSound}
+      className={`sanctuary-preload-overlay ${stageClass} ${reducedMotion ? 'is-reduced-motion' : ''}`}
+      onPointerDown={tryPlayAmbient}
       dir="rtl"
-      aria-label="شاشة الترحيب والدخول"
+      data-preload-phase={phase}
+      aria-label="شاشة المقدمة والترحيب"
     >
       <div className="preload-ambient-halo" />
 
-      <div className="preload-center-core">
-        {/* Rotating Islamic Rub el Hizb 8-pointed star frame */}
+      {/* 0s–4s Serene Islamic Visual Core */}
+      <div className={`preload-center-core ${phase === 'accu_spotlight' ? 'is-faded-for-badge' : ''}`}>
         <div className="preload-morph-emblem">
           <span className="emblem-octagram oct-a" />
           <span className="emblem-octagram oct-b" />
 
-          {/* Stage 1 Icon: Luminous Crescent & Star -> Morphs at 0.95s into Stage 2: Radiant Open Book & Shield */}
           <div className="emblem-icon-layer icon-crescent">
             <svg viewBox="0 0 80 80" width="66" height="66" aria-hidden="true">
               <defs>
@@ -112,7 +152,6 @@ export const PreloadSplash: React.FC<PreloadSplashProps> = ({ onComplete }) => {
                   <stop offset="100%" stopColor="#b37b18" />
                 </linearGradient>
               </defs>
-              {/* Shield + Open Illuminated Book + Rays */}
               <path
                 d="M40 12 L62 21 V39 C62 53.5 52.5 64 40 69 C27.5 64 18 53.5 18 39 V21 Z"
                 fill="rgba(8,42,31,0.85)"
@@ -128,41 +167,49 @@ export const PreloadSplash: React.FC<PreloadSplashProps> = ({ onComplete }) => {
             </svg>
           </div>
 
-          {/* Luminous Sparkling Explosion Particles */}
-          <div className="sparkle-burst-field" aria-hidden="true">
-            {SPARKLES.map((sp) => (
-              <span
-                key={sp.id}
-                className="sparkle-particle"
-                style={
-                  {
-                    '--tx': `${sp.tx.toFixed(1)}px`,
-                    '--ty': `${sp.ty.toFixed(1)}px`,
-                    '--sp-size': `${sp.size}px`,
-                    '--sp-delay': `${sp.delay}ms`,
-                  } as React.CSSProperties
-                }
-              />
-            ))}
-            <span className="sparkle-shockwave-ring" />
-          </div>
+          {!reducedMotion && (
+            <div className="sparkle-burst-field" aria-hidden="true">
+              {SPARKLES.map((sp) => (
+                <span
+                  key={sp.id}
+                  className="sparkle-particle"
+                  style={
+                    {
+                      '--tx': `${sp.tx.toFixed(1)}px`,
+                      '--ty': `${sp.ty.toFixed(1)}px`,
+                      '--sp-size': `${sp.size}px`,
+                      '--sp-delay': `${sp.delay}ms`,
+                    } as React.CSSProperties
+                  }
+                />
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* Animated App Name & Bismillah + Researcher Credit under Sparkling Icon */}
         <div className="preload-typography">
-          <span className="preload-bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</span>
+          <span className="preload-ornament-kicker">۞ الرُّقْيَةُ الشَّرْعِيَّةُ وَالمَوَاقِيتُ ۞</span>
           <h1 className="preload-app-title">الشِّفَاءُ وَالحِصْنُ المَنِيعُ</h1>
-          <p className="preload-app-subtitle">مَوْسُوعَةُ الرُّقْيَةِ الشَّرْعِيَّةِ وَالأَذْكَارِ التَّفَاعُلِيَّةِ</p>
+          <p className="preload-app-subtitle">
+            مَوْسُوعَةُ الرُّقْيَةِ الشَّرْعِيَّةِ وَالقُرْآنِ الكَرِيمِ وَمَوَاقِيتِ الصَّلَاةِ
+          </p>
           <p className="preload-author-credit">
             تَمَّ الإِعْدَادُ بِوَاسِطَةِ : البَاحِثَةِ / حَنَان زَعْتَر
           </p>
         </div>
       </div>
 
-      {/* Footer Credit during the 2-second Preload */}
-      <footer className="preload-footer-credit">
-        <span>بَرْمَجَةٌ بِوَاسِطَةِ / أَكْيُودِيزَايْن</span>
-      </footer>
+      {/* Footer phrase at 0s–4s that rises smoothly to screen center at 4s–6s with ACCU DESIGN gleam */}
+      <div
+        id="preload-accu-badge"
+        className={`preload-accu-badge-mover ${phase === 'accu_spotlight' ? 'is-centered-gleam' : 'is-docked-footer'}`}
+      >
+        <div className="accu-badge-pill">
+          <span className="accu-badge-gleam-sweep" aria-hidden="true" />
+          <span className="accu-badge-en-mark">ACCU DESIGN</span>
+          <span className="accu-badge-ar-text">تَمَّتِ البَرْمَجَةُ بِوَاسِطَةِ أَكْيُو دِيزَايْن</span>
+        </div>
+      </div>
     </div>
   );
 };

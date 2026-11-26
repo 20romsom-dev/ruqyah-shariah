@@ -1,0 +1,171 @@
+package com.ruqyahshariah.book;
+
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Build;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * Persists scheduled Adhan & Salawat alarms in SharedPreferences, cancels previously
+ * registered PendingIntents to prevent duplicate notifications upon reschedule,
+ * and restores all future alarms upon BOOT_COMPLETED / TIME_SET / TIMEZONE_CHANGED.
+ */
+public class WorshipScheduleStore {
+    public static final String PREFS_NAME = "ruqyah_worship_native_prefs";
+    private static final String KEY_ADHANS_JSON = "scheduled_adhans_json";
+    private static final String KEY_SALAWAT_JSON = "scheduled_salawat_json";
+    private static final String KEY_REGISTERED_IDS = "registered_alarm_ids_json";
+
+    public static synchronized int[] saveAndScheduleAll(
+        Context context,
+        JSONArray adhans,
+        JSONArray salawat
+    ) {
+        cancelAllRegisteredAlarms(context);
+
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        prefs.edit()
+            .putString(KEY_ADHANS_JSON, adhans != null ? adhans.toString() : "[]")
+            .putString(KEY_SALAWAT_JSON, salawat != null ? salawat.toString() : "[]")
+            .apply();
+
+        return scheduleFutureFromPrefs(context);
+    }
+
+    public static synchronized int[] scheduleFutureFromPrefs(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return new int[] { 0, 0 };
+
+        long nowMs = System.currentTimeMillis();
+        JSONArray regIds = new JSONArray();
+        int adhanCount = 0;
+        int salawatCount = 0;
+
+        try {
+            JSONArray adhans = new JSONArray(prefs.getString(KEY_ADHANS_JSON, "[]"));
+            for (int i = 0; i < adhans.length(); i++) {
+                JSONObject o = adhans.getJSONObject(i);
+                long triggerAt = o.getLong("triggerAtMs");
+                if (triggerAt <= nowMs + 1000) continue;
+
+                int id = o.getInt("id");
+                Intent intent = new Intent(context, WorshipAlarmReceiver.class);
+                intent.setAction("com.ruqyahshariah.book.ACTION_ADHAN_ALARM");
+                intent.putExtra("alarmType", "adhan");
+                intent.putExtra("alarmId", id);
+                intent.putExtra("prayerId", o.optString("prayerId", "fajr"));
+                intent.putExtra("prayerNameAr", o.optString("prayerNameAr", "الفَجْر"));
+                intent.putExtra("cityNameAr", o.optString("cityNameAr", "القاهرة"));
+                intent.putExtra("timeFormatted", o.optString("timeFormatted", ""));
+                intent.putExtra("voiceId", o.optString("voiceId", "aaqib_bundled"));
+                intent.putExtra("audioSourceType", o.optString("audioSourceType", "asset"));
+                intent.putExtra("audioPath", o.optString("audioPath", "public/audio/adhans/adhan_default.mp3"));
+
+                PendingIntent pi = PendingIntent.getBroadcast(
+                    context,
+                    id,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                );
+                scheduleExactSafe(am, triggerAt, pi);
+                regIds.put(id);
+                adhanCount++;
+            }
+
+            JSONArray salawat = new JSONArray(prefs.getString(KEY_SALAWAT_JSON, "[]"));
+            for (int i = 0; i < salawat.length(); i++) {
+                JSONObject o = salawat.getJSONObject(i);
+                long triggerAt = o.getLong("triggerAtMs");
+                if (triggerAt <= nowMs + 1000) continue;
+
+                // Adhan priority check: skip if within ±4 minutes of any scheduled Adhan
+                boolean conflict = false;
+                for (int j = 0; j < adhans.length(); j++) {
+                    long adT = adhans.getJSONObject(j).getLong("triggerAtMs");
+                    if (Math.abs(adT - triggerAt) <= 4 * 60 * 1000L) {
+                        conflict = true;
+                        break;
+                    }
+                }
+                if (conflict) continue;
+
+                int id = o.getInt("id");
+                Intent intent = new Intent(context, WorshipAlarmReceiver.class);
+                intent.setAction("com.ruqyahshariah.book.ACTION_SALAWAT_ALARM");
+                intent.putExtra("alarmType", "salawat");
+                intent.putExtra("alarmId", id);
+                intent.putExtra("audioSourceType", o.optString("audioSourceType", "asset"));
+                intent.putExtra("audioPath", o.optString("audioPath", "public/audio/salawat_reminder_fallback.mp3"));
+
+                PendingIntent pi = PendingIntent.getBroadcast(
+                    context,
+                    id,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                );
+                scheduleExactSafe(am, triggerAt, pi);
+                regIds.put(id);
+                salawatCount++;
+            }
+        } catch (Exception ignored) {
+        }
+
+        prefs.edit().putString(KEY_REGISTERED_IDS, regIds.toString()).apply();
+        return new int[] { adhanCount, salawatCount };
+    }
+
+    public static synchronized void cancelAllRegisteredAlarms(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+
+        try {
+            JSONArray regIds = new JSONArray(prefs.getString(KEY_REGISTERED_IDS, "[]"));
+            for (int i = 0; i < regIds.length(); i++) {
+                int id = regIds.getInt(i);
+                for (String act : new String[] {
+                    "com.ruqyahshariah.book.ACTION_ADHAN_ALARM",
+                    "com.ruqyahshariah.book.ACTION_SALAWAT_ALARM"
+                }) {
+                    Intent intent = new Intent(context, WorshipAlarmReceiver.class);
+                    intent.setAction(act);
+                    PendingIntent pi = PendingIntent.getBroadcast(
+                        context,
+                        id,
+                        intent,
+                        PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE
+                    );
+                    if (pi != null) {
+                        am.cancel(pi);
+                        pi.cancel();
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        prefs.edit().putString(KEY_REGISTERED_IDS, "[]").apply();
+    }
+
+    public static void scheduleExactSafe(AlarmManager am, long triggerAtMs, PendingIntent pi) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (am.canScheduleExactAlarms()) {
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                } else {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+            } else {
+                am.setExact(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+            }
+        } catch (SecurityException se) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+        }
+    }
+}

@@ -1,0 +1,373 @@
+import React, { useState, useEffect } from 'react';
+import {
+  BookOpen,
+  Palette,
+  Headphones,
+  Download,
+  Sparkles,
+  MapPin,
+  Settings,
+  Compass,
+  Bell,
+  BellOff,
+  Sun,
+} from 'lucide-react';
+import { LIBRARY_BOOKS, type LibraryBookId } from '../data/libraryCatalog';
+import {
+  getNextObligatoryPrayer,
+  formatTimeInTimezone,
+  formatHijriAndGregorianDate,
+  formatCountdownAr,
+  PRAYER_LABELS_AR,
+  type PrayerSettings,
+  type PrayerId,
+} from '../utils/prayerEngine';
+import type { SalawatReminderSettings } from '../utils/salawatEngine';
+import { soundEngine } from '../utils/soundEngine';
+
+interface MainDashboardViewProps {
+  prayerSettings: PrayerSettings;
+  salawatSettings: SalawatReminderSettings;
+  onOpenWorshipSettings: (tab?: 'location' | 'adhan' | 'salawat' | 'permissions') => void;
+  onOpenQiblaTab: () => void;
+  onOpenGhareebTab: () => void;
+  onOpenHolyQuran: () => void;
+  onSelectBook: (bookId: LibraryBookId) => void;
+  onOpenAppearance: () => void;
+  listeningEnabled: boolean;
+  onToggleListening: () => void;
+}
+
+export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
+  prayerSettings,
+  salawatSettings,
+  onOpenWorshipSettings,
+  onOpenQiblaTab,
+  onOpenGhareebTab,
+  onOpenHolyQuran,
+  onSelectBook,
+  onOpenAppearance,
+  listeningEnabled,
+  onToggleListening,
+}) => {
+  const [now, setNow] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setNow(new Date());
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const nextInfo = getNextObligatoryPrayer(prayerSettings, now);
+  const { today } = nextInfo;
+  const dates = formatHijriAndGregorianDate(now, today.timeZone);
+
+  const prayerItems: { id: PrayerId; isDisplayOnlySunrise?: boolean }[] = [
+    { id: 'fajr' },
+    { id: 'sunrise', isDisplayOnlySunrise: true },
+    { id: 'dhuhr' },
+    { id: 'asr' },
+    { id: 'maghrib' },
+    { id: 'isha' },
+  ];
+
+  return (
+    <div className="sanctuary-home-menu dashboard-mode" dir="rtl">
+      <header className="home-menu-topbar">
+        <div className="home-brand-pill">
+          <span className="home-brand-star">۞</span>
+          <span>الشِّفَاءُ وَالحِصْنُ المَنِيعُ</span>
+        </div>
+
+        <div className="home-menu-actions">
+          <button
+            type="button"
+            id="btn-home-listening"
+            className={`topbar-btn listening-master-toggle ${
+              listeningEnabled ? 'is-enabled' : 'is-disabled'
+            }`}
+            onClick={() => {
+              soundEngine.playCounterTap();
+              onToggleListening();
+            }}
+            title="تشغيل أو إيقاف النطق الصوتي المتقدم (TTS) والتلاوة لجميع الأقسام"
+          >
+            <Headphones size={14} />
+            <span>{listeningEnabled ? 'نُطْق TTS: مُفَعَّل' : 'نُطْق TTS: مُعَطَّل'}</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-home-appearance"
+            className="topbar-btn appearance-trigger-btn"
+            onClick={() => {
+              soundEngine.playCounterTap();
+              onOpenAppearance();
+            }}
+          >
+            <Palette size={14} />
+            <span>المَظْهَر</span>
+          </button>
+
+          <a
+            href="/downloads/Ruqyah-Shariah-v10.apk"
+            download="Ruqyah-Shariah-v10.apk"
+            className="topbar-btn install-pill-btn desktop-only-control"
+          >
+            <Download size={14} />
+            <span>APK</span>
+          </a>
+        </div>
+      </header>
+
+      <div className="home-menu-scroll-stage">
+        {/* 1. TOP PRAYER TIMES DASHBOARD CARD */}
+        <section
+          className="prayer-dashboard-hero-card"
+          id="prayer-times-dashboard-card"
+          aria-label="بطاقة مواقيت الصلاة اليومية"
+        >
+          <div className="prayer-card-top-row">
+            <button
+              type="button"
+              id="btn-dashboard-city-picker"
+              className="prayer-city-pill"
+              onClick={() => onOpenWorshipSettings('location')}
+              title="تغيير المدينة أو طريقة الحساب"
+            >
+              <MapPin size={15} className="gold-icon" />
+              <span id="dashboard-city-name">
+                {prayerSettings.location.nameAr}
+                {prayerSettings.location.countryAr
+                  ? `، ${prayerSettings.location.countryAr}`
+                  : ''}
+              </span>
+            </button>
+
+            <div className="prayer-dates-stack">
+              {dates.hijri && <span className="prayer-date-hijri">{dates.hijri}</span>}
+              <span className="prayer-date-greg">{dates.gregorian}</span>
+            </div>
+          </div>
+
+          <div className="prayer-next-banner">
+            <div className="next-prayer-main">
+              <span className="next-prayer-kicker">الصَّلَاةُ القَادِمَةُ</span>
+              <h2 className="next-prayer-name" id="dashboard-next-prayer-name">
+                صَلَاةُ {nextInfo.nameAr}
+              </h2>
+              <span className="next-prayer-clock">
+                {formatTimeInTimezone(nextInfo.time, today.timeZone)}
+              </span>
+            </div>
+
+            <div className="next-prayer-countdown-box">
+              <span className="countdown-caption">الوَقْتُ المُتَبَقِّي</span>
+              <strong className="countdown-digits" id="dashboard-next-countdown">
+                {formatCountdownAr(nextInfo.remainingMs)}
+              </strong>
+            </div>
+          </div>
+
+          {/* 6 Daily Times Grid — Sunrise explicitly marked display-only */}
+          <div className="prayer-six-grid">
+            {prayerItems.map(({ id, isDisplayOnlySunrise }) => {
+              const isNext = !isDisplayOnlySunrise && nextInfo.prayerId === id;
+              const adhanOn =
+                !isDisplayOnlySunrise &&
+                prayerSettings.adhanEnabled[id as Exclude<PrayerId, 'sunrise'>];
+
+              return (
+                <div
+                  key={id}
+                  id={`prayer-cell-${id}`}
+                  className={`prayer-time-cell ${isNext ? 'is-next-active' : ''} ${
+                    isDisplayOnlySunrise ? 'is-sunrise-display-only' : ''
+                  }`}
+                >
+                  <div className="prayer-cell-head">
+                    <span className="prayer-cell-label">{PRAYER_LABELS_AR[id]}</span>
+                    {isDisplayOnlySunrise ? (
+                      <span className="sunrise-only-tag" title="وقت الشروق للعرض فقط ولا أذان له">
+                        <Sun size={11} /> عَرْض
+                      </span>
+                    ) : adhanOn ? (
+                      <Bell size={11} className="bell-mini-on" />
+                    ) : (
+                      <BellOff size={11} className="bell-mini-off" />
+                    )}
+                  </div>
+                  <strong className="prayer-cell-time">
+                    {formatTimeInTimezone(today[id], today.timeZone)}
+                  </strong>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Clear Quick-Access Actions Row */}
+          <div className="prayer-card-actions-bar">
+            <button
+              type="button"
+              id="btn-open-adhan-settings"
+              className="prayer-action-btn primary-gold"
+              onClick={() => onOpenWorshipSettings('adhan')}
+            >
+              <Settings size={14} />
+              <span>إِعْدَادَاتُ الأَذَانِ وَالمَوَاقِيت</span>
+            </button>
+
+            <button
+              type="button"
+              id="btn-open-salawat-settings"
+              className="prayer-action-btn"
+              onClick={() => onOpenWorshipSettings('salawat')}
+            >
+              <Sparkles size={14} />
+              <span>
+                تَذْكِيرُ الصَّلَاةِ عَلَى النَّبِيِّ ﷺ ({salawatSettings.enabled ? 'مُفَعَّل' : 'إِعْدَاد'})
+              </span>
+            </button>
+
+            <button
+              type="button"
+              id="btn-quick-qibla"
+              className="prayer-action-btn"
+              onClick={onOpenQiblaTab}
+            >
+              <Compass size={14} />
+              <span>اتِّجَاهُ القِبْلَة</span>
+            </button>
+          </div>
+        </section>
+
+        {/* 2. CLEAR LIBRARY SECTION WITH VISIBLE SECTION ICONS DIRECTLY OPENABALE FROM HOME */}
+        <section className="dashboard-library-section" aria-label="قسم المكتبة الإسلامية">
+          <div className="section-heading-bar">
+            <div>
+              <h2 className="dashboard-section-title">۞ قِسْمُ المَكْتَبَةِ وَالرُّقْيَةِ الشَّرْعِيَّةِ ۞</h2>
+              <p className="dashboard-section-sub">
+                افتح المصحف الشريف أو أي قسم من أقسام الرقية والأذكار مباشرةً من الشاشة الرئيسية
+              </p>
+            </div>
+          </div>
+
+          {/* Quick Icon Strip for Direct One-Tap Access */}
+          <div className="library-quick-icons-row">
+            <button
+              type="button"
+              className="quick-lib-icon-tile"
+              onClick={() => {
+                soundEngine.playPageFlip('next', true);
+                onOpenHolyQuran();
+              }}
+            >
+              <img src="/art/icon-holy-quran.webp" alt="القرآن الكريم" />
+              <span>المُصْحَفُ الشَّرِيف</span>
+            </button>
+
+            {LIBRARY_BOOKS.map((book) => (
+              <button
+                key={`quick_${book.id}`}
+                type="button"
+                id={`btn-quick-icon-${book.id}`}
+                className="quick-lib-icon-tile"
+                onClick={() => {
+                  soundEngine.playPageFlip('next', true);
+                  if (book.id === 'ghareeb-mosuli') {
+                    onOpenGhareebTab();
+                  } else {
+                    onSelectBook(book.id);
+                  }
+                }}
+              >
+                <img src={book.iconImage} alt={book.cardTitle} />
+                <span>{book.cardTitle}</span>
+              </button>
+            ))}
+          </div>
+
+          {/* Sacred Holy Quran Full Card */}
+          <div className="holy-quran-hero-wrapper">
+            <button
+              type="button"
+              id="btn-open-holy-quran-tab"
+              className="holy-quran-supreme-card"
+              onClick={() => {
+                soundEngine.playPageFlip('next', true);
+                onOpenHolyQuran();
+              }}
+            >
+              <div className="holy-quran-icon-frame">
+                <img
+                  src="/art/icon-holy-quran.webp"
+                  alt="القرآن الكريم الكامل"
+                  className="library-ai-icon"
+                  draggable={false}
+                />
+                <span className="library-icon-ring" aria-hidden="true" />
+              </div>
+
+              <div className="holy-quran-card-body">
+                <div className="holy-quran-badges-row">
+                  <span className="supreme-gold-badge">
+                    <Sparkles size={12} /> المُصْحَفُ الشَّرِيفُ الكَامِلُ • ٦٠٤ صَفَحَاتٍ
+                  </span>
+                  <span className="supreme-sub-badge">٣٠ جُزْءاً • ٦٠ حِزْباً • ١١٤ سُورَةً</span>
+                </div>
+
+                <h3 className="holy-quran-card-title">القُرْآنُ الكَرِيمُ المُرَتَّلُ وَالمُجَوَّدُ</h3>
+
+                <p className="holy-quran-card-desc">
+                  كتابُ اللهِ كاملاً بالرسم العثماني وألوان أحكام التلاوة والتجويد، متزامن كلمةً بكلمة بأصوات ١٤ قارئاً، مع البحث الفوري وتحميل السور للاستماع بدون إنترنت.
+                </p>
+
+                <span className="holy-quran-open-cta">
+                  <BookOpen size={15} />
+                  <span>افْتَحِ المُصْحَفَ الشَّرِيفَ الكَامِلَ</span>
+                </span>
+              </div>
+            </button>
+          </div>
+
+          {/* Ruqyah & Adhkar Books Detailed Cards Grid */}
+          <div className="library-cards-grid">
+            {LIBRARY_BOOKS.map((book) => (
+              <button
+                key={book.id}
+                type="button"
+                id={`btn-book-card-${book.id}`}
+                className="library-book-card"
+                onClick={() => {
+                  soundEngine.playPageFlip('next', true);
+                  onSelectBook(book.id);
+                }}
+              >
+                <div className="library-icon-frame">
+                  <img
+                    src={book.iconImage}
+                    alt={book.cardTitle}
+                    className="library-ai-icon"
+                    draggable={false}
+                  />
+                  <span className="library-icon-ring" aria-hidden="true" />
+                </div>
+
+                <div className="library-card-content">
+                  <span className="library-card-badge">{book.cardBadge}</span>
+                  <h3 className="library-card-title">{book.cardTitle}</h3>
+                  <p className="library-card-desc">{book.cardSubtitle}</p>
+                  <span className="library-open-cta">
+                    <BookOpen size={14} />
+                    <span>افْتَحِ السِّفْرَ الآنَ</span>
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+};

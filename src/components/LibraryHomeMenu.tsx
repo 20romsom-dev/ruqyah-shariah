@@ -54,8 +54,8 @@ export const LibraryHomeMenu: React.FC<LibraryHomeMenuProps> = ({
           </button>
 
           <a
-            href="/downloads/Ruqyah-Shariah-Book.apk"
-            download="Ruqyah-Shariah-Book.apk"
+            href="/downloads/Ruqyah-Shariah-v10.apk"
+            download="Ruqyah-Shariah-v10.apk"
             className="topbar-btn install-pill-btn desktop-only-control"
           >
             <Download size={14} />

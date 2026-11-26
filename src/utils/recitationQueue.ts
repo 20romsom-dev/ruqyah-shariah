@@ -275,7 +275,7 @@ export function buildRecitationQueue(
             attachedCounter
           );
         });
-        if (slice.note) {
+        if (slice.note && !GHAREEB_CLIPS[slice.sourceBlockId]) {
           const attachedCounter =
             slice.counter && slice.counter.unit !== 'يوماً'
               ? { id: slice.counter.id, target: slice.counter.target }
@@ -289,7 +289,7 @@ export function buildRecitationQueue(
             attachedCounter
           );
         }
-      } else if (includeDuas && slice.kind === 'colophon_seal') {
+      } else if (includeDuas && slice.kind === 'colophon_seal' && slice.sourceBlockId !== 'gm_colophon') {
         pushDuaTextItem(
           `sync_${slice.key}_prayer`,
           slice.sourceBlockId,

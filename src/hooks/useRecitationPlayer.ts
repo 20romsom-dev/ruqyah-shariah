@@ -6,6 +6,14 @@ import { buildRecitationQueue } from '../utils/recitationQueue';
 import type { RecitationQueueItem } from '../utils/recitationQueue';
 import { updateSynchronizedWordsDOM } from '../components/SynchronizedWords';
 import { soundEngine } from '../utils/soundEngine';
+import {
+  speakWithDeviceTts,
+  type AdvancedTtsMode,
+  type TtsSpeechSession,
+} from '../utils/advancedTtsEngine';
+
+const TTS_MODE_STORAGE_KEY = 'ruqyah_tts_mode_v1';
+const TTS_RATE_STORAGE_KEY = 'ruqyah_tts_rate_v1';
 
 interface UseRecitationPlayerOptions {
   listeningEnabled: boolean;
@@ -37,6 +45,14 @@ export function useRecitationPlayer({
   const [reciterId, setReciterId] = useState<string>(() => {
     return localStorage.getItem('ruqyah_reciter_id') || RECITERS[0].id;
   });
+  const [ttsMode, setTtsModeState] = useState<AdvancedTtsMode>(() => {
+    const saved = localStorage.getItem(TTS_MODE_STORAGE_KEY);
+    return saved === 'device_tts' ? 'device_tts' : 'neural_hd';
+  });
+  const [playbackRate, setPlaybackRateState] = useState<number>(() => {
+    const saved = Number(localStorage.getItem(TTS_RATE_STORAGE_KEY));
+    return Number.isFinite(saved) && saved >= 0.75 && saved <= 1.5 ? saved : 1.0;
+  });
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isLoadingAudio, setIsLoadingAudio] = useState<boolean>(false);
   const [includeDuas, setIncludeDuas] = useState<boolean>(true);
@@ -49,16 +65,21 @@ export function useRecitationPlayer({
   const preloadAudioRef = useRef<HTMLAudioElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const fallbackTimerRef = useRef<number | null>(null);
+  const deviceTtsSessionRef = useRef<TtsSpeechSession | null>(null);
   const activeUnitRef = useRef<string | null>(null);
   const isPlayingRef = useRef<boolean>(false);
   const currentIdxRef = useRef<number>(-1);
   const repeatByCounterRef = useRef<boolean>(repeatByCounter);
   const listeningEnabledRef = useRef<boolean>(listeningEnabled);
+  const ttsModeRef = useRef<AdvancedTtsMode>(ttsMode);
+  const playbackRateRef = useRef<number>(playbackRate);
 
   repeatByCounterRef.current = repeatByCounter;
   isPlayingRef.current = isPlaying;
   currentIdxRef.current = currentIdx;
   listeningEnabledRef.current = listeningEnabled;
+  ttsModeRef.current = ttsMode;
+  playbackRateRef.current = playbackRate;
 
   const reciter: ReciterInfo = useMemo(
     () => RECITERS.find((r) => r.id === reciterId) || RECITERS[0],
@@ -90,6 +111,10 @@ export function useRecitationPlayer({
       window.clearInterval(fallbackTimerRef.current);
       fallbackTimerRef.current = null;
     }
+    if (deviceTtsSessionRef.current !== null) {
+      deviceTtsSessionRef.current.cancel();
+      deviceTtsSessionRef.current = null;
+    }
   }, []);
 
   const stopPlayback = useCallback(() => {
@@ -108,7 +133,7 @@ export function useRecitationPlayer({
     }
   }, [cleanupTimers, setActiveUnit]);
 
-  // Immediately stop playback if user disables Listening Mode
+  // Immediately stop playback if user disables Listening / TTS Mode
   useEffect(() => {
     if (!listeningEnabled) {
       stopPlayback();
@@ -201,7 +226,31 @@ export function useRecitationPlayer({
         playQueueIndex(idx + 1);
       };
 
-      // Preload next MP3 (whether Sheikh Quranic MP3 or Neural Dua MP3!)
+      const isGhareebOriginal = item.clipStartSec !== undefined && item.clipEndSec !== undefined;
+
+      // If user explicitly chose Device Smart TTS engine (and this is not the raw Ghareeb recording), speak directly via TTS!
+      if (ttsModeRef.current === 'device_tts' && !isGhareebOriginal) {
+        if (audioRef.current && !audioRef.current.paused) {
+          audioRef.current.pause();
+        }
+        setIsLoadingAudio(false);
+        deviceTtsSessionRef.current = speakWithDeviceTts({
+          text: item.arabicText,
+          rate: playbackRateRef.current,
+          onProgress: (f) => {
+            if (!isPlayingRef.current || currentIdxRef.current !== idx) return;
+            applyGlobalFraction(item, f);
+          },
+          onEnd: () => {
+            if (!isPlayingRef.current || currentIdxRef.current !== idx) return;
+            deviceTtsSessionRef.current = null;
+            handleItemFinished();
+          },
+        });
+        return;
+      }
+
+      // Preload next MP3 (whether Sheikh Quranic MP3 or Neural HD TTS MP3)
       const nextItem = q[idx + 1];
       if (nextItem && preloadAudioRef.current) {
         const nextUrl = resolveItemAudioUrl(nextItem, reciterRef.current.folder);
@@ -215,12 +264,11 @@ export function useRecitationPlayer({
 
       if (url && audioRef.current) {
         const audio = audioRef.current;
-        const isClip = item.clipStartSec !== undefined && item.clipEndSec !== undefined;
+        const isClip = isGhareebOriginal;
         const clipStart = item.clipStartSec ?? 0;
         const clipEnd = item.clipEndSec ?? 0;
         const sameSrc = isClip && audio.src.endsWith(url) && !audio.ended;
         if (sameSrc) {
-          // Continue the master recording seamlessly; seek only if we jumped.
           if (Math.abs(audio.currentTime - clipStart) > 1.8) audio.currentTime = clipStart;
         } else {
           setIsLoadingAudio(true);
@@ -235,6 +283,7 @@ export function useRecitationPlayer({
             audio.currentTime = 0;
           }
         }
+        audio.playbackRate = playbackRateRef.current;
 
         let lastTick = 0;
         const syncLoop = (now: number) => {
@@ -262,9 +311,11 @@ export function useRecitationPlayer({
 
         audio.onplaying = () => {
           setIsLoadingAudio(false);
+          audio.playbackRate = playbackRateRef.current;
           if (rafRef.current === null) rafRef.current = requestAnimationFrame(syncLoop);
         };
         if (sameSrc && !audio.paused) {
+          audio.playbackRate = playbackRateRef.current;
           rafRef.current = requestAnimationFrame(syncLoop);
         }
         audio.onended = () => {
@@ -272,20 +323,21 @@ export function useRecitationPlayer({
           handleItemFinished();
         };
         audio.onerror = () => {
+          // Offline fallback (e.g., streaming Quran ayah while in Airplane Mode): seamlessly speak via Device TTS!
           setIsLoadingAudio(false);
-          const wordCount = Math.max(4, item.arabicText.split(/\s+/).length);
-          const estMs = wordCount * 380;
-          const t0 = performance.now();
-          fallbackTimerRef.current = window.setInterval(() => {
-            const f = (performance.now() - t0) / estMs;
-            if (f >= 1) {
-              if (fallbackTimerRef.current) clearInterval(fallbackTimerRef.current);
-              applyGlobalFraction(item, 1);
-              handleItemFinished();
-            } else {
+          deviceTtsSessionRef.current = speakWithDeviceTts({
+            text: item.arabicText,
+            rate: playbackRateRef.current,
+            onProgress: (f) => {
+              if (!isPlayingRef.current || currentIdxRef.current !== idx) return;
               applyGlobalFraction(item, f);
-            }
-          }, 40);
+            },
+            onEnd: () => {
+              if (!isPlayingRef.current || currentIdxRef.current !== idx) return;
+              deviceTtsSessionRef.current = null;
+              handleItemFinished();
+            },
+          });
         };
 
         audio.play().catch(() => {
@@ -294,21 +346,21 @@ export function useRecitationPlayer({
         return;
       }
 
-      // Pure pacer fallback if any text has no URL
+      // Fallback for any dynamic text without bundled MP3 -> speak via Advanced Device TTS
       setIsLoadingAudio(false);
-      const wordCount = Math.max(4, item.arabicText.split(/\s+/).length);
-      const estDurationMs = Math.max(2200, wordCount * 360);
-      const startTime = performance.now();
-      fallbackTimerRef.current = window.setInterval(() => {
-        const frac = (performance.now() - startTime) / estDurationMs;
-        if (frac >= 1) {
-          if (fallbackTimerRef.current) clearInterval(fallbackTimerRef.current);
-          applyGlobalFraction(item, 1);
+      deviceTtsSessionRef.current = speakWithDeviceTts({
+        text: item.arabicText,
+        rate: playbackRateRef.current,
+        onProgress: (f) => {
+          if (!isPlayingRef.current || currentIdxRef.current !== idx) return;
+          applyGlobalFraction(item, f);
+        },
+        onEnd: () => {
+          if (!isPlayingRef.current || currentIdxRef.current !== idx) return;
+          deviceTtsSessionRef.current = null;
           handleItemFinished();
-        } else {
-          applyGlobalFraction(item, frac);
-        }
-      }, 40);
+        },
+      });
     },
     [
       applyGlobalFraction,
@@ -392,11 +444,51 @@ export function useRecitationPlayer({
     [playQueueIndex]
   );
 
+  const setTtsMode = useCallback(
+    (mode: AdvancedTtsMode) => {
+      setTtsModeState(mode);
+      ttsModeRef.current = mode;
+      localStorage.setItem(TTS_MODE_STORAGE_KEY, mode);
+      if (isPlayingRef.current && currentIdxRef.current >= 0) {
+        playQueueIndex(currentIdxRef.current);
+      }
+    },
+    [playQueueIndex]
+  );
+
+  const setPlaybackRate = useCallback(
+    (rate: number) => {
+      const clamped = Math.max(0.75, Math.min(1.5, Number(rate.toFixed(2))));
+      setPlaybackRateState(clamped);
+      playbackRateRef.current = clamped;
+      localStorage.setItem(TTS_RATE_STORAGE_KEY, String(clamped));
+      if (audioRef.current) {
+        audioRef.current.playbackRate = clamped;
+      }
+      if (isPlayingRef.current && ttsModeRef.current === 'device_tts' && currentIdxRef.current >= 0) {
+        playQueueIndex(currentIdxRef.current);
+      }
+    },
+    [playQueueIndex]
+  );
+
+  const cyclePlaybackRate = useCallback(() => {
+    const steps = [1.0, 1.15, 1.3, 0.85];
+    const curIdx = steps.findIndex((s) => Math.abs(s - playbackRateRef.current) < 0.04);
+    const nextRate = steps[(curIdx + 1) % steps.length];
+    setPlaybackRate(nextRate);
+  }, [setPlaybackRate]);
+
   const currentItem = currentIdx >= 0 && currentIdx < queue.length ? queue[currentIdx] : null;
 
   return {
     reciter,
     changeReciter,
+    ttsMode,
+    setTtsMode,
+    playbackRate,
+    setPlaybackRate,
+    cyclePlaybackRate,
     isPlaying,
     isLoadingAudio,
     currentItem,

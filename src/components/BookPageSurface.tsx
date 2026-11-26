@@ -73,8 +73,8 @@ export const BookPageSurface: React.FC<BookPageSurfaceProps> = React.memo(
               </button>
               {apkAvailable && (
                 <a
-                  href="/downloads/Ruqyah-Shariah-Book.apk"
-                  download="Ruqyah-Shariah-Book.apk"
+                  href="/downloads/Ruqyah-Shariah-v10.apk"
+                  download="Ruqyah-Shariah-v10.apk"
                   id="btn-download-apk-cover"
                   className="cover-apk-link"
                 >

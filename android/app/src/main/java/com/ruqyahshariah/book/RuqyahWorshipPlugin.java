@@ -1,0 +1,625 @@
+package com.ruqyahshariah.book;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.AlarmManager;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.location.Location;
+import android.location.LocationManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.PowerManager;
+import android.provider.Settings;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.util.Base64;
+import androidx.core.content.ContextCompat;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.Locale;
+import org.json.JSONArray;
+
+@CapacitorPlugin(
+    name = "RuqyahWorship",
+    permissions = {
+        @Permission(
+            alias = "notifications",
+            strings = { Manifest.permission.POST_NOTIFICATIONS }
+        ),
+        @Permission(
+            alias = "location",
+            strings = {
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            }
+        )
+    }
+)
+public class RuqyahWorshipPlugin extends Plugin implements SensorEventListener {
+    private SensorManager sensorManager;
+    private Sensor rotationSensor;
+    private Sensor accelSensor;
+    private Sensor magSensor;
+    private boolean compassListening = false;
+
+    private final float[] gravity = new float[3];
+    private final float[] geomagnetic = new float[3];
+    private boolean hasGravity = false;
+    private boolean hasMag = false;
+    private volatile float latestAzimuthDeg = 0f;
+    private volatile int latestAccuracy = 0;
+
+    private TextToSpeech nativeTts;
+    private volatile boolean ttsReady = false;
+    private volatile boolean ttsSpeaking = false;
+    private volatile float ttsProgressFrac = 0f;
+    private volatile int ttsTextLen = 1;
+
+    @Override
+    public void load() {
+        super.load();
+        Context ctx = getContext();
+        if (ctx != null) {
+            sensorManager = (SensorManager) ctx.getSystemService(Context.SENSOR_SERVICE);
+            if (sensorManager != null) {
+                rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+                accelSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+                magSensor = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
+            }
+            try {
+                nativeTts = new TextToSpeech(ctx.getApplicationContext(), status -> {
+                    if (status == TextToSpeech.SUCCESS && nativeTts != null) {
+                        int res = nativeTts.setLanguage(new Locale("ar"));
+                        ttsReady = (res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED);
+                        if (!ttsReady) {
+                            // Still mark ready if engine exists so user can speak with default locale
+                            ttsReady = true;
+                        }
+                        nativeTts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                            @Override
+                            public void onStart(String utteranceId) {
+                                ttsSpeaking = true;
+                                ttsProgressFrac = 0f;
+                            }
+
+                            @Override
+                            public void onRangeStart(String utteranceId, int start, int end, int frame) {
+                                if (ttsTextLen > 0) {
+                                    ttsProgressFrac = Math.min(1f, Math.max(0f, (float) end / (float) ttsTextLen));
+                                }
+                            }
+
+                            @Override
+                            public void onDone(String utteranceId) {
+                                ttsProgressFrac = 1f;
+                                ttsSpeaking = false;
+                            }
+
+                            @Override
+                            public void onError(String utteranceId) {
+                                ttsSpeaking = false;
+                            }
+                        });
+                    }
+                });
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    @PluginMethod
+    public void getPermissionsAndCapabilities(PluginCall call) {
+        Context ctx = getContext();
+        JSObject ret = new JSObject();
+        if (ctx == null) {
+            call.resolve(ret);
+            return;
+        }
+
+        boolean notifGranted = true;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notifGranted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED;
+        } else {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                notifGranted = nm.areNotificationsEnabled();
+            }
+        }
+
+        boolean exactAlarm = true;
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && am != null) {
+            exactAlarm = am.canScheduleExactAlarms();
+        }
+
+        boolean fullScreenGranted = true;
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && nm != null) {
+            fullScreenGranted = nm.canUseFullScreenIntent();
+        }
+
+        boolean batteryIgnored = false;
+        PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && pm != null) {
+            batteryIgnored = pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
+        }
+
+        boolean dndAccess = nm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && nm.isNotificationPolicyAccessGranted();
+        boolean hasCompass = rotationSensor != null || (accelSensor != null && magSensor != null);
+
+        ret.put("notificationsGranted", notifGranted);
+        ret.put("exactAlarmGranted", exactAlarm);
+        ret.put("fullScreenIntentGranted", fullScreenGranted);
+        ret.put("batteryOptimizationIgnored", batteryIgnored);
+        ret.put("dndPolicyAccessGranted", dndAccess);
+        ret.put("compassAvailable", hasCompass);
+        ret.put("sdkInt", Build.VERSION.SDK_INT);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void requestNotificationPermission(PluginCall call) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            JSObject ret = new JSObject();
+            ret.put("granted", true);
+            call.resolve(ret);
+            return;
+        }
+        if (getPermissionState("notifications") == PermissionState.GRANTED) {
+            JSObject ret = new JSObject();
+            ret.put("granted", true);
+            call.resolve(ret);
+            return;
+        }
+        requestPermissionForAlias("notifications", call, "notifPermCallback");
+    }
+
+    @PermissionCallback
+    private void notifPermCallback(PluginCall call) {
+        boolean granted = getPermissionState("notifications") == PermissionState.GRANTED;
+        JSObject ret = new JSObject();
+        ret.put("granted", granted);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void getDeviceLocation(PluginCall call) {
+        if (getPermissionState("location") != PermissionState.GRANTED) {
+            requestPermissionForAlias("location", call, "locPermCallback");
+            return;
+        }
+        resolveCurrentLocation(call);
+    }
+
+    @PermissionCallback
+    private void locPermCallback(PluginCall call) {
+        if (getPermissionState("location") == PermissionState.GRANTED) {
+            resolveCurrentLocation(call);
+        } else {
+            call.reject("Location permission denied");
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private void resolveCurrentLocation(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx == null) {
+            call.reject("No context");
+            return;
+        }
+        LocationManager lm = (LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
+        if (lm == null) {
+            call.reject("LocationManager unavailable");
+            return;
+        }
+        Location best = null;
+        for (String provider : new String[] { LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER }) {
+            try {
+                Location loc = lm.getLastKnownLocation(provider);
+                if (loc != null && (best == null || loc.getTime() > best.getTime())) {
+                    best = loc;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        if (best != null) {
+            JSObject ret = new JSObject();
+            ret.put("lat", best.getLatitude());
+            ret.put("lng", best.getLongitude());
+            call.resolve(ret);
+        } else {
+            call.reject("No recent GPS fix available");
+        }
+    }
+
+    @PluginMethod
+    public void saveAdhanFile(PluginCall call) {
+        Context ctx = getContext();
+        String relPath = call.getString("relPath");
+        String base64Data = call.getString("base64Data");
+        if (ctx == null || relPath == null || base64Data == null) {
+            call.reject("Missing file parameters");
+            return;
+        }
+        try {
+            File outFile = new File(ctx.getFilesDir(), relPath);
+            File parent = outFile.getParentFile();
+            if (parent != null && !parent.exists()) {
+                parent.mkdirs();
+            }
+            byte[] bytes = Base64.decode(base64Data, Base64.DEFAULT);
+            try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                fos.write(bytes);
+            }
+            JSObject ret = new JSObject();
+            ret.put("fileUri", Uri.fromFile(outFile).toString());
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Failed writing Adhan file", e);
+        }
+    }
+
+    @PluginMethod
+    public void getAdhanFileUri(PluginCall call) {
+        Context ctx = getContext();
+        String relPath = call.getString("relPath");
+        JSObject ret = new JSObject();
+        if (ctx != null && relPath != null) {
+            File f = new File(ctx.getFilesDir(), relPath);
+            if (f.exists() && f.length() > 0) {
+                ret.put("exists", true);
+                ret.put("fileUri", Uri.fromFile(f).toString());
+                call.resolve(ret);
+                return;
+            }
+        }
+        ret.put("exists", false);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void deleteAdhanFile(PluginCall call) {
+        Context ctx = getContext();
+        String relPath = call.getString("relPath");
+        if (ctx != null && relPath != null) {
+            File f = new File(ctx.getFilesDir(), relPath);
+            if (f.exists()) {
+                f.delete();
+            }
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void openExactAlarmSettings(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                Intent i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
+                i.setData(Uri.parse("package:" + ctx.getPackageName()));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(i);
+            } catch (Exception ignored) {
+            }
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void openFullScreenIntentSettings(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            try {
+                Intent i = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT);
+                i.setData(Uri.parse("package:" + ctx.getPackageName()));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(i);
+            } catch (Exception ignored) {
+            }
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void openBatteryOptimizationSettings(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                Intent i = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(i);
+            } catch (Exception ignored) {
+            }
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void syncSchedules(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx == null) {
+            call.resolve();
+            return;
+        }
+        JSArray adhansArr = call.getArray("adhans", new JSArray());
+        JSArray salawatArr = call.getArray("salawat", new JSArray());
+        try {
+            JSONArray adhansJson = new JSONArray(adhansArr.toString());
+            JSONArray salawatJson = new JSONArray(salawatArr.toString());
+            int[] counts = WorshipScheduleStore.saveAndScheduleAll(ctx, adhansJson, salawatJson);
+            JSObject ret = new JSObject();
+            ret.put("scheduledAdhans", counts[0]);
+            ret.put("scheduledSalawat", counts[1]);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Failed to schedule worship alarms", e);
+        }
+    }
+
+    @PluginMethod
+    public void stopActiveAudioService(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx != null) {
+            Intent stopIntent = new Intent(ctx, AdhanPlaybackService.class);
+            stopIntent.setAction(AdhanPlaybackService.ACTION_STOP_AUDIO);
+            ctx.startService(stopIntent);
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void triggerTestAdhanNow(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx == null) {
+            call.resolve();
+            return;
+        }
+        int delaySec = call.getInt("delaySeconds", 5);
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am != null) {
+            Intent intent = new Intent(ctx, WorshipAlarmReceiver.class);
+            intent.setAction("com.ruqyahshariah.book.ACTION_ADHAN_ALARM");
+            intent.putExtra("alarmType", "adhan");
+            intent.putExtra("alarmId", 9999);
+            intent.putExtra("prayerId", call.getString("prayerId", "asr"));
+            intent.putExtra("prayerNameAr", call.getString("prayerNameAr", "العَصْر"));
+            intent.putExtra("cityNameAr", call.getString("cityNameAr", "القاهرة"));
+            intent.putExtra("timeFormatted", call.getString("timeFormatted", ""));
+            intent.putExtra("voiceId", call.getString("voiceId", "aaqib_bundled"));
+            intent.putExtra("audioSourceType", call.getString("audioSourceType", "asset"));
+            intent.putExtra("audioPath", call.getString("audioPath", "public/audio/adhans/adhan_default.mp3"));
+
+            PendingIntent pi = PendingIntent.getBroadcast(
+                ctx,
+                9999,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+            WorshipScheduleStore.scheduleExactSafe(am, System.currentTimeMillis() + delaySec * 1000L, pi);
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void getLaunchTrigger(PluginCall call) {
+        Context ctx = getContext();
+        JSObject ret = new JSObject();
+        if (ctx == null) {
+            ret.put("launchedFromNotification", false);
+            ret.put("triggerType", "none");
+            call.resolve(ret);
+            return;
+        }
+
+        Intent actIntent = getActivity() != null ? getActivity().getIntent() : null;
+        if (actIntent != null && actIntent.getBooleanExtra("launchedFromNotification", false)) {
+            ret.put("launchedFromNotification", true);
+            ret.put("triggerType", actIntent.getStringExtra("triggerType"));
+            ret.put("prayerId", actIntent.getStringExtra("prayerId"));
+            ret.put("prayerNameAr", actIntent.getStringExtra("prayerNameAr"));
+            ret.put("cityNameAr", actIntent.getStringExtra("cityNameAr"));
+            ret.put("timeFormatted", actIntent.getStringExtra("timeFormatted"));
+            ret.put("voiceId", actIntent.getStringExtra("voiceId"));
+            ret.put("startedAtMs", actIntent.getLongExtra("startedAtMs", System.currentTimeMillis()));
+            call.resolve(ret);
+            return;
+        }
+
+        SharedPreferences prefs = ctx.getSharedPreferences(WorshipScheduleStore.PREFS_NAME, Context.MODE_PRIVATE);
+        if (prefs.getBoolean("active_launched", false)) {
+            ret.put("launchedFromNotification", true);
+            ret.put("triggerType", prefs.getString("active_trigger_type", "none"));
+            ret.put("prayerId", prefs.getString("active_prayer_id", "fajr"));
+            ret.put("prayerNameAr", prefs.getString("active_prayer_name", "الفَجْر"));
+            ret.put("cityNameAr", prefs.getString("active_city_name", "القاهرة"));
+            ret.put("timeFormatted", prefs.getString("active_time_fmt", ""));
+            ret.put("voiceId", prefs.getString("active_voice_id", "aaqib_bundled"));
+            ret.put("startedAtMs", prefs.getLong("active_started_ms", System.currentTimeMillis()));
+            call.resolve(ret);
+            return;
+        }
+
+        ret.put("launchedFromNotification", false);
+        ret.put("triggerType", "none");
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void clearLaunchTrigger(PluginCall call) {
+        if (getActivity() != null && getActivity().getIntent() != null) {
+            getActivity().getIntent().removeExtra("launchedFromNotification");
+        }
+        Context ctx = getContext();
+        if (ctx != null) {
+            SharedPreferences prefs = ctx.getSharedPreferences(WorshipScheduleStore.PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit().putBoolean("active_launched", false).putString("active_trigger_type", "none").apply();
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void startCompass(PluginCall call) {
+        JSObject ret = new JSObject();
+        if (sensorManager == null) {
+            ret.put("available", false);
+            call.resolve(ret);
+            return;
+        }
+        if (!compassListening) {
+            if (rotationSensor != null) {
+                compassListening = sensorManager.registerListener(this, rotationSensor, SensorManager.SENSOR_DELAY_UI);
+            } else if (accelSensor != null && magSensor != null) {
+                boolean ok1 = sensorManager.registerListener(this, accelSensor, SensorManager.SENSOR_DELAY_UI);
+                boolean ok2 = sensorManager.registerListener(this, magSensor, SensorManager.SENSOR_DELAY_UI);
+                compassListening = ok1 && ok2;
+            }
+        }
+        ret.put("available", compassListening);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void stopCompass(PluginCall call) {
+        if (sensorManager != null && compassListening) {
+            sensorManager.unregisterListener(this);
+            compassListening = false;
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void getCompassReading(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("available", compassListening);
+        ret.put("magneticHeadingDeg", latestAzimuthDeg);
+        ret.put("accuracyLevel", latestAccuracy);
+        call.resolve(ret);
+    }
+
+    @Override
+    public void onSensorChanged(SensorEvent event) {
+        if (event == null) return;
+        if (event.sensor.getType() == Sensor.TYPE_ROTATION_VECTOR) {
+            float[] rotMatrix = new float[9];
+            float[] orientation = new float[3];
+            SensorManager.getRotationMatrixFromVector(rotMatrix, event.values);
+            SensorManager.getOrientation(rotMatrix, orientation);
+            float deg = (float) Math.toDegrees(orientation[0]);
+            latestAzimuthDeg = (deg + 360f) % 360f;
+            if (latestAccuracy == 0) latestAccuracy = 3;
+        } else if (event.sensor.getType() == Sensor.TYPE_ACCELEROMETER) {
+            final float alpha = 0.85f;
+            gravity[0] = alpha * gravity[0] + (1 - alpha) * event.values[0];
+            gravity[1] = alpha * gravity[1] + (1 - alpha) * event.values[1];
+            gravity[2] = alpha * gravity[2] + (1 - alpha) * event.values[2];
+            hasGravity = true;
+            computeAccelMagAzimuth();
+        } else if (event.sensor.getType() == Sensor.TYPE_MAGNETIC_FIELD) {
+            final float alpha = 0.85f;
+            geomagnetic[0] = alpha * geomagnetic[0] + (1 - alpha) * event.values[0];
+            geomagnetic[1] = alpha * geomagnetic[1] + (1 - alpha) * event.values[1];
+            geomagnetic[2] = alpha * geomagnetic[2] + (1 - alpha) * event.values[2];
+            hasMag = true;
+            computeAccelMagAzimuth();
+        }
+    }
+
+    private void computeAccelMagAzimuth() {
+        if (!hasGravity || !hasMag) return;
+        float[] R = new float[9];
+        float[] I = new float[9];
+        if (SensorManager.getRotationMatrix(R, I, gravity, geomagnetic)) {
+            float[] orientation = new float[3];
+            SensorManager.getOrientation(R, orientation);
+            float deg = (float) Math.toDegrees(orientation[0]);
+            latestAzimuthDeg = (deg + 360f) % 360f;
+        }
+    }
+
+    @PluginMethod
+    public void speakNativeTts(PluginCall call) {
+        String text = call.getString("text", "");
+        float rate = call.getFloat("rate", 1.0f);
+        float pitch = call.getFloat("pitch", 1.0f);
+        JSObject ret = new JSObject();
+        if (nativeTts == null || !ttsReady || text == null || text.trim().isEmpty()) {
+            ret.put("started", false);
+            call.resolve(ret);
+            return;
+        }
+        try {
+            nativeTts.setLanguage(new Locale("ar"));
+            nativeTts.setSpeechRate(Math.max(0.5f, Math.min(2.0f, rate)));
+            nativeTts.setPitch(Math.max(0.6f, Math.min(1.5f, pitch)));
+            ttsTextLen = Math.max(1, text.length());
+            ttsProgressFrac = 0f;
+            ttsSpeaking = true;
+            int code = nativeTts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ruqyah_utt_" + System.currentTimeMillis());
+            ret.put("started", code == TextToSpeech.SUCCESS);
+        } catch (Exception e) {
+            ttsSpeaking = false;
+            ret.put("started", false);
+        }
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void stopNativeTts(PluginCall call) {
+        if (nativeTts != null) {
+            try {
+                nativeTts.stop();
+            } catch (Exception ignored) {
+            }
+        }
+        ttsSpeaking = false;
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void getNativeTtsStatus(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("ready", ttsReady);
+        ret.put("speaking", ttsSpeaking);
+        ret.put("progressFrac", ttsProgressFrac);
+        call.resolve(ret);
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        if (nativeTts != null) {
+            try {
+                nativeTts.stop();
+                nativeTts.shutdown();
+            } catch (Exception ignored) {
+            }
+            nativeTts = null;
+        }
+        super.handleOnDestroy();
+    }
+
+    @Override
+    public void onAccuracyChanged(Sensor sensor, int accuracy) {
+        if (sensor != null && (sensor.getType() == Sensor.TYPE_MAGNETIC_FIELD || sensor.getType() == Sensor.TYPE_ROTATION_VECTOR)) {
+            latestAccuracy = accuracy;
+        }
+    }
+}

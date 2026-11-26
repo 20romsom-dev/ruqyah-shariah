@@ -15,13 +15,19 @@ import {
   EVENING_ADHKAR_CHAPTERS,
 } from './adhkarBooks';
 import { GHAREEB_MOSULI_BLOCKS, GHAREEB_MOSULI_CHAPTERS } from './ghareebMosuliBook';
+import { HIZB_NAWAWI_BLOCKS, HIZB_NAWAWI_CHAPTERS } from './hizbNawawiBook';
+import { NAWAWI_40_BLOCKS, NAWAWI_40_CHAPTERS } from './nawawi40Book';
+import { RUQYAH_SAKINAH_BLOCKS, RUQYAH_SAKINAH_CHAPTERS } from './ruqyahSakinahBook';
 
 export type LibraryBookId =
   | 'mas-ashiq'
   | 'ruqyah-shariah'
   | 'adhkar-morning'
   | 'adhkar-evening'
-  | 'ghareeb-mosuli';
+  | 'ghareeb-mosuli'
+  | 'hizb-nawawi'
+  | 'nawawi-40'
+  | 'ruqyah-sakinah';
 
 export interface LibraryBookDefinition {
   id: LibraryBookId;
@@ -124,6 +130,57 @@ export const LIBRARY_BOOKS: LibraryBookDefinition[] = [
     runningTitle: 'رُقْيَةُ الغَرِيبِ المَوْصِلِيِّ',
     chapters: GHAREEB_MOSULI_CHAPTERS,
     blocks: GHAREEB_MOSULI_BLOCKS,
+  },
+  {
+    id: 'hizb-nawawi',
+    cardTitle: 'الحِزْبُ النَّوَوِيُّ',
+    cardBadge: 'حِرْزُ الإِمَامِ النَّوَوِيِّ • ٤ أَبْوَابٍ مُصَوَّرَةٍ + TTS',
+    cardSubtitle:
+      'الورد والحرز المشهور للإمام يحيى بن شرف النووي للتحصين والأمان، منسقاً بلوحات فنية ونطق صوتي متقدم (TTS) قابل للتشغيل أو الإيقاف',
+    iconImage: '/art/icon-hizb-nawawi.webp',
+    coverImage: '/art/cover-hizb-nawawi.webp',
+    backCoverImage: '/art/back-cover.webp',
+    coverKicker: '✦ حِرْزُ وَوِرْدُ الإِمَامِ يَحْيَى بْنِ شَرَفٍ النَّوَوِيِّ ✦',
+    coverMainTitle: 'الحِزْبُ النَّوَوِيُّ',
+    coverSubtitle:
+      'خزائن بسم الله والتحصين الجامع للنفس والأهل والدين بالنطق الفصيح المتزامن والعدادات',
+    runningTitle: 'الحِزْبُ النَّوَوِيُّ',
+    chapters: HIZB_NAWAWI_CHAPTERS,
+    blocks: HIZB_NAWAWI_BLOCKS,
+  },
+  {
+    id: 'nawawi-40',
+    cardTitle: 'الأَحَادِيثُ الأَرْبَعُونَ النَّوَوِيَّةُ',
+    cardBadge: '٤٢ حَدِيثاً صَحِيحاً • ٧ أَبْوَابٍ مُصَوَّرَةٍ + TTS',
+    cardSubtitle:
+      'متن الأربعين النووية وتتمتها (٤٢ حديثاً من جوامع الكلم) مع التخريج وفقه كل حديث، مزدانةً بالرسوم الإسلامية والنطق الصوتي المتقدم (TTS)',
+    iconImage: '/art/icon-nawawi-40.webp',
+    coverImage: '/art/cover-nawawi-40.webp',
+    backCoverImage: '/art/back-cover.webp',
+    coverKicker: '✦ جَوَامِعُ الكَلِمِ النَّبَوِيِّ الشَّرِيفِ ✦',
+    coverMainTitle: 'الأَرْبَعُونَ النَّوَوِيَّةُ',
+    coverSubtitle:
+      'اثنان وأربعون حديثاً في أصول الإسلام والأخلاق والزهد والرقائق مع الفوائد الفقهية والنطق المتزامن',
+    runningTitle: 'الأَحَادِيثُ الأَرْبَعُونَ النَّوَوِيَّةُ',
+    chapters: NAWAWI_40_CHAPTERS,
+    blocks: NAWAWI_40_BLOCKS,
+  },
+  {
+    id: 'ruqyah-sakinah',
+    cardTitle: 'رُقْيَةُ آيَاتِ السَّكِينَةِ وَالطُّمَأْنِينَةِ',
+    cardBadge: 'آيَاتُ السَّكِينَةِ السِّتُّ + رُقْيَةُ الهَمِّ • ٤ أَبْوَابٍ + TTS',
+    cardSubtitle:
+      'آيات السكينة الست الكبرى وآيات انشراح الصدر والطمأنينة وأدعية ذهاب الهم والحزن والأرق بتلاوة القراء والنطق الصوتي المتقدم (TTS)',
+    iconImage: '/art/icon-sakinah.webp',
+    coverImage: '/art/cover-sakinah.webp',
+    backCoverImage: '/art/back-cover.webp',
+    coverKicker: '✦ بَرْدُ اليَقِينِ وَانْشِرَاحُ الصُّدُورِ ✦',
+    coverMainTitle: 'آيَاتُ السَّكِينَةِ وَالطُّمَأْنِينَةِ',
+    coverSubtitle:
+      'رقية القلب الساكن والنفس المطمئنة من القرآن الكريم وصحيح السنة النبوية الشريفة',
+    runningTitle: 'رُقْيَةُ آيَاتِ السَّكِينَةِ وَالطُّمَأْنِينَةِ',
+    chapters: RUQYAH_SAKINAH_CHAPTERS,
+    blocks: RUQYAH_SAKINAH_BLOCKS,
   },
 ];
 

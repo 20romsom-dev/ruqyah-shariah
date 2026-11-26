@@ -11,7 +11,10 @@ import {
   Download,
   Headphones,
   Palette,
-  LayoutGrid,
+  Home,
+  Compass,
+  Settings,
+  Radio,
 } from 'lucide-react';
 import {
   getLibraryBookById,
@@ -27,8 +30,41 @@ import { AudioReciterDock } from './components/AudioReciterDock';
 import { TocModal } from './components/TocModal';
 import { AppearanceModal } from './components/AppearanceModal';
 import { PreloadSplash } from './components/PreloadSplash';
-import { LibraryHomeMenu } from './components/LibraryHomeMenu';
+import { MainDashboardView } from './components/MainDashboardView';
+import { GhareebMosuliTabView } from './components/GhareebMosuliTabView';
+import { QiblaTabView } from './components/QiblaTabView';
 import { HolyQuranMushafView } from './components/HolyQuranMushafView';
+import { WorshipSettingsModal } from './components/WorshipSettingsModal';
+import {
+  AdhanFullScreenOverlay,
+  type ActiveAdhanSession,
+} from './components/AdhanFullScreenOverlay';
+import {
+  loadPrayerSettings,
+  savePrayerSettings,
+  computePrayerTimesForDate,
+  OBLIGATORY_PRAYERS,
+  PRAYER_LABELS_AR,
+  formatTimeInTimezone,
+  type PrayerSettings,
+  type ObligatoryPrayerId,
+} from './utils/prayerEngine';
+import {
+  getAdhanVoiceById,
+  resolveNativeAdhanAssetSpec,
+} from './data/adhanVoices';
+import {
+  loadSalawatSettings,
+  saveSalawatSettings,
+  computeSalawatSchedule,
+  ALAFASY_LICENSE_STATUS,
+  type SalawatReminderSettings,
+} from './utils/salawatEngine';
+import {
+  RuqyahWorshipBridge,
+  type ScheduledAdhanAlarmPayload,
+  type ScheduledSalawatAlarmPayload,
+} from './utils/nativeWorshipBridge';
 import { useRecitationPlayer } from './hooks/useRecitationPlayer';
 import { soundEngine } from './utils/soundEngine';
 import { toArabicDigits } from './utils/arabicNumerals';
@@ -43,9 +79,33 @@ const LISTENING_MODE_KEY = 'ruqyah_listening_enabled_v1';
 const THEME_STORAGE_KEY = 'ruqyah_book_theme_v1';
 const FLIP_STYLE_STORAGE_KEY = 'ruqyah_book_flip_style_v1';
 
+export type AppScreenPhase =
+  | 'preload'
+  | 'home'
+  | 'ghareeb_tab'
+  | 'qibla'
+  | 'mushaf'
+  | 'reader';
+
 export function App() {
-  const [appPhase, setAppPhase] = useState<'preload' | 'menu' | 'reader' | 'mushaf'>('preload');
+  const [appPhase, setAppPhase] = useState<AppScreenPhase>('preload');
   const [selectedBookId, setSelectedBookId] = useState<LibraryBookId>('mas-ashiq');
+
+  const [prayerSettings, setPrayerSettings] = useState<PrayerSettings>(() =>
+    loadPrayerSettings()
+  );
+  const [salawatSettings, setSalawatSettings] = useState<SalawatReminderSettings>(() =>
+    loadSalawatSettings()
+  );
+  const [worshipModalOpen, setWorshipModalOpen] = useState<boolean>(false);
+  const [worshipModalTab, setWorshipModalTab] = useState<
+    'location' | 'adhan' | 'salawat' | 'permissions'
+  >('location');
+
+  const [activeAdhanSession, setActiveAdhanSession] = useState<ActiveAdhanSession | null>(
+    null
+  );
+  const lastFiredForegroundKeyRef = useRef<string>('');
 
   const activeBook = useMemo(
     () => getLibraryBookById(selectedBookId),
@@ -78,10 +138,8 @@ export function App() {
 
   const metricsCacheRef = useRef<Map<string, MeasuredBlockMetrics>>(new Map());
   const [measuredKey, setMeasuredKey] = useState<string>('');
-
   const [anchorBlockId, setAnchorBlockId] = useState<string | null>(null);
   const [position, setPosition] = useState<number>(0);
-
   const bookRef = useRef<InteractiveBookHandle | null>(null);
 
   const [counters, setCounters] = useState<Record<string, number>>(() => {
@@ -92,7 +150,6 @@ export function App() {
       return {};
     }
   });
-
   const countersRef = useRef<Record<string, number>>(counters);
   countersRef.current = counters;
 
@@ -103,6 +160,158 @@ export function App() {
       // ignore
     }
   }, [counters]);
+
+  // Check if cold-launched from an Adhan or Salawat notification; if so, skip the 6s preload splash and jump straight to the alert screen!
+  useEffect(() => {
+    let cancelled = false;
+    const inspectLaunchIntent = async () => {
+      try {
+        const trig = await RuqyahWorshipBridge.getLaunchTrigger();
+        if (cancelled || !trig.launchedFromNotification) return;
+        if (trig.triggerType === 'adhan') {
+          setAppPhase('home');
+          setActiveAdhanSession({
+            prayerId: trig.prayerId || 'fajr',
+            prayerNameAr: trig.prayerNameAr || 'الفَجْر',
+            cityNameAr: trig.cityNameAr || prayerSettings.location.nameAr,
+            timeFormatted: trig.timeFormatted || '',
+            voiceId:
+              trig.voiceId ||
+              (trig.prayerId === 'fajr'
+                ? prayerSettings.selectedFajrVoiceId
+                : prayerSettings.selectedAdhanVoiceId),
+            nativeAudioAlreadyPlaying: RuqyahWorshipBridge.isNative(),
+            startedAtMs: trig.startedAtMs || Date.now(),
+          });
+        } else if (trig.triggerType === 'salawat') {
+          setAppPhase('home');
+          setWorshipModalTab('salawat');
+          setWorshipModalOpen(true);
+          await RuqyahWorshipBridge.clearLaunchTrigger();
+        }
+      } catch {
+        // ignore
+      }
+    };
+    inspectLaunchIntent();
+
+    // Also re-check when user taps a notification while app is already alive in memory
+    const onVis = () => {
+      if (document.visibilityState === 'visible') {
+        inspectLaunchIntent();
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', onVis);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Compute upcoming 48h Adhan timestamps & synchronize native Android AlarmManager schedules
+  const upcomingAdhanPayloads = useMemo<ScheduledAdhanAlarmPayload[]>(() => {
+    const now = new Date();
+    const nowMs = now.getTime();
+    const list: ScheduledAdhanAlarmPayload[] = [];
+
+    for (let dayOff = 0; dayOff <= 2; dayOff++) {
+      const dayPrayers = computePrayerTimesForDate(prayerSettings, now, dayOff);
+      OBLIGATORY_PRAYERS.forEach((pid, pIdx) => {
+        if (!prayerSettings.adhanEnabled[pid]) return;
+        const pDate = dayPrayers[pid];
+        if (pDate.getTime() <= nowMs + 1500) return;
+
+        const chosenVoiceId =
+          pid === 'fajr'
+            ? prayerSettings.selectedFajrVoiceId
+            : prayerSettings.selectedAdhanVoiceId;
+        const voice = getAdhanVoiceById(chosenVoiceId);
+        const spec = resolveNativeAdhanAssetSpec(voice);
+
+        list.push({
+          id: 1000 + dayOff * 10 + pIdx,
+          triggerAtMs: pDate.getTime(),
+          prayerId: pid,
+          prayerNameAr: PRAYER_LABELS_AR[pid],
+          cityNameAr: prayerSettings.location.nameAr,
+          timeFormatted: formatTimeInTimezone(pDate, dayPrayers.timeZone),
+          voiceId: voice.id,
+          audioSourceType: spec.sourceType,
+          audioPath: spec.path,
+        });
+      });
+    }
+    return list;
+  }, [prayerSettings]);
+
+  const upcomingAdhanTimestampsMs = useMemo(
+    () => upcomingAdhanPayloads.map((p) => p.triggerAtMs),
+    [upcomingAdhanPayloads]
+  );
+
+  // Sync schedules with Native Android AlarmManager (cancelling older alarms first to prevent duplicates!)
+  useEffect(() => {
+    const salawatSched = salawatSettings.enabled
+      ? computeSalawatSchedule(salawatSettings, upcomingAdhanTimestampsMs, new Date(), 2)
+      : { upcomingTriggers: [] };
+
+    const salawatPayloads: ScheduledSalawatAlarmPayload[] = salawatSched.upcomingTriggers
+      .slice(0, 32)
+      .map((dt, idx) => ({
+        id: 2000 + idx,
+        triggerAtMs: dt.getTime(),
+        audioSourceType: 'asset',
+        audioPath: `public${ALAFASY_LICENSE_STATUS.bundledFallbackUrl}`,
+      }));
+
+    RuqyahWorshipBridge.syncSchedules(upcomingAdhanPayloads, salawatPayloads).catch(() => {});
+  }, [upcomingAdhanPayloads, upcomingAdhanTimestampsMs, salawatSettings]);
+
+  // Foreground real-time watcher: if app is open in foreground when prayer time enters, show AdhanFullScreenOverlay immediately!
+  useEffect(() => {
+    const checkForegroundPrayer = () => {
+      if (document.visibilityState !== 'visible') return;
+      const now = new Date();
+      const today = computePrayerTimesForDate(prayerSettings, now, 0);
+      for (const pid of OBLIGATORY_PRAYERS) {
+        if (!prayerSettings.adhanEnabled[pid]) continue;
+        const diffMs = now.getTime() - today[pid].getTime();
+        if (diffMs >= 0 && diffMs < 4000) {
+          const fireKey = `${pid}_${today[pid].getTime()}`;
+          if (lastFiredForegroundKeyRef.current !== fireKey) {
+            lastFiredForegroundKeyRef.current = fireKey;
+            const vId =
+              pid === 'fajr'
+                ? prayerSettings.selectedFajrVoiceId
+                : prayerSettings.selectedAdhanVoiceId;
+            setActiveAdhanSession({
+              prayerId: pid,
+              prayerNameAr: PRAYER_LABELS_AR[pid],
+              cityNameAr: prayerSettings.location.nameAr,
+              timeFormatted: formatTimeInTimezone(today[pid], today.timeZone),
+              voiceId: vId,
+              nativeAudioAlreadyPlaying: RuqyahWorshipBridge.isNative(),
+              startedAtMs: Date.now(),
+            });
+          }
+        }
+      }
+    };
+
+    const timer = window.setInterval(checkForegroundPrayer, 1000);
+    return () => window.clearInterval(timer);
+  }, [prayerSettings]);
+
+  const handleUpdatePrayerSettings = useCallback((next: PrayerSettings) => {
+    setPrayerSettings(next);
+    savePrayerSettings(next);
+  }, []);
+
+  const handleUpdateSalawatSettings = useCallback((next: SalawatReminderSettings) => {
+    setSalawatSettings(next);
+    saveSalawatSettings(next);
+  }, []);
 
   const toggleListeningEnabled = useCallback((nextVal?: boolean) => {
     setListeningEnabled((prev) => {
@@ -156,11 +365,12 @@ export function App() {
 
   const autoIsTwoPage = viewport.w >= viewport.h * 1.12 && viewport.w >= 560;
   const isTwoPage = modeOverride === 'auto' ? autoIsTwoPage : modeOverride === 'spread';
+  const showBottomNav = appPhase === 'home' || appPhase === 'ghareeb_tab' || appPhase === 'qibla';
 
   const layout = useMemo(() => {
     const compactLandscape = viewport.h < 480;
     const topBarH = compactLandscape ? 38 : 46;
-    const showDock = appPhase === 'mushaf' || listeningEnabled;
+    const showDock = appPhase === 'mushaf' || (appPhase === 'reader' && listeningEnabled);
     const audioDockH = showDock ? (compactLandscape ? 44 : 54) : 6;
     const stageMarginY = compactLandscape ? 8 : 16;
     const availH = Math.max(230, viewport.h - topBarH - audioDockH - stageMarginY);
@@ -322,7 +532,7 @@ export function App() {
   );
 
   const player = useRecitationPlayer({
-    listeningEnabled: listeningEnabled && appPhase === 'reader',
+    listeningEnabled: listeningEnabled && appPhase === 'reader' && !activeAdhanSession,
     pages,
     visiblePageNumbers,
     countersRef,
@@ -330,9 +540,13 @@ export function App() {
     onEnsurePageVisible: ensurePageVisibleForAudio,
   });
 
-  const handleSelectBookFromMenu = useCallback(
+  const handleSelectBookFromDashboard = useCallback(
     (bookId: LibraryBookId) => {
       player.stopPlayback();
+      if (bookId === 'ghareeb-mosuli') {
+        setAppPhase('ghareeb_tab');
+        return;
+      }
       setSelectedBookId(bookId);
       setAnchorBlockId(null);
       setPosition(0);
@@ -341,11 +555,19 @@ export function App() {
     [player]
   );
 
-  const handleReturnToLibraryMenu = useCallback(() => {
+  const handleOpenGhareebFlipBook = useCallback(() => {
+    player.stopPlayback();
+    setSelectedBookId('ghareeb-mosuli');
+    setAnchorBlockId(null);
+    setPosition(0);
+    setAppPhase('reader');
+  }, [player]);
+
+  const handleReturnToHomeDashboard = useCallback(() => {
     player.stopPlayback();
     soundEngine.playCounterTap();
     setTocOpen(false);
-    setAppPhase('menu');
+    setAppPhase('home');
   }, [player]);
 
   const handleJumpToPage = useCallback(
@@ -384,7 +606,9 @@ export function App() {
 
   return (
     <div
-      className={`app-sanctuary-shell ${layout.compactLandscape ? 'is-compact-landscape' : ''}`}
+      className={`app-sanctuary-shell ${layout.compactLandscape ? 'is-compact-landscape' : ''} ${
+        showBottomNav ? 'has-bottom-nav' : ''
+      }`}
       data-theme={themeId}
       style={
         {
@@ -398,36 +622,63 @@ export function App() {
         } as React.CSSProperties
       }
     >
-      {/* 1. Animated Islamic Preload Splash (2s morph + sound + sparkle burst) */}
+      {/* 1. Cold-Launch 6-Second Animated Preload (4s Islamic visual + 2s ACCU DESIGN center gleam) */}
       {appPhase === 'preload' && (
-        <PreloadSplash onComplete={() => setAppPhase('menu')} />
+        <PreloadSplash
+          soundEnabled={soundOn}
+          onComplete={() => setAppPhase('home')}
+        />
       )}
 
-      {/* 2. Sanctuary Home Library Menu (Holy Quran Tab + 4 AI-Illustrated Books) */}
-      {appPhase === 'menu' && (
-        <LibraryHomeMenu
+      {/* 2A. Main Dashboard Tab («الرئيسية» replacing «المكتبة») */}
+      {appPhase === 'home' && (
+        <MainDashboardView
+          prayerSettings={prayerSettings}
+          salawatSettings={salawatSettings}
+          onOpenWorshipSettings={(tab = 'location') => {
+            setWorshipModalTab(tab);
+            setWorshipModalOpen(true);
+          }}
+          onOpenQiblaTab={() => setAppPhase('qibla')}
+          onOpenGhareebTab={() => setAppPhase('ghareeb_tab')}
           onOpenHolyQuran={() => {
             player.stopPlayback();
             setAppPhase('mushaf');
           }}
-          onSelectBook={handleSelectBookFromMenu}
+          onSelectBook={handleSelectBookFromDashboard}
           onOpenAppearance={() => setAppearanceOpen(true)}
           listeningEnabled={listeningEnabled}
           onToggleListening={() => toggleListeningEnabled()}
         />
       )}
 
-      {/* 2B. Complete 604-Page Sacred Holy Quran Mushaf Reader */}
+      {/* 2B. Dedicated «الغريب الموصلي» Synchronized Verbatim Tab */}
+      {appPhase === 'ghareeb_tab' && (
+        <GhareebMosuliTabView onOpenAsFlipBook={handleOpenGhareebFlipBook} />
+      )}
+
+      {/* 2C. Dedicated «القبلة» Compass & True-North Bearing Tab */}
+      {appPhase === 'qibla' && (
+        <QiblaTabView
+          prayerSettings={prayerSettings}
+          onOpenLocationSettings={() => {
+            setWorshipModalTab('location');
+            setWorshipModalOpen(true);
+          }}
+        />
+      )}
+
+      {/* 2D. Complete 604-Page Sacred Holy Quran Mushaf Reader */}
       {appPhase === 'mushaf' && (
         <HolyQuranMushafView
           isTwoPage={isTwoPage}
           flipStyle={flipStyle}
-          onBackToLibrary={handleReturnToLibraryMenu}
+          onBackToLibrary={handleReturnToHomeDashboard}
           onOpenAppearance={() => setAppearanceOpen(true)}
         />
       )}
 
-      {/* 3. Interactive Book Reader Stage */}
+      {/* 3. Interactive 3D Book Reader Stage */}
       {appPhase === 'reader' && (
         <>
           {!cachedMetrics && (
@@ -440,19 +691,18 @@ export function App() {
             />
           )}
 
-          {/* Top Editorial Sanctuary Bar — Clean & Responsive on Mobile + Desktop */}
           <header className="sanctuary-topbar">
             <div className="topbar-right">
-              {/* Return to Library Menu Button */}
+              {/* Replaced «المكتبة» with «الرئيسية» per spec §3 */}
               <button
                 type="button"
-                id="btn-back-library"
+                id="btn-back-home"
                 className="topbar-btn library-home-btn"
-                onClick={handleReturnToLibraryMenu}
-                title="العودة إلى قائمة المكتبة الرئيسية"
+                onClick={handleReturnToHomeDashboard}
+                title="العودة إلى لوحة التحكم الرئيسية"
               >
-                <LayoutGrid size={15} />
-                <span className="btn-label-hide-xs">المَكْتَبَة</span>
+                <Home size={15} />
+                <span className="btn-label-hide-xs">الرَّئِيسِيَّة</span>
               </button>
 
               <button
@@ -466,24 +716,21 @@ export function App() {
                 <span className="btn-label-hide-xs">الفِهْرِس</span>
               </button>
 
-              {/* Master Enable / Disable Listening Mode Button */}
               <button
                 type="button"
                 id="btn-toggle-listening-mode"
-                className={`topbar-btn listening-master-toggle ${listeningEnabled ? 'is-enabled' : 'is-disabled'}`}
+                className={`topbar-btn listening-master-toggle ${
+                  listeningEnabled ? 'is-enabled' : 'is-disabled'
+                }`}
                 onClick={() => toggleListeningEnabled()}
-                title={
-                  listeningEnabled
-                    ? 'وضع الاستماع المتزامن مُفعّل (اضغط للتعطيل)'
-                    : 'وضع الاستماع مُعطّل (اضغط لتفعيل الاستماع المتزامن)'
-                }
+                title="تشغيل أو إيقاف النطق الصوتي المتقدم (TTS) والتلاوة المتزامنة"
               >
                 <Headphones size={15} />
                 <span className="listening-label-full">
-                  {listeningEnabled ? 'الاسْتِمَاع: مُفَعَّل' : 'الاسْتِمَاع: مُعَطَّل'}
+                  {listeningEnabled ? 'نُطْق TTS: مُفَعَّل' : 'نُطْق TTS: مُعَطَّل'}
                 </span>
                 <span className="listening-label-short">
-                  {listeningEnabled ? 'مُفَعَّل' : 'مُعَطَّل'}
+                  {listeningEnabled ? 'TTS مُفَعَّل' : 'صَامِت'}
                 </span>
               </button>
 
@@ -496,7 +743,6 @@ export function App() {
                     soundEngine.playPageFlip('prev', true);
                     handlePositionChange(0);
                   }}
-                  title="العودة للغلاف"
                 >
                   <BookOpen size={15} />
                   <span>الغِلَاف</span>
@@ -517,7 +763,6 @@ export function App() {
                 id="btn-open-appearance"
                 className="topbar-btn appearance-trigger-btn"
                 onClick={() => setAppearanceOpen(true)}
-                title="تغيير الثيم وطريقة حركة التقليب والإعدادات"
                 aria-label="المظهر والحركة"
               >
                 <Palette size={15} />
@@ -530,7 +775,6 @@ export function App() {
                   id="btn-font-dec"
                   className="topbar-icon-btn"
                   onClick={() => setFontScale((s) => Math.max(0.84, Number((s - 0.08).toFixed(2))))}
-                  title="تصغير الخط"
                   aria-label="تصغير الخط"
                 >
                   <Minus size={14} />
@@ -540,7 +784,6 @@ export function App() {
                   id="btn-font-inc"
                   className="topbar-icon-btn"
                   onClick={() => setFontScale((s) => Math.min(1.22, Number((s + 0.08).toFixed(2))))}
-                  title="تكبير الخط"
                   aria-label="تكبير الخط"
                 >
                   <Plus size={14} />
@@ -557,7 +800,6 @@ export function App() {
                     return 'auto';
                   })
                 }
-                title={isTwoPage ? 'عرض صفحة واحدة' : 'عرض صفحتين متقابلتين'}
                 aria-label="تبديل وضع الصفحة الواحدة والصفحتين"
               >
                 {isTwoPage ? <FileText size={15} /> : <Columns2 size={15} />}
@@ -568,7 +810,6 @@ export function App() {
                 id="btn-toggle-sound"
                 className="topbar-icon-btn desktop-only-control"
                 onClick={toggleSound}
-                title={soundOn ? 'كتم صوت تقليب الورق' : 'تشغيل صوت تقليب الورق'}
                 aria-label="تبديل صوت التقليب"
               >
                 {soundOn ? <Volume2 size={15} /> : <VolumeX size={15} />}
@@ -589,11 +830,10 @@ export function App() {
                 </button>
               ) : (
                 <a
-                  href="/downloads/Ruqyah-Shariah-Book.apk"
-                  download="Ruqyah-Shariah-Book.apk"
+                  href="/downloads/Ruqyah-Shariah-v10.apk"
+                  download="Ruqyah-Shariah-v10.apk"
                   id="btn-apk-topbar"
                   className="topbar-btn install-pill-btn desktop-only-control"
-                  title="تحميل تطبيق الأندرويد APK"
                 >
                   <Download size={14} />
                   <span>APK</span>
@@ -602,7 +842,6 @@ export function App() {
             </div>
           </header>
 
-          {/* Main 120FPS GPU Interactive Book Stage */}
           <main className="sanctuary-book-main">
             <InteractiveBook
               ref={bookRef}
@@ -624,12 +863,16 @@ export function App() {
             />
           </main>
 
-          {/* Bottom Synchronized Reciter & Ruqyah Audio Dock */}
           {listeningEnabled && (
             <footer className="sanctuary-audio-footer">
               <AudioReciterDock
                 reciter={player.reciter}
                 onChangeReciter={player.changeReciter}
+                ttsMode={player.ttsMode}
+                onChangeTtsMode={player.setTtsMode}
+                playbackRate={player.playbackRate}
+                onChangePlaybackRate={player.setPlaybackRate}
+                onCyclePlaybackRate={player.cyclePlaybackRate}
                 isPlaying={player.isPlaying}
                 isLoadingAudio={player.isLoadingAudio}
                 currentItem={player.currentItem}
@@ -657,6 +900,106 @@ export function App() {
         </>
       )}
 
+      {/* 4. Persistent Main Navigation Bar («الرئيسية» instead of «المكتبة», «الغريب الموصلي», «القبلة», «المصحف», «الأذان») */}
+      {showBottomNav && (
+        <nav
+          className="sanctuary-bottom-tabbar"
+          id="main-bottom-navigation"
+          dir="rtl"
+          aria-label="شريط التنقل الرئيسي"
+        >
+          <button
+            type="button"
+            id="nav-tab-home"
+            className={`bottom-nav-item ${appPhase === 'home' ? 'is-active' : ''}`}
+            onClick={() => setAppPhase('home')}
+          >
+            <Home size={18} />
+            <span>الرَّئِيسِيَّة</span>
+          </button>
+
+          <button
+            type="button"
+            id="nav-tab-ghareeb"
+            className={`bottom-nav-item ${appPhase === 'ghareeb_tab' ? 'is-active' : ''}`}
+            onClick={() => setAppPhase('ghareeb_tab')}
+          >
+            <Radio size={18} />
+            <span>الغَرِيبُ المَوْصِلِيُّ</span>
+          </button>
+
+          <button
+            type="button"
+            id="nav-tab-qibla"
+            className={`bottom-nav-item ${appPhase === 'qibla' ? 'is-active' : ''}`}
+            onClick={() => setAppPhase('qibla')}
+          >
+            <Compass size={18} />
+            <span>القِبْلَة</span>
+          </button>
+
+          <button
+            type="button"
+            id="nav-tab-quran"
+            className="bottom-nav-item"
+            onClick={() => setAppPhase('mushaf')}
+          >
+            <BookOpen size={18} />
+            <span>المُصْحَف</span>
+          </button>
+
+          <button
+            type="button"
+            id="nav-tab-adhan-settings"
+            className={`bottom-nav-item ${worshipModalOpen ? 'is-active' : ''}`}
+            onClick={() => {
+              setWorshipModalTab('adhan');
+              setWorshipModalOpen(true);
+            }}
+          >
+            <Settings size={18} />
+            <span>الأَذَان</span>
+          </button>
+        </nav>
+      )}
+
+      {/* 5. Worship Settings Modal (Prayer Calculation, Adhan Voices, Salawat Reminder, Android Permissions) */}
+      <WorshipSettingsModal
+        isOpen={worshipModalOpen}
+        initialSection={worshipModalTab}
+        onClose={() => setWorshipModalOpen(false)}
+        prayerSettings={prayerSettings}
+        onUpdatePrayerSettings={handleUpdatePrayerSettings}
+        salawatSettings={salawatSettings}
+        onUpdateSalawatSettings={handleUpdateSalawatSettings}
+        upcomingAdhanTimestampsMs={upcomingAdhanTimestampsMs}
+        onTriggerLiveAdhanScreen={(voiceId, pid) => {
+          setWorshipModalOpen(false);
+          const pName =
+            PRAYER_LABELS_AR[(pid as ObligatoryPrayerId) || 'dhuhr'] || 'الظُّهْر';
+          const today = computePrayerTimesForDate(prayerSettings, new Date(), 0);
+          const pDate = today[(pid as ObligatoryPrayerId) || 'dhuhr'] || new Date();
+          setActiveAdhanSession({
+            prayerId: pid,
+            prayerNameAr: pName,
+            cityNameAr: prayerSettings.location.nameAr,
+            timeFormatted: formatTimeInTimezone(pDate, today.timeZone),
+            voiceId,
+            nativeAudioAlreadyPlaying: false,
+            startedAtMs: Date.now(),
+          });
+        }}
+      />
+
+      {/* 6. Full-Screen Adhan Alert Overlay */}
+      {activeAdhanSession && (
+        <AdhanFullScreenOverlay
+          session={activeAdhanSession}
+          onDismiss={() => setActiveAdhanSession(null)}
+        />
+      )}
+
+      {/* 7. Appearance & Themes Modal */}
       <AppearanceModal
         isOpen={appearanceOpen}
         onClose={() => setAppearanceOpen(false)}
