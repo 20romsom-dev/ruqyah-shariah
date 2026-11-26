@@ -28,6 +28,7 @@ import { TocModal } from './components/TocModal';
 import { AppearanceModal } from './components/AppearanceModal';
 import { PreloadSplash } from './components/PreloadSplash';
 import { LibraryHomeMenu } from './components/LibraryHomeMenu';
+import { HolyQuranMushafView } from './components/HolyQuranMushafView';
 import { useRecitationPlayer } from './hooks/useRecitationPlayer';
 import { soundEngine } from './utils/soundEngine';
 import { toArabicDigits } from './utils/arabicNumerals';
@@ -43,7 +44,7 @@ const THEME_STORAGE_KEY = 'ruqyah_book_theme_v1';
 const FLIP_STYLE_STORAGE_KEY = 'ruqyah_book_flip_style_v1';
 
 export function App() {
-  const [appPhase, setAppPhase] = useState<'preload' | 'menu' | 'reader'>('preload');
+  const [appPhase, setAppPhase] = useState<'preload' | 'menu' | 'reader' | 'mushaf'>('preload');
   const [selectedBookId, setSelectedBookId] = useState<LibraryBookId>('mas-ashiq');
 
   const activeBook = useMemo(
@@ -159,7 +160,8 @@ export function App() {
   const layout = useMemo(() => {
     const compactLandscape = viewport.h < 480;
     const topBarH = compactLandscape ? 38 : 46;
-    const audioDockH = listeningEnabled ? (compactLandscape ? 42 : 52) : 6;
+    const showDock = appPhase === 'mushaf' || listeningEnabled;
+    const audioDockH = showDock ? (compactLandscape ? 44 : 54) : 6;
     const stageMarginY = compactLandscape ? 8 : 16;
     const availH = Math.max(230, viewport.h - topBarH - audioDockH - stageMarginY);
 
@@ -201,7 +203,7 @@ export function App() {
       innerH,
       effectiveFontScale,
     };
-  }, [viewport.w, viewport.h, isTwoPage, fontScale, listeningEnabled]);
+  }, [viewport.w, viewport.h, isTwoPage, fontScale, listeningEnabled, appPhase]);
 
   const currentMeasureKey = `${activeBook.id}_${layout.innerW}_${layout.effectiveFontScale}`;
   const cachedMetrics = metricsCacheRef.current.get(currentMeasureKey) || null;
@@ -401,13 +403,27 @@ export function App() {
         <PreloadSplash onComplete={() => setAppPhase('menu')} />
       )}
 
-      {/* 2. Sanctuary Home Library Menu (4 AI-Illustrated Books) */}
+      {/* 2. Sanctuary Home Library Menu (Holy Quran Tab + 4 AI-Illustrated Books) */}
       {appPhase === 'menu' && (
         <LibraryHomeMenu
+          onOpenHolyQuran={() => {
+            player.stopPlayback();
+            setAppPhase('mushaf');
+          }}
           onSelectBook={handleSelectBookFromMenu}
           onOpenAppearance={() => setAppearanceOpen(true)}
           listeningEnabled={listeningEnabled}
           onToggleListening={() => toggleListeningEnabled()}
+        />
+      )}
+
+      {/* 2B. Complete 604-Page Sacred Holy Quran Mushaf Reader */}
+      {appPhase === 'mushaf' && (
+        <HolyQuranMushafView
+          isTwoPage={isTwoPage}
+          flipStyle={flipStyle}
+          onBackToLibrary={handleReturnToLibraryMenu}
+          onOpenAppearance={() => setAppearanceOpen(true)}
         />
       )}
 

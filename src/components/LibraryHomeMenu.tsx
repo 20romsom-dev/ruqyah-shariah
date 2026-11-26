@@ -1,9 +1,10 @@
 import React from 'react';
-import { BookOpen, Palette, Headphones, Download } from 'lucide-react';
+import { BookOpen, Palette, Headphones, Download, Sparkles } from 'lucide-react';
 import { LIBRARY_BOOKS, type LibraryBookId } from '../data/libraryCatalog';
 import { soundEngine } from '../utils/soundEngine';
 
 interface LibraryHomeMenuProps {
+  onOpenHolyQuran: () => void;
   onSelectBook: (bookId: LibraryBookId) => void;
   onOpenAppearance: () => void;
   listeningEnabled: boolean;
@@ -11,6 +12,7 @@ interface LibraryHomeMenuProps {
 }
 
 export const LibraryHomeMenu: React.FC<LibraryHomeMenuProps> = ({
+  onOpenHolyQuran,
   onSelectBook,
   onOpenAppearance,
   listeningEnabled,
@@ -67,10 +69,54 @@ export const LibraryHomeMenu: React.FC<LibraryHomeMenuProps> = ({
           <span className="home-bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</span>
           <h1 className="home-main-title">مَكْتَبَةُ الشِّفَاءِ وَالحِصْنِ المَنِيعِ</h1>
           <p className="home-main-subtitle">
-            اختر السِّفْر المطلوب لتصفّحه ككتاب تفاعلي حقيقي بالتلاوة المتزامنة كلمةً بكلمة والعدادات الذكية
+            المصحف الشريف المرتّل كاملاً وكتب الرقية الشرعية والأذكار اليومية بالتقليب ثلاثي الأبعاد والتلاوة المتزامنة
           </p>
         </div>
 
+        {/* DEDICATED SACRED ROYAL TAB: THE COMPLETE HOLY QURAN (604 PAGES) */}
+        <div className="holy-quran-hero-wrapper">
+          <button
+            type="button"
+            id="btn-open-holy-quran-tab"
+            className="holy-quran-supreme-card"
+            onClick={() => {
+              soundEngine.playPageFlip('next', true);
+              onOpenHolyQuran();
+            }}
+          >
+            <div className="holy-quran-icon-frame">
+              <img
+                src="/art/icon-holy-quran.webp"
+                alt="القرآن الكريم الكامل"
+                className="library-ai-icon"
+                draggable={false}
+              />
+              <span className="library-icon-ring" aria-hidden="true" />
+            </div>
+
+            <div className="holy-quran-card-body">
+              <div className="holy-quran-badges-row">
+                <span className="supreme-gold-badge">
+                  <Sparkles size={12} /> المُصْحَفُ الشَّرِيفُ الكَامِلُ • ٦٠٤ صَفَحَاتٍ
+                </span>
+                <span className="supreme-sub-badge">٣٠ جُزْءاً • ٦٠ حِزْباً • ١١٤ سُورَةً</span>
+              </div>
+
+              <h2 className="holy-quran-card-title">القُرْآنُ الكَرِيمُ المُرَتَّلُ وَالمُجَوَّدُ</h2>
+
+              <p className="holy-quran-card-desc">
+                كتابُ اللهِ كاملاً بالرسم العثماني وألوان أحكام التلاوة والتجويد، متزامن كلمةً بكلمة بأصوات ١٤ قارئاً، مع تكرار الآية أو السورة، والبحث الفوري بالإكمال التلقائي، وتحميل المصحف كاملاً للاستماع بدون إنترنت.
+              </p>
+
+              <span className="holy-quran-open-cta">
+                <BookOpen size={15} />
+                <span>افْتَحِ المُصْحَفَ الشَّرِيفَ الكَامِلَ</span>
+              </span>
+            </div>
+          </button>
+        </div>
+
+        {/* 4 RUQYAH & ADHKAR BOOKS GRID */}
         <div className="library-cards-grid">
           {LIBRARY_BOOKS.map((book) => (
             <button

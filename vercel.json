@@ -1,7 +1,7 @@
 {
   "rewrites": [
     {
-      "source": "/((?!art/|audio/|downloads/|assets/|icon-|apple-touch-icon|favicon|manifest\\.webmanifest|sw\\.js).*)",
+      "source": "/((?!art/|audio/|data/|downloads/|assets/|icon-|apple-touch-icon|favicon|manifest\\.webmanifest|sw\\.js).*)",
       "destination": "/index.html"
     }
   ],
