@@ -58,9 +58,9 @@ export const LIBRARY_BOOKS: LibraryBookDefinition[] = [
   {
     id: 'ruqyah-shariah',
     cardTitle: 'الرُّقْيَةُ الشَّرْعِيَّةُ الجَامِعَةُ',
-    cardBadge: 'مِنَ الكِتَابِ وَالسُّنَّةِ • ٤ أَبْوَابٍ',
+    cardBadge: 'مِنَ الكِتَابِ وَالسُّنَّةِ + دُعَاءُ العَلِيَّةِ القَادِرِيَّةِ • ٥ أَبْوَابٍ',
     cardSubtitle:
-      'آيات التوحيد وإبطال السحر والعين والحسد وآيات الشفاء الست ورقية جبريل والنبي ﷺ بالتلاوة المتزامنة',
+      'الرقية الشرعية الشاملة متصلةً بدعاء العلية القادرية والتحصين بالأسماء الحسنى والصلاة الطبية بتلاوة متزامنة',
     iconImage: '/art/icon-ruqyah-shariah.webp',
     coverImage: '/art/cover-ruqyah-shariah.webp',
     backCoverImage: '/art/back-cover.webp',
