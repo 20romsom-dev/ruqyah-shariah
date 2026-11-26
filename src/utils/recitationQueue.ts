@@ -2,6 +2,7 @@ import duaManifestRaw from '../data/duaAudioManifest.json';
 import type { BookPageData } from './bookPaginator';
 import { toArabicDigits } from './arabicNumerals';
 import { fnv1aHash } from './textHash';
+import { GHAREEB_CLIPS, GHAREEB_AUDIO_URL } from '../data/ghareebMosuliBook';
 
 export interface DuaAudioEntry {
   url: string;
@@ -30,6 +31,8 @@ export interface RecitationQueueItem {
   surahNumber?: number;
   ayahNumber?: number;
   duaAudioUrl?: string;
+  clipStartSec?: number;
+  clipEndSec?: number;
   arabicText: string;
   spans: RecitationSegmentSpan[];
   blockFirstIdx: number;
@@ -78,6 +81,7 @@ export function buildRecitationQueue(
 ): RecitationQueueItem[] {
   const queue: RecitationQueueItem[] = [];
   const blockFirstIdxMap = new Map<string, number>();
+  const clipUse = new Map<string, number>();
 
   const registerBlockStart = (sourceBlockId: string, idx: number) => {
     if (!blockFirstIdxMap.has(sourceBlockId)) {
@@ -94,7 +98,14 @@ export function buildRecitationQueue(
     pageNumber: number,
     counter?: { id: string; target: number }
   ) => {
-    const entry = getDuaAudioEntry(text);
+    const clipList = GHAREEB_CLIPS[sourceBlockId];
+    let clip: [number, number] | undefined;
+    if (clipList) {
+      const used = clipUse.get(sourceBlockId) ?? 0;
+      clip = clipList[used];
+      clipUse.set(sourceBlockId, used + 1);
+    }
+    const entry = clip ? undefined : getDuaAudioEntry(text);
     const idx = queue.length;
     const bFirst = registerBlockStart(sourceBlockId, idx);
     queue.push({
@@ -102,7 +113,9 @@ export function buildRecitationQueue(
       sourceBlockId,
       kind: 'dua_audio',
       titleLabel,
-      duaAudioUrl: entry?.url,
+      duaAudioUrl: clip ? GHAREEB_AUDIO_URL : entry?.url,
+      clipStartSec: clip?.[0],
+      clipEndSec: clip?.[1],
       arabicText: text,
       spans: [
         {

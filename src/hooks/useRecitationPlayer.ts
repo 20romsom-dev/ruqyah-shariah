@@ -205,7 +205,7 @@ export function useRecitationPlayer({
       const nextItem = q[idx + 1];
       if (nextItem && preloadAudioRef.current) {
         const nextUrl = resolveItemAudioUrl(nextItem, reciterRef.current.folder);
-        if (nextUrl) {
+        if (nextUrl && nextItem.clipStartSec === undefined) {
           preloadAudioRef.current.src = nextUrl;
           preloadAudioRef.current.load();
         }
@@ -215,9 +215,26 @@ export function useRecitationPlayer({
 
       if (url && audioRef.current) {
         const audio = audioRef.current;
-        setIsLoadingAudio(true);
-        audio.src = url;
-        audio.currentTime = 0;
+        const isClip = item.clipStartSec !== undefined && item.clipEndSec !== undefined;
+        const clipStart = item.clipStartSec ?? 0;
+        const clipEnd = item.clipEndSec ?? 0;
+        const sameSrc = isClip && audio.src.endsWith(url) && !audio.ended;
+        if (sameSrc) {
+          // Continue the master recording seamlessly; seek only if we jumped.
+          if (Math.abs(audio.currentTime - clipStart) > 1.8) audio.currentTime = clipStart;
+        } else {
+          setIsLoadingAudio(true);
+          audio.src = url;
+          if (isClip) {
+            const seekOnce = () => {
+              audio.currentTime = clipStart;
+              audio.removeEventListener('loadedmetadata', seekOnce);
+            };
+            audio.addEventListener('loadedmetadata', seekOnce);
+          } else {
+            audio.currentTime = 0;
+          }
+        }
 
         let lastTick = 0;
         const syncLoop = (now: number) => {
@@ -225,7 +242,18 @@ export function useRecitationPlayer({
           if (now - lastTick >= 28) {
             lastTick = now;
             const dur = audio.duration;
-            if (dur && Number.isFinite(dur) && dur > 0) {
+            if (isClip) {
+              if (audio.currentTime >= clipEnd - 0.05) {
+                applyGlobalFraction(item, 1);
+                audio.onended = null;
+                handleItemFinished();
+                return;
+              }
+              applyGlobalFraction(
+                item,
+                (audio.currentTime - clipStart) / Math.max(0.2, clipEnd - clipStart)
+              );
+            } else if (dur && Number.isFinite(dur) && dur > 0) {
               applyGlobalFraction(item, audio.currentTime / dur);
             }
           }
@@ -234,8 +262,11 @@ export function useRecitationPlayer({
 
         audio.onplaying = () => {
           setIsLoadingAudio(false);
-          rafRef.current = requestAnimationFrame(syncLoop);
+          if (rafRef.current === null) rafRef.current = requestAnimationFrame(syncLoop);
         };
+        if (sameSrc && !audio.paused) {
+          rafRef.current = requestAnimationFrame(syncLoop);
+        }
         audio.onended = () => {
           applyGlobalFraction(item, 1);
           handleItemFinished();

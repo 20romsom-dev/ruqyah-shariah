@@ -3923,3 +3923,45 @@ body,
   background: hsla(38, 68%, 88%, 0.85);
   border-color: hsla(26, 68%, 32%, 0.62);
 }
+
+
+/* =========================================================================
+   PRELOAD RESEARCHER & DEVELOPER CREDITS (HANAN ZAATAR & ACCUDESIGN)
+   ========================================================================= */
+.preload-author-credit {
+  margin-top: 8px;
+  padding: 5px 15px;
+  border-radius: 99px;
+  background: hsla(43, 82%, 52%, 0.14);
+  border: 1px solid hsla(43, 84%, 60%, 0.48);
+  font-family: var(--font-naskh);
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: hsl(44, 92%, 86%);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.preload-footer-credit {
+  position: absolute;
+  bottom: 20px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.preload-footer-credit span {
+  padding: 4px 16px;
+  border-radius: 99px;
+  background: hsla(162, 65%, 7%, 0.78);
+  border: 1px solid hsla(43, 65%, 54%, 0.35);
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: hsla(43, 78%, 82%, 0.92);
+  letter-spacing: 0.02em;
+}
+
+#btn-book-card-ghareeb-mosuli{grid-column:1/-1}

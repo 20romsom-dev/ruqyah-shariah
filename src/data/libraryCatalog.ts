@@ -14,12 +14,14 @@ import {
   EVENING_ADHKAR_BLOCKS,
   EVENING_ADHKAR_CHAPTERS,
 } from './adhkarBooks';
+import { GHAREEB_MOSULI_BLOCKS, GHAREEB_MOSULI_CHAPTERS } from './ghareebMosuliBook';
 
 export type LibraryBookId =
   | 'mas-ashiq'
   | 'ruqyah-shariah'
   | 'adhkar-morning'
-  | 'adhkar-evening';
+  | 'adhkar-evening'
+  | 'ghareeb-mosuli';
 
 export interface LibraryBookDefinition {
   id: LibraryBookId;
@@ -105,6 +107,23 @@ export const LIBRARY_BOOKS: LibraryBookDefinition[] = [
     runningTitle: 'أَذْكَارُ المَسَاءِ',
     chapters: EVENING_ADHKAR_CHAPTERS,
     blocks: EVENING_ADHKAR_BLOCKS,
+  },
+  {
+    id: 'ghareeb-mosuli',
+    cardTitle: 'رُقْيَةُ الغَرِيبِ المَوْصِلِيِّ',
+    cardBadge: 'بِصَوْتِ الشَّيْخِ الأَصْلِيِّ • ٦٠ دَقِيقَةً',
+    cardSubtitle:
+      'رقية المس العاشق كاملة بصوت الشيخ الغريب الموصلي مفرّغةً نصاً بنفس التوقيت: اقرأها صامتاً أو استمع إليها مع تمييز الكلام وتقليب الصفحات تلقائياً',
+    iconImage: '/art/icon-ghareeb-mosuli.webp',
+    coverImage: '/art/cover-ghareeb-mosuli.webp',
+    backCoverImage: '/art/back-cover.webp',
+    coverKicker: '✦ بِصَوْتِ الشَّيْخِ الغَرِيبِ المَوْصِلِيِّ ✦',
+    coverMainTitle: 'رُقْيَةُ الغَرِيبِ المَوْصِلِيِّ',
+    coverSubtitle:
+      'رقية المس العاشق وتفجير العقد والحصون — التسجيل الأصلي كاملاً مع النص المتزامن',
+    runningTitle: 'رُقْيَةُ الغَرِيبِ المَوْصِلِيِّ',
+    chapters: GHAREEB_MOSULI_CHAPTERS,
+    blocks: GHAREEB_MOSULI_BLOCKS,
   },
 ];
 

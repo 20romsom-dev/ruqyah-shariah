@@ -148,13 +148,21 @@ export const PreloadSplash: React.FC<PreloadSplashProps> = ({ onComplete }) => {
           </div>
         </div>
 
-        {/* Animated App Name & Bismillah */}
+        {/* Animated App Name & Bismillah + Researcher Credit under Sparkling Icon */}
         <div className="preload-typography">
           <span className="preload-bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</span>
           <h1 className="preload-app-title">الشِّفَاءُ وَالحِصْنُ المَنِيعُ</h1>
           <p className="preload-app-subtitle">مَوْسُوعَةُ الرُّقْيَةِ الشَّرْعِيَّةِ وَالأَذْكَارِ التَّفَاعُلِيَّةِ</p>
+          <p className="preload-author-credit">
+            تَمَّ الإِعْدَادُ بِوَاسِطَةِ : البَاحِثَةِ / حَنَان زَعْتَر
+          </p>
         </div>
       </div>
+
+      {/* Footer Credit during the 2-second Preload */}
+      <footer className="preload-footer-credit">
+        <span>بَرْمَجَةٌ بِوَاسِطَةِ / أَكْيُودِيزَايْن</span>
+      </footer>
     </div>
   );
 };
