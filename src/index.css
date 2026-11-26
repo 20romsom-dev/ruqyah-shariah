@@ -699,8 +699,9 @@ body,
   flex-direction: column;
   justify-content: space-between;
   padding: var(--page-pad-y) var(--page-pad-x);
-  background: linear-gradient(180deg, var(--paper-cream) 0%, hsl(40, 56%, 94%) 65%, var(--paper-warm) 100%);
+  background: linear-gradient(180deg, var(--paper-cream) 0%, var(--paper-tint) 62%, var(--paper-warm) 100%);
   border: 1px solid hsla(38, 48%, 52%, 0.45);
+  color: var(--ink-primary);
   contain: layout paint style;
 }
 
@@ -3702,4 +3703,223 @@ body,
     padding: 0 5px;
     font-size: 0.63rem;
   }
+}
+
+
+/* =========================================================================
+   POLISHED MUSHAF BOTTOM DOCK & 6 HIGH-CONTRAST PAGE + INK THEMES
+   ========================================================================= */
+.mushaf-luxury-dock {
+  width: min(740px, 100%);
+}
+
+.mushaf-repeat-actions .dock-mode-btn {
+  padding: 0 7px;
+  gap: 3px;
+}
+
+.mushaf-rep-txt {
+  font-family: var(--font-ui);
+  font-size: 0.67rem;
+  font-weight: 700;
+}
+
+@media (max-width: 440px) {
+  .mushaf-luxury-dock {
+    padding: 0 7px;
+    gap: 5px;
+  }
+
+  .mushaf-luxury-dock .play-btn-label {
+    display: none;
+  }
+
+  .mushaf-luxury-dock .dock-play-btn {
+    padding: 0 10px;
+  }
+
+  .mushaf-repeat-actions .dock-mode-btn {
+    padding: 0 6px;
+  }
+
+  .mushaf-rep-txt {
+    font-size: 0.62rem;
+  }
+}
+
+/* 1. PURE LIGHT THEME (النهار الساطع — صفحة بيضاء ناصعة وحبر فاحم عالي التباين) */
+[data-theme='pure-light'] {
+  --bg-sanctuary-deep: hsl(40, 24%, 84%);
+  --bg-sanctuary-mid: hsl(42, 30%, 91%);
+  --paper-cream: #ffffff;
+  --paper-tint: #fcfcfb;
+  --paper-warm: #f5f3ee;
+  --gold-bright: hsl(160, 74%, 28%);
+  --gold-antique: hsl(161, 68%, 24%);
+  --gold-deep: hsl(162, 78%, 16%);
+  --gold-soft-bg: hsla(160, 65%, 28%, 0.1);
+  --quran-emerald: hsl(162, 85%, 14%);
+  --bismillah-crimson: hsl(350, 76%, 28%);
+  --dua-lapis: hsl(215, 76%, 22%);
+  --ink-primary: #0b0e0d;
+  --ink-muted: #353e3b;
+}
+
+[data-theme='pure-light'].app-sanctuary-shell {
+  background:
+    radial-gradient(ellipse at 50% 42%, #ffffff 0%, transparent 72%),
+    linear-gradient(180deg, hsl(42, 28%, 92%) 0%, hsl(38, 20%, 82%) 100%);
+}
+
+[data-theme='pure-light'] .sanctuary-topbar {
+  background: hsla(162, 68%, 12%, 0.96);
+}
+
+[data-theme='pure-light'] .mushaf-inner-scroll-frame {
+  background: #ffffff;
+  border-color: hsla(161, 65%, 26%, 0.52);
+}
+
+[data-theme='pure-light'] .book-paper-page {
+  border-color: hsla(161, 40%, 35%, 0.35);
+  box-shadow: 0 12px 32px rgba(15, 30, 24, 0.18);
+}
+
+/* 2. DAMASCENE ROSE THEME (الدمشقي العتيق — صفحة وردية شامية وحبر عنابي فخم عالي الوضوح) */
+[data-theme='rose-ivory'] {
+  --bg-sanctuary-deep: hsl(342, 54%, 9%);
+  --bg-sanctuary-mid: hsl(344, 46%, 15%);
+  --paper-cream: hsl(14, 62%, 95%);
+  --paper-tint: hsl(12, 52%, 91%);
+  --paper-warm: hsl(10, 46%, 87%);
+  --gold-bright: hsl(38, 82%, 52%);
+  --gold-antique: hsl(348, 60%, 34%);
+  --gold-deep: hsl(346, 72%, 23%);
+  --quran-emerald: hsl(346, 74%, 20%);
+  --bismillah-crimson: hsl(352, 80%, 28%);
+  --dua-lapis: hsl(336, 62%, 24%);
+  --ink-primary: hsl(346, 60%, 12%);
+  --ink-muted: hsl(344, 34%, 30%);
+}
+
+[data-theme='rose-ivory'] .mushaf-inner-scroll-frame {
+  background: hsla(14, 65%, 96%, 0.78);
+  border-color: hsla(346, 56%, 36%, 0.55);
+}
+
+[data-theme='rose-ivory'] .reciter-audio-dock {
+  background: linear-gradient(180deg, hsl(343, 54%, 14%), hsl(342, 62%, 8%));
+  border-color: hsla(38, 76%, 56%, 0.5);
+}
+
+/* 3. AMBER PARCHMENT THEME (الرقّ البردي — ورق بردي ذهبي دافئ وحبر بني محروق واضح) */
+[data-theme='amber-parchment'] {
+  --bg-sanctuary-deep: hsl(24, 52%, 8%);
+  --bg-sanctuary-mid: hsl(26, 44%, 14%);
+  --paper-cream: hsl(38, 64%, 89%);
+  --paper-tint: hsl(36, 56%, 84%);
+  --paper-warm: hsl(34, 50%, 79%);
+  --gold-bright: hsl(39, 84%, 54%);
+  --gold-antique: hsl(30, 72%, 34%);
+  --gold-deep: hsl(24, 78%, 22%);
+  --quran-emerald: hsl(22, 76%, 16%);
+  --bismillah-crimson: hsl(6, 74%, 28%);
+  --ink-primary: hsl(22, 65%, 10%);
+  --ink-muted: hsl(25, 38%, 28%);
+}
+
+[data-theme='amber-parchment'] .mushaf-inner-scroll-frame {
+  background: hsla(39, 66%, 91%, 0.72);
+  border-color: hsla(28, 65%, 34%, 0.58);
+}
+
+[data-theme='amber-parchment'] .reciter-audio-dock {
+  background: linear-gradient(180deg, hsl(25, 52%, 13%), hsl(24, 60%, 8%));
+}
+
+/* 4. ANDALUSIAN INDIGO THEME (الأندلسي اللازوردي — صفحة سماوية لؤلؤية وحبر كحلي فائق التباين) */
+[data-theme='indigo-royal'] {
+  --bg-sanctuary-deep: hsl(222, 62%, 9%);
+  --bg-sanctuary-mid: hsl(224, 52%, 15%);
+  --paper-cream: hsl(214, 55%, 96%);
+  --paper-tint: hsl(215, 46%, 92%);
+  --paper-warm: hsl(216, 40%, 88%);
+  --gold-bright: hsl(42, 86%, 56%);
+  --gold-antique: hsl(218, 66%, 34%);
+  --gold-deep: hsl(221, 74%, 22%);
+  --quran-emerald: hsl(222, 78%, 18%);
+  --bismillah-crimson: hsl(346, 70%, 30%);
+  --ink-primary: hsl(224, 64%, 11%);
+  --ink-muted: hsl(222, 34%, 30%);
+}
+
+[data-theme='indigo-royal'] .mushaf-inner-scroll-frame {
+  background: hsla(214, 60%, 97%, 0.78);
+  border-color: hsla(220, 58%, 38%, 0.5);
+}
+
+[data-theme='indigo-royal'] .reciter-audio-dock {
+  background: linear-gradient(180deg, hsl(222, 58%, 14%), hsl(222, 66%, 8%));
+}
+
+/* 5. ROYAL DARK / MIDNIGHT GOLD THEME (الداكن الملكي — صفحة كحلية سوداء مريحة وخط ذهبي ناصع) */
+[data-theme='midnight-gold'] .book-paper-page {
+  background: linear-gradient(180deg, hsl(222, 28%, 12%) 0%, hsl(222, 28%, 10%) 62%, hsl(222, 30%, 8%) 100%);
+  border-color: hsla(43, 72%, 54%, 0.42);
+  color: hsl(43, 45%, 92%);
+}
+
+[data-theme='midnight-gold'] .book-paper-page::before {
+  border-color: hsla(43, 68%, 52%, 0.3);
+}
+
+[data-theme='midnight-gold'] .running-book-title {
+  color: hsla(43, 75%, 80%, 0.85);
+}
+
+[data-theme='midnight-gold'] .reciter-audio-dock {
+  background: linear-gradient(180deg, hsl(222, 34%, 13%), hsl(222, 38%, 7%));
+  border-color: hsla(43, 80%, 58%, 0.55);
+}
+
+[data-theme='midnight-gold'] .toc-sheet {
+  background: hsl(222, 28%, 11%);
+  color: hsl(42, 55%, 90%);
+}
+
+[data-theme='midnight-gold'] .toc-item-btn {
+  background: hsla(222, 26%, 16%, 0.95);
+  border-color: hsla(43, 60%, 52%, 0.28);
+}
+
+[data-theme='midnight-gold'] .toc-item-btn.is-selected-reciter {
+  background: hsla(43, 75%, 48%, 0.22);
+  border-color: hsl(43, 88%, 62%);
+}
+
+
+/* Richer Damascene Rose & Amber Parchment inner Mushaf tint */
+[data-theme='rose-ivory'] .book-paper-page {
+  background: linear-gradient(180deg, #fae8e3 0%, #f5dcd5 62%, #eed0c8 100%);
+  border-color: hsla(346, 62%, 34%, 0.55);
+}
+
+[data-theme='rose-ivory'] .mushaf-inner-scroll-frame {
+  background: hsla(12, 68%, 94%, 0.85);
+  border-color: hsla(346, 60%, 35%, 0.62);
+}
+
+[data-theme='rose-ivory'] .mushaf-surah-ornate-header {
+  background: linear-gradient(90deg, hsla(346, 62%, 28%, 0.14) 0%, hsla(38, 82%, 52%, 0.25) 50%, hsla(346, 62%, 28%, 0.14) 100%);
+  border-color: hsla(346, 62%, 34%, 0.65);
+}
+
+[data-theme='amber-parchment'] .book-paper-page {
+  background: linear-gradient(180deg, #f3dfb9 0%, #ecd2a3 62%, #e3c48e 100%);
+  border-color: hsla(28, 66%, 32%, 0.58);
+}
+
+[data-theme='amber-parchment'] .mushaf-inner-scroll-frame {
+  background: hsla(38, 68%, 88%, 0.85);
+  border-color: hsla(26, 68%, 32%, 0.62);
 }

@@ -751,14 +751,14 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
   const currentPageObj = mushafIndex?.pages[currentMushafPageNum - 1];
 
   const statusLabel = useMemo(() => {
-    if (position <= 0) return 'المُصْحَفُ الشَّرِيفُ الكَامِلُ';
-    if (position >= maxPosition) return 'خِتَامُ المُصْحَفِ الشَّرِيفِ';
+    if (position <= 0) return 'المُصْحَفُ الشَّرِيفُ';
+    if (position >= maxPosition) return 'خِتَامُ المُصْحَفِ';
     if (isTwoPage) {
       const rP = (position - 1) * 2 + 1;
       const lP = Math.min(604, rP + 1);
-      return `ص ${toArabicDigits(rP)}–${toArabicDigits(lP)} • جُزْء ${toArabicDigits(currentPageObj?.juz || 1)}`;
+      return `ص ${toArabicDigits(rP)}–${toArabicDigits(lP)} • ج ${toArabicDigits(currentPageObj?.juz || 1)}`;
     }
-    return `ص ${toArabicDigits(position)} مِنْ ٦٠٤ • جُزْء ${toArabicDigits(currentPageObj?.juz || 1)}`;
+    return `ص ${toArabicDigits(position)} / ٦٠٤`;
   }, [position, maxPosition, isTwoPage, currentPageObj?.juz]);
 
   if (loadError) {
@@ -1078,138 +1078,182 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
         )}
       </main>
 
-      {/* Dedicated Mushaf Audio Dock (14 Sheikhs + Ayah Repeat + Surah Repeat + Offline Badge) */}
+      {/* Dedicated Mushaf Audio Dock — Exact Royal Design + Ayah/Surah Repeat + 14 Sheikhs */}
       <footer className="sanctuary-audio-footer">
-        <div className="audio-reciter-dock mushaf-audio-dock" onPointerDown={(e) => e.stopPropagation()}>
-          <div className="dock-progress-rail" aria-hidden="true">
+        <div
+          className={`reciter-audio-dock mushaf-luxury-dock ${isPlaying ? 'is-dock-playing' : ''}`}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <div className="dock-progress-track" aria-hidden="true">
             <div ref={progressFillRef} className="dock-progress-fill" />
           </div>
 
-          <div className="dock-main-row">
-            {/* Sheikh Selector */}
+          {/* Right: Sheikh Selector Pill */}
+          <button
+            type="button"
+            id="btn-mushaf-reciter-picker"
+            className="dock-sheikh-btn"
+            onClick={() => setReciterModalOpen(true)}
+            title="اختيار قارئ المصحف الشريف وإعدادات التكرار"
+          >
+            <span className="sheikh-mic-badge">
+              <Mic2 size={14} />
+            </span>
+            <span className="sheikh-meta">
+              <span className="sheikh-name">{reciter.shortName}</span>
+              <span className="sheikh-now-playing">
+                {currentTrackLabel ||
+                  `${currentPageObj?.primarySurahName || 'سُورَةُ الفَاتِحَةِ'} • اضغط آية أو استماع ✦`}
+              </span>
+            </span>
+          </button>
+
+          {/* Center: Transport Controls */}
+          <div className="dock-transport-group">
             <button
               type="button"
-              id="btn-mushaf-reciter-picker"
-              className="reciter-selector-pill"
-              onClick={() => setReciterModalOpen(true)}
+              id="btn-mushaf-audio-prev"
+              className="dock-icon-btn"
+              onClick={() => {
+                if (currentQIdxRef.current > 0) {
+                  playQueueAtIndex(currentQIdxRef.current - 1, true, false);
+                }
+              }}
+              title="الآية السابقة"
+              aria-label="الآية السابقة"
             >
-              <span className="reciter-mic-badge">
-                <Mic2 size={14} />
-              </span>
-              <span className="reciter-meta-col">
-                <strong className="reciter-name-txt">{reciter.shortName}</strong>
-                <small className="reciter-now-txt">
-                  {currentTrackLabel ||
-                    `${currentPageObj?.primarySurahName || 'الفاتحة'} • اضغط آية أو تشغيل`}
-                </small>
-              </span>
+              <SkipForward size={15} />
             </button>
 
-            {/* Transport Controls */}
-            <div className="dock-transport-group">
-              <button
-                type="button"
-                className="dock-ctrl-btn"
-                onClick={() => {
-                  if (currentQIdxRef.current > 0) {
-                    playQueueAtIndex(currentQIdxRef.current - 1, true, false);
-                  }
-                }}
-                title="الآية السابقة"
-              >
-                <SkipForward size={15} />
-              </button>
+            <button
+              type="button"
+              id="btn-mushaf-play-pause"
+              className={`dock-play-btn ${isPlaying ? 'playing' : ''}`}
+              onClick={handleTogglePlayPause}
+              title={isPlaying ? 'إيقاف التلاوة مؤقتاً' : 'تشغيل تلاوة المصحف المتزامنة'}
+            >
+              {isLoadingAudio ? (
+                <Loader2 size={17} className="spin-icon" />
+              ) : isPlaying ? (
+                <Pause size={17} />
+              ) : (
+                <Play size={17} />
+              )}
+              <span className="play-btn-label">{isPlaying ? 'إيقاف' : 'استماع'}</span>
+            </button>
 
-              <button
-                type="button"
-                id="btn-mushaf-play-pause"
-                className={`dock-play-btn ${isPlaying ? 'is-playing' : ''}`}
-                onClick={handleTogglePlayPause}
-                title={isPlaying ? 'إيقاف التلاوة مؤقتاً' : 'بدء التلاوة المتزامنة'}
-              >
-                {isLoadingAudio ? (
-                  <Loader2 size={18} className="spin-icon" />
-                ) : isPlaying ? (
-                  <Pause size={18} />
-                ) : (
-                  <Play size={18} />
-                )}
-              </button>
+            <button
+              type="button"
+              id="btn-mushaf-audio-next"
+              className="dock-icon-btn"
+              onClick={() => {
+                if (currentQIdxRef.current + 1 < mushafQueueRef.current.length) {
+                  playQueueAtIndex(currentQIdxRef.current + 1, true, false);
+                }
+              }}
+              title="الآية التالية"
+              aria-label="الآية التالية"
+            >
+              <SkipBack size={15} />
+            </button>
+          </div>
 
-              <button
-                type="button"
-                className="dock-ctrl-btn"
-                onClick={() => {
-                  if (currentQIdxRef.current + 1 < mushafQueueRef.current.length) {
-                    playQueueAtIndex(currentQIdxRef.current + 1, true, false);
-                  }
-                }}
-                title="الآية التالية"
-              >
-                <SkipBack size={15} />
-              </button>
+          {/* Left: Ayah Repeat & Surah Repeat Pills */}
+          <div className="dock-left-actions mushaf-repeat-actions">
+            <button
+              type="button"
+              id="btn-mushaf-repeat-ayah"
+              className={`dock-mode-btn ${ayahRepeat !== 1 ? 'is-active-mode' : ''}`}
+              onClick={() => {
+                const idx = AYAH_REPEAT_CYCLE.indexOf(ayahRepeat);
+                const next = AYAH_REPEAT_CYCLE[(idx + 1) % AYAH_REPEAT_CYCLE.length];
+                setAyahRepeat(next);
+                soundEngine.playCounterTap();
+              }}
+              title="تكرار الآية الواحدة"
+            >
+              <Repeat1 size={13} />
+              <span className="mushaf-rep-txt">آية {formatRepeatBadge(ayahRepeat)}</span>
+            </button>
 
-              {/* Repeat Single Ayah Cycle Button (1x, 2x, 3x, 5x, 7x, ∞) */}
-              <button
-                type="button"
-                id="btn-mushaf-repeat-ayah"
-                className={`dock-repeat-chip ${ayahRepeat !== 1 ? 'active' : ''}`}
-                onClick={() => {
-                  const idx = AYAH_REPEAT_CYCLE.indexOf(ayahRepeat);
-                  const next = AYAH_REPEAT_CYCLE[(idx + 1) % AYAH_REPEAT_CYCLE.length];
-                  setAyahRepeat(next);
-                  soundEngine.playCounterTap();
-                }}
-                title="تكرار الآية الواحدة"
-              >
-                <Repeat1 size={13} />
-                <span>آيَة {formatRepeatBadge(ayahRepeat)}</span>
-              </button>
-
-              {/* Repeat Whole Surah Cycle Button (1x, 2x, 3x, ∞) */}
-              <button
-                type="button"
-                id="btn-mushaf-repeat-surah"
-                className={`dock-repeat-chip ${surahRepeat !== 1 ? 'active' : ''}`}
-                onClick={() => {
-                  const idx = SURAH_REPEAT_CYCLE.indexOf(surahRepeat);
-                  const next = SURAH_REPEAT_CYCLE[(idx + 1) % SURAH_REPEAT_CYCLE.length];
-                  setSurahRepeat(next);
-                  soundEngine.playCounterTap();
-                }}
-                title="تكرار السورة كاملة"
-              >
-                <Repeat size={13} />
-                <span>سُورَة {formatRepeatBadge(surahRepeat)}</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              id="btn-mushaf-repeat-surah"
+              className={`dock-mode-btn ${surahRepeat !== 1 ? 'is-active-mode' : ''}`}
+              onClick={() => {
+                const idx = SURAH_REPEAT_CYCLE.indexOf(surahRepeat);
+                const next = SURAH_REPEAT_CYCLE[(idx + 1) % SURAH_REPEAT_CYCLE.length];
+                setSurahRepeat(next);
+                soundEngine.playCounterTap();
+              }}
+              title="تكرار السورة كاملة"
+            >
+              <Repeat size={13} />
+              <span className="mushaf-rep-txt">سورة {formatRepeatBadge(surahRepeat)}</span>
+            </button>
           </div>
         </div>
       </footer>
 
-      {/* 14-Sheikh Picker Modal */}
+      {/* 14-Sheikh Picker & Repeat Settings Modal (Matches Royal TOC/Reciter Sheet!) */}
       {reciterModalOpen && (
         <div
-          className="reciter-modal-backdrop"
+          className="toc-backdrop"
           onClick={() => setReciterModalOpen(false)}
           onPointerDown={(e) => e.stopPropagation()}
+          role="dialog"
+          aria-modal="true"
+          aria-label="اختيار قارئ المصحف الشريف"
         >
-          <div className="reciter-modal-sheet" onClick={(e) => e.stopPropagation()} dir="rtl">
-            <header className="reciter-modal-header">
-              <div>
-                <h3>اخْتَرْ قَارِئَ المُصْحَفِ الشَّرِيفِ</h3>
-                <p>١٤ قارئاً بتلاوة متزامنة كلمةً بكلمة وإمكانية التحميل للأوفلاين</p>
+          <div
+            className="toc-sheet reciter-sheet"
+            onClick={(e) => e.stopPropagation()}
+            dir="rtl"
+          >
+            <header className="toc-header">
+              <div className="toc-title-row">
+                <div className="toc-heading-group">
+                  <Mic2 size={19} className="gold-icon" />
+                  <h2>قُرَّاءُ المُصْحَفِ الشَّرِيفِ (١٤ شَيْخاً)</h2>
+                </div>
+                <button
+                  type="button"
+                  id="btn-close-mushaf-reciters"
+                  className="toc-close-btn"
+                  onClick={() => setReciterModalOpen(false)}
+                >
+                  <X size={18} />
+                </button>
               </div>
-              <button
-                type="button"
-                className="reciter-close-btn"
-                onClick={() => setReciterModalOpen(false)}
-              >
-                <X size={18} />
-              </button>
+
+              <div className="reciter-options-bar">
+                <button
+                  type="button"
+                  className={`reciter-opt-chip ${ayahRepeat !== 1 ? 'active' : ''}`}
+                  onClick={() => {
+                    const idx = AYAH_REPEAT_CYCLE.indexOf(ayahRepeat);
+                    setAyahRepeat(AYAH_REPEAT_CYCLE[(idx + 1) % AYAH_REPEAT_CYCLE.length]);
+                    soundEngine.playCounterTap();
+                  }}
+                >
+                  تكرار الآية: {ayahRepeat === -1 ? 'مفتوح ∞' : `${toArabicDigits(ayahRepeat)} مرات`}
+                </button>
+
+                <button
+                  type="button"
+                  className={`reciter-opt-chip ${surahRepeat !== 1 ? 'active' : ''}`}
+                  onClick={() => {
+                    const idx = SURAH_REPEAT_CYCLE.indexOf(surahRepeat);
+                    setSurahRepeat(SURAH_REPEAT_CYCLE[(idx + 1) % SURAH_REPEAT_CYCLE.length]);
+                    soundEngine.playCounterTap();
+                  }}
+                >
+                  تكرار السورة: {surahRepeat === -1 ? 'مفتوح ∞' : `${toArabicDigits(surahRepeat)} مرات`}
+                </button>
+              </div>
             </header>
 
-            <div className="reciter-grid-list">
+            <div className="toc-list-body">
               {RECITERS.map((r) => {
                 const selected = r.id === reciter.id;
                 const rMeta = getReciterOfflineMeta(r.folder);
@@ -1217,21 +1261,24 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
                   <button
                     key={r.id}
                     type="button"
-                    className={`reciter-option-card ${selected ? 'selected' : ''}`}
+                    className={`toc-item-btn reciter-row ${selected ? 'is-selected-reciter' : ''}`}
                     onClick={() => handleChangeReciter(r.id)}
                   >
-                    <div className="reciter-opt-info">
+                    <span className="toc-item-num">
+                      {selected ? <Check size={15} /> : <Mic2 size={14} />}
+                    </span>
+                    <span className="toc-item-text">
                       <strong>{r.name}</strong>
-                      <span>
+                      <small>
                         {r.styleLabel}
                         {rMeta.cachedSurahs.length > 0
-                          ? ` • محفوظ (${toArabicDigits(rMeta.cachedSurahs.length)} سورة)`
+                          ? ` • محفوظ أوفلاين (${toArabicDigits(rMeta.cachedSurahs.length)} سورة)`
                           : ''}
-                      </span>
-                    </div>
-                    {selected && (
-                      <span className="reciter-check-mark">
-                        <Check size={15} />
+                      </small>
+                    </span>
+                    {r.ruqyahFeatured && (
+                      <span className="ruqyah-star-pill">
+                        <Sparkles size={11} /> مجوّد/مرتل
                       </span>
                     )}
                   </button>

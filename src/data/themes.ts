@@ -1,9 +1,10 @@
 export type BookThemeId =
   | 'emerald-cream'
+  | 'pure-light'
   | 'amber-parchment'
   | 'midnight-gold'
-  | 'indigo-royal'
-  | 'rose-ivory';
+  | 'rose-ivory'
+  | 'indigo-royal';
 
 export type FlipStyleId = 'flip3d' | 'slide' | 'stack' | 'fade';
 
@@ -26,42 +27,50 @@ export const BOOK_THEMES: BookThemeOption[] = [
   {
     id: 'emerald-cream',
     name: 'المصحف الملكي',
-    subtitle: 'زمردي وعاجي مذهّب',
+    subtitle: 'زمردي وورق شاموا عاجي',
     swatchBg: '#062018',
-    swatchPaper: '#fbf6ea',
+    swatchPaper: '#fbf5e6',
     swatchAccent: '#d9a432',
   },
   {
-    id: 'amber-parchment',
-    name: 'الرقّ العتيق',
-    subtitle: 'خشبي دافئ وورق بردي',
-    swatchBg: '#23160d',
-    swatchPaper: '#f5e8cf',
-    swatchAccent: '#c4862b',
+    id: 'pure-light',
+    name: 'النهار الساطع',
+    subtitle: 'صفحة بيضاء ناصعة وحبر فاحم',
+    swatchBg: '#e8e4da',
+    swatchPaper: '#ffffff',
+    swatchAccent: '#0d5940',
   },
   {
     id: 'midnight-gold',
-    name: 'الليل الهادئ',
-    subtitle: 'وضع ليلي مريح للعين',
-    swatchBg: '#0b0e14',
-    swatchPaper: '#161b24',
-    swatchAccent: '#e2b955',
-  },
-  {
-    id: 'indigo-royal',
-    name: 'الأندلسي النيلي',
-    subtitle: 'أزرق ملكي وورق لؤلؤي',
-    swatchBg: '#0c162c',
-    swatchPaper: '#f4f6fb',
-    swatchAccent: '#d4a33d',
+    name: 'الداكن الملكي',
+    subtitle: 'صفحة كحلية داكنة وخط ذهبي واضح',
+    swatchBg: '#070a10',
+    swatchPaper: '#121722',
+    swatchAccent: '#f0c45a',
   },
   {
     id: 'rose-ivory',
-    name: 'الدمشقي الهادئ',
-    subtitle: 'عنابي دافئ وعاجي ناعم',
-    swatchBg: '#260d15',
-    swatchPaper: '#fdf5f2',
-    swatchAccent: '#cf9638',
+    name: 'الدمشقي العتيق',
+    subtitle: 'صفحة وردية دمشقية وحبر عنابي عميق',
+    swatchBg: '#260b14',
+    swatchPaper: '#faebe6',
+    swatchAccent: '#9e1c38',
+  },
+  {
+    id: 'amber-parchment',
+    name: 'الرقّ البردي',
+    subtitle: 'صفحة بردي دافئة وحبر بني محروق',
+    swatchBg: '#22150c',
+    swatchPaper: '#eed9b5',
+    swatchAccent: '#b8761c',
+  },
+  {
+    id: 'indigo-royal',
+    name: 'الأندلسي اللازوردي',
+    subtitle: 'صفحة زرقاء سماوية وحبر نيلي فائق',
+    swatchBg: '#0a152b',
+    swatchPaper: '#eaf1fb',
+    swatchAccent: '#1c4c96',
   },
 ];
 
