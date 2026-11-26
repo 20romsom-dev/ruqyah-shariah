@@ -184,8 +184,8 @@ export const DEFAULT_PRAYER_SETTINGS: PrayerSettings = {
     maghrib: true,
     isha: true,
   },
-  selectedAdhanVoiceId: 'aaqib_bundled',
-  selectedFajrVoiceId: 'fajr_tatsweeb_bundled',
+  selectedAdhanVoiceId: 'alafasy_bundled',
+  selectedFajrVoiceId: 'alafasy_fajr_bundled',
 };
 
 export function loadPrayerSettings(): PrayerSettings {

@@ -404,9 +404,9 @@ public class RuqyahWorshipPlugin extends Plugin implements SensorEventListener {
             intent.putExtra("prayerNameAr", call.getString("prayerNameAr", "العَصْر"));
             intent.putExtra("cityNameAr", call.getString("cityNameAr", "القاهرة"));
             intent.putExtra("timeFormatted", call.getString("timeFormatted", ""));
-            intent.putExtra("voiceId", call.getString("voiceId", "aaqib_bundled"));
+            intent.putExtra("voiceId", call.getString("voiceId", "alafasy_bundled"));
             intent.putExtra("audioSourceType", call.getString("audioSourceType", "asset"));
-            intent.putExtra("audioPath", call.getString("audioPath", "public/audio/adhans/adhan_default.mp3"));
+            intent.putExtra("audioPath", call.getString("audioPath", "public/audio/adhans/adhan_alafasy.mp3"));
 
             PendingIntent pi = PendingIntent.getBroadcast(
                 ctx,
@@ -452,7 +452,7 @@ public class RuqyahWorshipPlugin extends Plugin implements SensorEventListener {
             ret.put("prayerNameAr", prefs.getString("active_prayer_name", "الفَجْر"));
             ret.put("cityNameAr", prefs.getString("active_city_name", "القاهرة"));
             ret.put("timeFormatted", prefs.getString("active_time_fmt", ""));
-            ret.put("voiceId", prefs.getString("active_voice_id", "aaqib_bundled"));
+            ret.put("voiceId", prefs.getString("active_voice_id", "alafasy_bundled"));
             ret.put("startedAtMs", prefs.getLong("active_started_ms", System.currentTimeMillis()));
             call.resolve(ret);
             return;

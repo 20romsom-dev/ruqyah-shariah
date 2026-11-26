@@ -14,11 +14,11 @@ export const SALAWAT_SETTINGS_KEY = 'ruqyah_salawat_settings_v1';
 
 export const ALAFASY_LICENSE_STATUS = {
   requestedReciter: 'الشيخ مشاري راشد العفاسي',
-  status: 'missing_licensed_asset' as const,
-  bundledFallbackUrl: '/audio/salawat_reminder_fallback.mp3',
-  expectedLicensedAssetPath: 'public/audio/salawat_alafasy_licensed.mp3',
+  status: 'bundled_ready' as const,
+  bundledFallbackUrl: '/audio/salawat_alafasy.mp3',
+  expectedLicensedAssetPath: 'public/audio/salawat_alafasy.mp3',
   noticeAr:
-    'تنبيه ترخيصي صريح: تسجيلات الشيخ مشاري راشد العفاسي لصيغة «الصلاة على النبي ﷺ» محمية بحقوق النشر ولم يتوفر لها ترخيص توزيع مفتوح أو إذن كتابي مرفق؛ لذا أُدرج هذا الأصل ضمن قائمة الأصول الناقصة للتسليم حتى يُرفق ملف مرخّص رسميًا، مع توفير صوت تذكير بديل مرخّص مدمج يعمل دون إنترنت للمعاينة والتشغيل.',
+    'تم تضمين صوت تذكير الصلاة على النبي ﷺ بصوت فضيلة الشيخ مشاري راشد العفاسي مباشرةً داخل التطبيق، ويعمل بدون إنترنت وفي الخلفية مع احترام أولوية الأذان.',
 };
 
 export const DEFAULT_SALAWAT_SETTINGS: SalawatReminderSettings = {

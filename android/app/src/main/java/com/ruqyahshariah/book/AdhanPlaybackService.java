@@ -215,14 +215,14 @@ public class AdhanPlaybackService extends Service {
             if (!loaded) {
                 String fallbackAsset = (audioPath != null && !audioPath.isEmpty())
                     ? audioPath
-                    : "public/audio/adhans/adhan_default.mp3";
+                    : "public/audio/adhans/adhan_alafasy.mp3";
                 try {
                     AssetFileDescriptor afd = getAssets().openFd(fallbackAsset);
                     mediaPlayer.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
                     afd.close();
                     loaded = true;
                 } catch (Exception e) {
-                    AssetFileDescriptor afd2 = getAssets().openFd("public/audio/adhans/adhan_default.mp3");
+                    AssetFileDescriptor afd2 = getAssets().openFd("public/audio/adhans/adhan_alafasy.mp3");
                     mediaPlayer.setDataSource(afd2.getFileDescriptor(), afd2.getStartOffset(), afd2.getLength());
                     afd2.close();
                     loaded = true;

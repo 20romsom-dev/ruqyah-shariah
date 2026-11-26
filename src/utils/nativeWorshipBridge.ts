@@ -227,7 +227,7 @@ export const RuqyahWorshipBridge = {
             prayerNameAr: params.get('prayerNameAr') || 'الفَجْر',
             cityNameAr: params.get('cityNameAr') || 'القاهرة',
             timeFormatted: params.get('timeFormatted') || '٠٥:٠٠ ص',
-            voiceId: params.get('voiceId') || 'aaqib_bundled',
+            voiceId: params.get('voiceId') || 'alafasy_bundled',
             startedAtMs: Date.now(),
           };
         }

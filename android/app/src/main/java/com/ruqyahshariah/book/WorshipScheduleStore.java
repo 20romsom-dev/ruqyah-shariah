@@ -62,9 +62,9 @@ public class WorshipScheduleStore {
                 intent.putExtra("prayerNameAr", o.optString("prayerNameAr", "الفَجْر"));
                 intent.putExtra("cityNameAr", o.optString("cityNameAr", "القاهرة"));
                 intent.putExtra("timeFormatted", o.optString("timeFormatted", ""));
-                intent.putExtra("voiceId", o.optString("voiceId", "aaqib_bundled"));
+                intent.putExtra("voiceId", o.optString("voiceId", "alafasy_bundled"));
                 intent.putExtra("audioSourceType", o.optString("audioSourceType", "asset"));
-                intent.putExtra("audioPath", o.optString("audioPath", "public/audio/adhans/adhan_default.mp3"));
+                intent.putExtra("audioPath", o.optString("audioPath", "public/audio/adhans/adhan_alafasy.mp3"));
 
                 PendingIntent pi = PendingIntent.getBroadcast(
                     context,
@@ -100,7 +100,7 @@ public class WorshipScheduleStore {
                 intent.putExtra("alarmType", "salawat");
                 intent.putExtra("alarmId", id);
                 intent.putExtra("audioSourceType", o.optString("audioSourceType", "asset"));
-                intent.putExtra("audioPath", o.optString("audioPath", "public/audio/salawat_reminder_fallback.mp3"));
+                intent.putExtra("audioPath", o.optString("audioPath", "public/audio/salawat_alafasy.mp3"));
 
                 PendingIntent pi = PendingIntent.getBroadcast(
                     context,
