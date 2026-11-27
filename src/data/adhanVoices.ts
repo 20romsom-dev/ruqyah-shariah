@@ -23,6 +23,46 @@ export interface AdhanVoiceDefinition {
   phrases: AdhanPhraseCue[];
 }
 
+function buildProportionalAdhanPhrases(totalDur: number, isFajr = false): AdhanPhraseCue[] {
+  const lines = isFajr
+    ? [
+        'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ',
+        'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ',
+        'أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ',
+        'أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ',
+        'أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللَّهِ',
+        'أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللَّهِ',
+        'حَيَّ عَلَى الصَّلَاةِ',
+        'حَيَّ عَلَى الصَّلَاةِ',
+        'حَيَّ عَلَى الْفَلَاحِ',
+        'حَيَّ عَلَى الْفَلَاحِ',
+        'الصَّلَاةُ خَيْرٌ مِنَ النَّوْمِ',
+        'الصَّلَاةُ خَيْرٌ مِنَ النَّوْمِ',
+        'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ',
+        'لَا إِلَهَ إِلَّا اللَّهُ',
+      ]
+    : [
+        'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ',
+        'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ',
+        'أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ',
+        'أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ',
+        'أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللَّهِ',
+        'أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللَّهِ',
+        'حَيَّ عَلَى الصَّلَاةِ',
+        'حَيَّ عَلَى الصَّلَاةِ',
+        'حَيَّ عَلَى الْفَلَاحِ',
+        'حَيَّ عَلَى الْفَلَاحِ',
+        'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ',
+        'لَا إِلَهَ إِلَّا اللَّهُ',
+      ];
+  const step = totalDur / lines.length;
+  return lines.map((text, idx) => ({
+    start: Number((idx * step).toFixed(1)),
+    end: Number(((idx + 1) * step - 0.2).toFixed(1)),
+    text,
+  }));
+}
+
 export const ADHAN_VOICES: AdhanVoiceDefinition[] = [
   {
     id: 'alafasy_bundled',
@@ -39,8 +79,8 @@ export const ADHAN_VOICES: AdhanVoiceDefinition[] = [
     phrases: [
       { start: 0.5, end: 18.0, text: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ' },
       { start: 18.5, end: 36.0, text: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ' },
-      { start: 37.0, end: 56.0, text: 'أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا اللَّهُ' },
-      { start: 57.0, end: 76.0, text: 'أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا اللَّهُ' },
+      { start: 37.0, end: 56.0, text: 'أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ' },
+      { start: 57.0, end: 76.0, text: 'أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ' },
       { start: 77.0, end: 97.0, text: 'أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللَّهِ' },
       { start: 98.0, end: 118.0, text: 'أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللَّهِ' },
       { start: 119.0, end: 136.0, text: 'حَيَّ عَلَى الصَّلَاةِ' },
@@ -48,7 +88,7 @@ export const ADHAN_VOICES: AdhanVoiceDefinition[] = [
       { start: 155.0, end: 171.0, text: 'حَيَّ عَلَى الْفَلَاحِ' },
       { start: 172.0, end: 188.0, text: 'حَيَّ عَلَى الْفَلَاحِ' },
       { start: 189.0, end: 202.0, text: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ' },
-      { start: 203.0, end: 215.0, text: 'لَا إِلَٰهَ إِلَّا اللَّهُ' },
+      { start: 203.0, end: 215.0, text: 'لَا إِلَهَ إِلَّا اللَّهُ' },
     ],
   },
   {
@@ -66,8 +106,8 @@ export const ADHAN_VOICES: AdhanVoiceDefinition[] = [
     phrases: [
       { start: 0.5, end: 13.5, text: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ' },
       { start: 14.0, end: 27.5, text: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ' },
-      { start: 28.0, end: 42.5, text: 'أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا اللَّهُ' },
-      { start: 43.0, end: 57.5, text: 'أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا اللَّهُ' },
+      { start: 28.0, end: 42.5, text: 'أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ' },
+      { start: 43.0, end: 57.5, text: 'أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ' },
       { start: 58.0, end: 73.5, text: 'أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللَّهِ' },
       { start: 74.0, end: 90.0, text: 'أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللَّهِ' },
       { start: 91.0, end: 104.5, text: 'حَيَّ عَلَى الصَّلَاةِ' },
@@ -77,7 +117,7 @@ export const ADHAN_VOICES: AdhanVoiceDefinition[] = [
       { start: 146.0, end: 158.0, text: 'الصَّلَاةُ خَيْرٌ مِنَ النَّوْمِ' },
       { start: 158.5, end: 170.5, text: 'الصَّلَاةُ خَيْرٌ مِنَ النَّوْمِ' },
       { start: 171.0, end: 180.0, text: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ' },
-      { start: 180.5, end: 187.2, text: 'لَا إِلَٰهَ إِلَّا اللَّهُ' },
+      { start: 180.5, end: 187.2, text: 'لَا إِلَهَ إِلَّا اللَّهُ' },
     ],
   },
   {
@@ -95,8 +135,8 @@ export const ADHAN_VOICES: AdhanVoiceDefinition[] = [
     phrases: [
       { start: 0.5, end: 10.5, text: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ' },
       { start: 11.0, end: 21.5, text: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ' },
-      { start: 22.0, end: 33.0, text: 'أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا اللَّهُ' },
-      { start: 33.5, end: 44.5, text: 'أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا اللَّهُ' },
+      { start: 22.0, end: 33.0, text: 'أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ' },
+      { start: 33.5, end: 44.5, text: 'أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ' },
       { start: 45.0, end: 57.0, text: 'أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللَّهِ' },
       { start: 57.5, end: 69.5, text: 'أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللَّهِ' },
       { start: 70.0, end: 80.5, text: 'حَيَّ عَلَى الصَّلَاةِ' },
@@ -104,7 +144,7 @@ export const ADHAN_VOICES: AdhanVoiceDefinition[] = [
       { start: 92.0, end: 101.5, text: 'حَيَّ عَلَى الْفَلَاحِ' },
       { start: 102.0, end: 111.5, text: 'حَيَّ عَلَى الْفَلَاحِ' },
       { start: 112.0, end: 120.0, text: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ' },
-      { start: 120.5, end: 127.3, text: 'لَا إِلَٰهَ إِلَّا اللَّهُ' },
+      { start: 120.5, end: 127.3, text: 'لَا إِلَهَ إِلَّا اللَّهُ' },
     ],
   },
   {
@@ -122,8 +162,8 @@ export const ADHAN_VOICES: AdhanVoiceDefinition[] = [
     phrases: [
       { start: 0.5, end: 12.5, text: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ' },
       { start: 13.0, end: 25.5, text: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ' },
-      { start: 26.0, end: 39.5, text: 'أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا اللَّهُ' },
-      { start: 40.0, end: 53.5, text: 'أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا اللَّهُ' },
+      { start: 26.0, end: 39.5, text: 'أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ' },
+      { start: 40.0, end: 53.5, text: 'أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ' },
       { start: 54.0, end: 68.5, text: 'أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللَّهِ' },
       { start: 69.0, end: 83.5, text: 'أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللَّهِ' },
       { start: 84.0, end: 96.5, text: 'حَيَّ عَلَى الصَّلَاةِ' },
@@ -131,12 +171,96 @@ export const ADHAN_VOICES: AdhanVoiceDefinition[] = [
       { start: 110.0, end: 121.5, text: 'حَيَّ عَلَى الْفَلَاحِ' },
       { start: 122.0, end: 134.0, text: 'حَيَّ عَلَى الْفَلَاحِ' },
       { start: 134.5, end: 144.5, text: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ' },
-      { start: 145.0, end: 153.0, text: 'لَا إِلَٰهَ إِلَّا اللَّهُ' },
+      { start: 145.0, end: 153.0, text: 'لَا إِلَهَ إِلَّا اللَّهُ' },
     ],
   },
   {
+    id: 'abdulbasit_dl',
+    nameAr: 'أذان الشيخ عبد الباسط عبد الصمد (قابل للتنزيل والعمل أوفلاين)',
+    muezzinAr: 'فضيلة الشيخ عبد الباسط عبد الصمد رحمه الله',
+    styleAr: 'الأذان الخاشع المهيب بصوت الحنجرة الذهبية',
+    licenseLabel: 'تسجيل إذاعي تراثي — يُحفظ أوفلاين بعد التنزيل',
+    licenseUrl: 'https://archive.org/details/AdhaN_M_up-by-muslem',
+    isBundled: false,
+    isFajrWithTatsweeb: false,
+    remoteDownloadUrl: 'https://archive.org/download/AdhaN_M_up-by-muslem/017-_-.mp3',
+    fileSizeLabel: '١.٩ م.ب',
+    durationSec: 235.0,
+    phrases: buildProportionalAdhanPhrases(235.0),
+  },
+  {
+    id: 'haram_makki_dl',
+    nameAr: 'أذان الحرم المكي الشريف — مكة المكرمة (قابل للتنزيل والعمل أوفلاين)',
+    muezzinAr: 'مؤذن المسجد الحرام — مكة المكرمة',
+    styleAr: 'الأذان الحجازي المهيب من رحاب الكعبة المشرفة',
+    licenseLabel: 'تسجيل المسجد الحرام — يُحفظ أوفلاين بعد التنزيل',
+    licenseUrl: 'https://archive.org/details/AdhaN_M_up-by-muslem',
+    isBundled: false,
+    isFajrWithTatsweeb: false,
+    remoteDownloadUrl: 'https://archive.org/download/AdhaN_M_up-by-muslem/019--1.mp3',
+    fileSizeLabel: '١.٨ م.ب',
+    durationSec: 210.0,
+    phrases: buildProportionalAdhanPhrases(210.0),
+  },
+  {
+    id: 'haram_madani_dl',
+    nameAr: 'أذان المسجد النبوي الشريف — المدينة المنورة (قابل للتنزيل والعمل أوفلاين)',
+    muezzinAr: 'مؤذن المسجد النبوي الشريف',
+    styleAr: 'الأذان المدني الروحاني من الروضة الشريفة',
+    licenseLabel: 'تسجيل المسجد النبوي — يُحفظ أوفلاين بعد التنزيل',
+    licenseUrl: 'https://archive.org/details/AdhaN_M_up-by-muslem',
+    isBundled: false,
+    isFajrWithTatsweeb: false,
+    remoteDownloadUrl: 'https://archive.org/download/AdhaN_M_up-by-muslem/018-.mp3',
+    fileSizeLabel: '١.٧ م.ب',
+    durationSec: 198.0,
+    phrases: buildProportionalAdhanPhrases(198.0),
+  },
+  {
+    id: 'nuaina_dl',
+    nameAr: 'أذان الشيخ أحمد نعينع — القاهرة (قابل للتنزيل والعمل أوفلاين)',
+    muezzinAr: 'فضيلة القارئ الطبيب الشيخ أحمد نعينع',
+    styleAr: 'أداء مصري نديّ خاشع من إذاعة القرآن الكريم',
+    licenseLabel: 'تسجيل إذاعي أصلي — يُحفظ أوفلاين بعد التنزيل',
+    licenseUrl: 'https://archive.org/details/AdhaN_M_up-by-muslem',
+    isBundled: false,
+    isFajrWithTatsweeb: false,
+    remoteDownloadUrl: 'https://archive.org/download/AdhaN_M_up-by-muslem/040--.mp3',
+    fileSizeLabel: '١.٦ م.ب',
+    durationSec: 185.0,
+    phrases: buildProportionalAdhanPhrases(185.0),
+  },
+  {
+    id: 'rifaat_dl',
+    nameAr: 'أذان الشيخ محمد رفعت النادر (قابل للتنزيل والعمل أوفلاين)',
+    muezzinAr: 'فضيلة الشيخ محمد رفعت رحمه الله — قيثارة السماء',
+    styleAr: 'تسجيل تراثي نادر مفعم بالخشوع والروحانية',
+    licenseLabel: 'تسجيل تراثي نادر — يُحفظ أوفلاين بعد التنزيل',
+    licenseUrl: 'https://archive.org/details/AdhaN_M_up-by-muslem',
+    isBundled: false,
+    isFajrWithTatsweeb: false,
+    remoteDownloadUrl: 'https://archive.org/download/AdhaN_M_up-by-muslem/042--.mp3',
+    fileSizeLabel: '١.٤ م.ب',
+    durationSec: 170.0,
+    phrases: buildProportionalAdhanPhrases(170.0),
+  },
+  {
+    id: 'aqsa_dl',
+    nameAr: 'أذان المسجد الأقصى المبارك — القدس (قابل للتنزيل والعمل أوفلاين)',
+    muezzinAr: 'مؤذن المسجد الأقصى المبارك',
+    styleAr: 'الأذان المقدسي المبارك من أولى القبلتين',
+    licenseLabel: 'تسجيل المسجد الأقصى — يُحفظ أوفلاين بعد التنزيل',
+    licenseUrl: 'https://archive.org/details/AdhaN_M_up-by-muslem',
+    isBundled: false,
+    isFajrWithTatsweeb: false,
+    remoteDownloadUrl: 'https://archive.org/download/AdhaN_M_up-by-muslem/045--.mp3',
+    fileSizeLabel: '١.٥ م.ب',
+    durationSec: 176.0,
+    phrases: buildProportionalAdhanPhrases(176.0),
+  },
+  {
     id: 'sabah_fakhry_dl',
-    nameAr: 'الأذان الشامي الحلبي الأصيل (قابل للتنزيل)',
+    nameAr: 'الأذان الشامي الحلبي الأصيل (قابل للتنزيل والعمل أوفلاين)',
     muezzinAr: 'الأستاذ صباح فخري — مقام الحجاز',
     styleAr: 'تلاوة مقامية شامية خاشعة',
     licenseLabel: 'Public Domain — Wikimedia Commons',
@@ -150,8 +274,8 @@ export const ADHAN_VOICES: AdhanVoiceDefinition[] = [
     phrases: [
       { start: 2.5, end: 13.0, text: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ' },
       { start: 17.3, end: 28.5, text: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ' },
-      { start: 32.8, end: 40.2, text: 'أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا اللَّهُ' },
-      { start: 44.2, end: 51.6, text: 'أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا اللَّهُ' },
+      { start: 32.8, end: 40.2, text: 'أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ' },
+      { start: 44.2, end: 51.6, text: 'أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ' },
       { start: 56.0, end: 63.7, text: 'أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللَّهِ' },
       { start: 67.9, end: 79.6, text: 'أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللَّهِ' },
       { start: 85.2, end: 91.0, text: 'حَيَّ عَلَى الصَّلَاةِ' },
@@ -159,68 +283,7 @@ export const ADHAN_VOICES: AdhanVoiceDefinition[] = [
       { start: 112.9, end: 119.2, text: 'حَيَّ عَلَى الْفَلَاحِ' },
       { start: 123.5, end: 133.5, text: 'حَيَّ عَلَى الْفَلَاحِ' },
       { start: 136.6, end: 147.9, text: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ' },
-      { start: 150.5, end: 157.5, text: 'لَا إِلَٰهَ إِلَّا اللَّهُ' },
-    ],
-  },
-  {
-    id: 'beautiful_cc0_dl',
-    nameAr: 'الأذان الندِيّ الصافي (قابل للتنزيل)',
-    muezzinAr: 'تسجيل وقفي عام (Adam-synagda)',
-    styleAr: 'أذان هادئ بنبرة مسجديّة',
-    licenseLabel: 'CC0 1.0 Public Domain — Wikimedia Commons',
-    licenseUrl: 'https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg',
-    isBundled: false,
-    isFajrWithTatsweeb: false,
-    remoteDownloadUrl:
-      'https://upload.wikimedia.org/wikipedia/commons/b/b0/Beautiful_adhan.ogg',
-    fileSizeLabel: '١.٢ م.ب',
-    durationSec: 154.0,
-    phrases: [
-      { start: 0.8, end: 16.9, text: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ' },
-      { start: 18.0, end: 30.8, text: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ' },
-      { start: 31.6, end: 43.1, text: 'أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا اللَّهُ' },
-      { start: 43.7, end: 57.2, text: 'أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا اللَّهُ' },
-      { start: 57.8, end: 69.8, text: 'أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللَّهِ' },
-      { start: 70.4, end: 82.2, text: 'أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللَّهِ' },
-      { start: 82.8, end: 95.8, text: 'حَيَّ عَلَى الصَّلَاةِ' },
-      { start: 96.6, end: 108.5, text: 'حَيَّ عَلَى الصَّلَاةِ' },
-      { start: 109.2, end: 118.2, text: 'حَيَّ عَلَى الْفَلَاحِ' },
-      { start: 118.8, end: 127.2, text: 'حَيَّ عَلَى الْفَلَاحِ' },
-      { start: 127.6, end: 142.8, text: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ' },
-      { start: 143.4, end: 153.2, text: 'لَا إِلَٰهَ إِلَّا اللَّهُ' },
-    ],
-  },
-  {
-    id: 'andrewler_dua_dl',
-    nameAr: 'الأذان المسجدي مع دعاء الوسيلة عقبه (قابل للتنزيل)',
-    muezzinAr: 'تسجيل المؤذن (Andrewler)',
-    styleAr: 'الأذان متبوعاً بدعاء «اللهم رب هذه الدعوة التامة»',
-    licenseLabel: 'CC BY-SA 4.0 — Wikimedia Commons',
-    licenseUrl: 'https://commons.wikimedia.org/wiki/File:Azan.ogg',
-    isBundled: false,
-    isFajrWithTatsweeb: false,
-    remoteDownloadUrl:
-      'https://upload.wikimedia.org/wikipedia/commons/8/86/Azan.ogg',
-    fileSizeLabel: '١.٥ م.ب',
-    durationSec: 183.5,
-    phrases: [
-      { start: 0.8, end: 18.5, text: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ' },
-      { start: 19.5, end: 32.5, text: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ' },
-      { start: 33.1, end: 44.2, text: 'أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا اللَّهُ' },
-      { start: 44.7, end: 60.2, text: 'أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا اللَّهُ' },
-      { start: 60.7, end: 72.5, text: 'أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللَّهِ' },
-      { start: 73.0, end: 85.0, text: 'أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللَّهِ' },
-      { start: 85.6, end: 95.6, text: 'حَيَّ عَلَى الصَّلَاةِ' },
-      { start: 96.1, end: 106.2, text: 'حَيَّ عَلَى الصَّلَاةِ' },
-      { start: 106.8, end: 116.6, text: 'حَيَّ عَلَى الْفَلَاحِ' },
-      { start: 117.4, end: 127.6, text: 'حَيَّ عَلَى الْفَلَاحِ' },
-      { start: 128.3, end: 143.0, text: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ' },
-      { start: 143.6, end: 156.5, text: 'لَا إِلَٰهَ إِلَّا اللَّهُ' },
-      {
-        start: 158.5,
-        end: 183.4,
-        text: 'اللَّهُمَّ رَبَّ هَٰذِهِ الدَّعْوَةِ التَّامَّةِ وَالصَّلَاةِ الْقَائِمَةِ، آتِ سَيِّدَنَا مُحَمَّدًا الْوَسِيلَةَ وَالْفَضِيلَةَ وَابْعَثْهُ مَقَامًا مَحْمُودًا الَّذِي وَعَدْتَهُ',
-      },
+      { start: 150.5, end: 157.5, text: 'لَا إِلَهَ إِلَّا اللَّهُ' },
     ],
   },
 ];
@@ -270,7 +333,7 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
  */
 export async function downloadAdhanVoice(voice: AdhanVoiceDefinition): Promise<string> {
   if (voice.isBundled || !voice.remoteDownloadUrl) {
-    return voice.bundledAssetUrl || '/audio/adhans/adhan_default.mp3';
+    return voice.bundledAssetUrl || '/audio/adhans/adhan_alafasy.mp3';
   }
 
   const resp = await fetch(voice.remoteDownloadUrl);
@@ -324,14 +387,15 @@ export async function deleteDownloadedAdhanVoice(voice: AdhanVoiceDefinition): P
 
 /**
  * Resolves a local offline playable URL for the WebView <audio> element,
- * AND returns the native filesystem relative path when running on Android.
+ * or falls back to streaming remoteDownloadUrl if online before download,
+ * or bundled Alafasy if offline!
  */
 export async function resolvePlayableAdhanUrl(voice: AdhanVoiceDefinition): Promise<string> {
   if (voice.isBundled && voice.bundledAssetUrl) {
     return voice.bundledAssetUrl;
   }
   if (!voice.remoteDownloadUrl) {
-    return '/audio/adhans/adhan_default.mp3';
+    return '/audio/adhans/adhan_alafasy.mp3';
   }
   const ext = fileExtensionForUrl(voice.remoteDownloadUrl);
   const relPath = `adhans/${voice.id}.${ext}`;
@@ -340,9 +404,8 @@ export async function resolvePlayableAdhanUrl(voice: AdhanVoiceDefinition): Prom
     try {
       const fileUri = await RuqyahWorshipBridge.getAdhanFileUri(relPath);
       if (fileUri) return Capacitor.convertFileSrc(fileUri);
-      return '/audio/adhans/adhan_default.mp3';
     } catch {
-      return '/audio/adhans/adhan_default.mp3';
+      // ignore
     }
   }
 
@@ -359,7 +422,12 @@ export async function resolvePlayableAdhanUrl(voice: AdhanVoiceDefinition): Prom
     }
   }
 
-  return '/audio/adhans/adhan_default.mp3';
+  // If online and user tapped preview before downloading, stream directly; otherwise fallback to bundled Alafasy
+  if (typeof navigator !== 'undefined' && navigator.onLine && voice.remoteDownloadUrl) {
+    return voice.remoteDownloadUrl;
+  }
+
+  return '/audio/adhans/adhan_alafasy.mp3';
 }
 
 export function resolveNativeAdhanAssetSpec(voice: AdhanVoiceDefinition): {
@@ -367,7 +435,6 @@ export function resolveNativeAdhanAssetSpec(voice: AdhanVoiceDefinition): {
   path: string;
 } {
   if (voice.isBundled && voice.bundledAssetUrl) {
-    // Capacitor bundles `public/...` under `public/...` inside Android assets
     return {
       sourceType: 'asset',
       path: `public${voice.bundledAssetUrl}`,
@@ -382,7 +449,7 @@ export function resolveNativeAdhanAssetSpec(voice: AdhanVoiceDefinition): {
   }
   return {
     sourceType: 'asset',
-    path: 'public/audio/adhans/adhan_default.mp3',
+    path: 'public/audio/adhans/adhan_alafasy.mp3',
   };
 }
 
@@ -396,7 +463,6 @@ export function findActiveAdhanPhrase(
       return { index: i, phrase: p };
     }
   }
-  // If between two phrases, return the most recent started phrase
   for (let i = voice.phrases.length - 1; i >= 0; i--) {
     if (currentSec >= voice.phrases[i].start) {
       return { index: i, phrase: voice.phrases[i] };

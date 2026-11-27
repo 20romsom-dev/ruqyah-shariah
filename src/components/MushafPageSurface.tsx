@@ -6,12 +6,15 @@ import { TajweedWordContent } from '../utils/tajweedParser';
 import { toArabicDigits } from '../utils/arabicNumerals';
 
 export type MushafEditionId = 'madani-emerald' | 'makki-gold' | 'shami-cream' | 'night-haramain';
+export type MushafSurfaceTone = 'light' | 'dark';
 
 interface MushafPageSurfaceProps {
   kind: 'front_cover' | 'back_cover' | 'inner';
   side?: 'single' | 'right' | 'left';
   pageModel?: MushafPageModel;
   mushafEdition?: MushafEditionId;
+  mushafTone?: MushafSurfaceTone;
+  compactLandscape?: boolean;
   tajweedColors: boolean;
   activeUnitDomId: string | null;
   searchHighlightDomId?: string | null;
@@ -107,6 +110,8 @@ export const MushafPageSurface: React.FC<MushafPageSurfaceProps> = React.memo(
     side = 'single',
     pageModel,
     mushafEdition = 'madani-emerald',
+    mushafTone = 'light',
+    compactLandscape = false,
     tajweedColors,
     activeUnitDomId,
     searchHighlightDomId = null,
@@ -117,12 +122,21 @@ export const MushafPageSurface: React.FC<MushafPageSurfaceProps> = React.memo(
   }) => {
     const frameRef = useRef<HTMLDivElement | null>(null);
     const flowRef = useRef<HTMLDivElement | null>(null);
-    const [fitState, setFitState] = useState<{ fontPx: number; lineHeight: number }>({
+    const [fitState, setFitState] = useState<{
+      fontPx: number;
+      lineHeight: number;
+      needsLandscapeScroll: boolean;
+    }>({
       fontPx: 20,
       lineHeight: 2.0,
+      needsLandscapeScroll: false,
     });
 
-    // Zero-Scroll Auto-Fit Engine: guarantees the entire Mushaf page fits inside the gilded frame with ZERO scrollbar!
+    // Smart Fit Engine:
+    // - In Portrait & Tablet: 100% Zero-Scroll fit inside the gilded Mushaf frame!
+    // - In Phone Landscape (1-page or 2-page): fits without scroll when >=14.5px; if ultra-short phone screen (<430px)
+    //   would crush 15 lines below 14.5px, keeps crisp >=15.2px typography with clean touch scrolling inside the leaf
+    //   and auto-scrolls the active recited verse into center view!
     useLayoutEffect(() => {
       if (kind !== 'inner' || !pageModel || !frameRef.current || !flowRef.current) return;
       const frame = frameRef.current;
@@ -131,45 +145,78 @@ export const MushafPageSurface: React.FC<MushafPageSurfaceProps> = React.memo(
       const measureAndFit = () => {
         const style = window.getComputedStyle(frame);
         const padV =
-          (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0) + 4;
+          (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0) + 3;
         const availH = frame.clientHeight - padV;
-        if (availH <= 80) return;
+        if (availH <= 70) return;
 
         const isOpening = pageModel.pageNumber === 1 || pageModel.pageNumber === 2;
-        const maxFont = isOpening ? 26 : 23.5;
-        const minFont = 11.5;
+        const maxFont = isOpening ? 26 : compactLandscape ? 21 : 23.5;
+        const minZeroScrollFont = compactLandscape ? 13.8 : 11.5;
 
-        let lo = minFont;
+        let lo = minZeroScrollFont;
         let hi = maxFont;
-        let bestFont = minFont;
-        let bestLh = isOpening ? 2.25 : 1.92;
+        let bestFont = minZeroScrollFont;
+        let bestLh = isOpening ? 2.15 : compactLandscape ? 1.66 : 1.92;
+        let fittedWithoutScroll = false;
 
-        // 7 binary-search iterations (< 1.5ms) find the exact largest crisp font that fits 100% without scrolling
         for (let iter = 0; iter < 7; iter++) {
           const mid = (lo + hi) / 2;
-          const lh = isOpening ? 2.22 : mid >= 18 ? 1.98 : mid >= 15.5 ? 1.88 : 1.78;
+          const lh = isOpening
+            ? compactLandscape
+              ? 1.92
+              : 2.2
+            : compactLandscape
+            ? mid >= 16.5
+              ? 1.74
+              : 1.64
+            : mid >= 18
+            ? 1.98
+            : mid >= 15.5
+            ? 1.88
+            : 1.78;
           flow.style.fontSize = `${mid.toFixed(2)}px`;
           flow.style.lineHeight = lh.toFixed(2);
 
           if (flow.scrollHeight <= availH) {
             bestFont = mid;
             bestLh = lh;
+            fittedWithoutScroll = true;
             lo = mid;
           } else {
             hi = mid;
           }
         }
 
+        // If on a short phone landscape screen (e.g. 915x412) a dense 15-line page still exceeds availH at 13.8px,
+        // keep crisp readable 15.5px font and enable smooth vertical scroll within the leaf so zero verses are ever clipped!
+        let needsScroll = false;
+        if (compactLandscape && !fittedWithoutScroll) {
+          bestFont = side === 'single' ? 17.0 : 15.2;
+          bestLh = 1.76;
+          needsScroll = true;
+        }
+
         flow.style.fontSize = `${bestFont.toFixed(2)}px`;
         flow.style.lineHeight = bestLh.toFixed(2);
-        setFitState({ fontPx: bestFont, lineHeight: bestLh });
+        setFitState({ fontPx: bestFont, lineHeight: bestLh, needsLandscapeScroll: needsScroll });
       };
 
       measureAndFit();
       const ro = new ResizeObserver(() => measureAndFit());
       ro.observe(frame);
       return () => ro.disconnect();
-    }, [kind, pageModel]);
+    }, [kind, pageModel, compactLandscape, side]);
+
+    // Auto-scroll active verse into view when phone landscape leaf is scrollable
+    useLayoutEffect(() => {
+      if (!fitState.needsLandscapeScroll || !frameRef.current) return;
+      const targetId = activeUnitDomId || searchHighlightDomId;
+      if (!targetId) return;
+      const el = frameRef.current.querySelector(`#${CSS.escape(targetId)}`) as HTMLElement | null;
+      if (el) {
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    }, [activeUnitDomId, searchHighlightDomId, fitState.needsLandscapeScroll]);
 
     if (kind === 'front_cover') {
       return (
@@ -191,7 +238,7 @@ export const MushafPageSurface: React.FC<MushafPageSurfaceProps> = React.memo(
               <span className="cover-kicker">✦ الرَّسْمُ العُثْمَانِيُّ الكَامِلُ • ٦٠٤ صَفَحَاتٍ ✦</span>
               <h1 className="cover-main-title">القُرْآنُ الكَرِيمُ</h1>
               <p className="cover-subtitle">
-                المصحف الشريف كاملاً بالطبعات المدنية والمكية والشامية بدون تمرير وبعرض كامل، متزامناً مع ١٤ قارئاً والبحث الفوري
+                المصحف الشريف كاملاً بالطبعات المدنية والمكية والشامية بالتصميم النهاري الفاتح والليلي الداكن، متزامناً مع ١٤ قارئاً
               </p>
             </div>
 
@@ -257,12 +304,14 @@ export const MushafPageSurface: React.FC<MushafPageSurfaceProps> = React.memo(
     }
 
     const isOpeningPages = pageModel.pageNumber === 1 || pageModel.pageNumber === 2;
+    const effectiveTone: MushafSurfaceTone =
+      mushafEdition === 'night-haramain' ? 'dark' : mushafTone;
 
     return (
       <article
-        className={`book-paper-page mushaf-sacred-page edition-${mushafEdition} side-${side} ${
+        className={`book-paper-page mushaf-sacred-page edition-${mushafEdition} mushaf-tone-${effectiveTone} side-${side} ${
           isOpeningPages ? 'is-mushaf-opening-page' : ''
-        }`}
+        } ${compactLandscape ? 'is-landscape-mushaf' : ''}`}
         aria-label={`صفحة المصحف ${pageModel.pageNumber}`}
       >
         <span className="corner-arabesque tl" aria-hidden="true" />
@@ -270,7 +319,6 @@ export const MushafPageSurface: React.FC<MushafPageSurfaceProps> = React.memo(
         <span className="corner-arabesque bl" aria-hidden="true" />
         <span className="corner-arabesque br" aria-hidden="true" />
 
-        {/* Classical Mushaf Top Header: Juz & Hizb on Right, Exact Page Surah(s) on Left */}
         <header className="page-running-header mushaf-running-header">
           <button
             type="button"
@@ -301,8 +349,18 @@ export const MushafPageSurface: React.FC<MushafPageSurfaceProps> = React.memo(
           </button>
         </header>
 
-        {/* Sacred Ornate Gilded Mushaf Frame — Zero Vertical Scroll! */}
-        <div ref={frameRef} className="mushaf-inner-scroll-frame mushaf-no-scroll-frame">
+        <div
+          ref={frameRef}
+          className={`mushaf-inner-scroll-frame ${
+            fitState.needsLandscapeScroll ? 'mushaf-landscape-scroll-frame' : 'mushaf-no-scroll-frame'
+          }`}
+          onPointerDown={(e) => {
+            if (fitState.needsLandscapeScroll) {
+              // Allow vertical touch scroll while still letting horizontal edge buttons flip pages
+              e.stopPropagation();
+            }
+          }}
+        >
           <div
             ref={flowRef}
             className="mushaf-ayat-flow"

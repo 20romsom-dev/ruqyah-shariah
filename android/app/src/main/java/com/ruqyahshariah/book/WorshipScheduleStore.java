@@ -10,20 +10,23 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Persists scheduled Adhan & Salawat alarms in SharedPreferences, cancels previously
- * registered PendingIntents to prevent duplicate notifications upon reschedule,
- * and restores all future alarms upon BOOT_COMPLETED / TIME_SET / TIMEZONE_CHANGED.
+ * Persists scheduled Adhan, Salawat, Iqamah, Friday Al-Kahf, Morning/Evening Adhkar,
+ * and Randomized Dhikr alarms in SharedPreferences, cancels previously registered
+ * PendingIntents cleanly on reschedule, and restores future alarms on reboot/time change.
  */
 public class WorshipScheduleStore {
     public static final String PREFS_NAME = "ruqyah_worship_native_prefs";
+    public static final String KEY_STOP_ON_VOLUME = "stop_audio_on_volume_key";
     private static final String KEY_ADHANS_JSON = "scheduled_adhans_json";
     private static final String KEY_SALAWAT_JSON = "scheduled_salawat_json";
+    private static final String KEY_EXTRAS_JSON = "scheduled_extras_json";
     private static final String KEY_REGISTERED_IDS = "registered_alarm_ids_json";
 
     public static synchronized int[] saveAndScheduleAll(
         Context context,
         JSONArray adhans,
-        JSONArray salawat
+        JSONArray salawat,
+        JSONArray extras
     ) {
         cancelAllRegisteredAlarms(context);
 
@@ -31,6 +34,7 @@ public class WorshipScheduleStore {
         prefs.edit()
             .putString(KEY_ADHANS_JSON, adhans != null ? adhans.toString() : "[]")
             .putString(KEY_SALAWAT_JSON, salawat != null ? salawat.toString() : "[]")
+            .putString(KEY_EXTRAS_JSON, extras != null ? extras.toString() : "[]")
             .apply();
 
         return scheduleFutureFromPrefs(context);
@@ -39,12 +43,13 @@ public class WorshipScheduleStore {
     public static synchronized int[] scheduleFutureFromPrefs(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        if (am == null) return new int[] { 0, 0 };
+        if (am == null) return new int[] { 0, 0, 0 };
 
         long nowMs = System.currentTimeMillis();
         JSONArray regIds = new JSONArray();
         int adhanCount = 0;
         int salawatCount = 0;
+        int extrasCount = 0;
 
         try {
             JSONArray adhans = new JSONArray(prefs.getString(KEY_ADHANS_JSON, "[]"));
@@ -83,7 +88,6 @@ public class WorshipScheduleStore {
                 long triggerAt = o.getLong("triggerAtMs");
                 if (triggerAt <= nowMs + 1000) continue;
 
-                // Adhan priority check: skip if within ±4 minutes of any scheduled Adhan
                 boolean conflict = false;
                 for (int j = 0; j < adhans.length(); j++) {
                     long adT = adhans.getJSONObject(j).getLong("triggerAtMs");
@@ -112,11 +116,41 @@ public class WorshipScheduleStore {
                 regIds.put(id);
                 salawatCount++;
             }
+
+            JSONArray extras = new JSONArray(prefs.getString(KEY_EXTRAS_JSON, "[]"));
+            for (int i = 0; i < extras.length(); i++) {
+                JSONObject o = extras.getJSONObject(i);
+                long triggerAt = o.getLong("triggerAtMs");
+                if (triggerAt <= nowMs + 1000) continue;
+
+                int id = o.getInt("id");
+                Intent intent = new Intent(context, WorshipAlarmReceiver.class);
+                intent.setAction("com.ruqyahshariah.book.ACTION_EXTRA_WORSHIP_ALARM");
+                intent.putExtra("alarmType", o.optString("alarmType", "random_dhikr"));
+                intent.putExtra("alarmId", id);
+                intent.putExtra("titleAr", o.optString("titleAr", "تذكير بالذكر والدعاء"));
+                intent.putExtra("bodyAr", o.optString("bodyAr", ""));
+                intent.putExtra("prayerId", o.optString("prayerId", ""));
+                intent.putExtra("prayerNameAr", o.optString("prayerNameAr", ""));
+                intent.putExtra("playSound", o.optBoolean("playSound", false));
+                intent.putExtra("audioSourceType", "asset");
+                intent.putExtra("audioPath", o.optString("audioPath", ""));
+
+                PendingIntent pi = PendingIntent.getBroadcast(
+                    context,
+                    id,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                );
+                scheduleExactSafe(am, triggerAt, pi);
+                regIds.put(id);
+                extrasCount++;
+            }
         } catch (Exception ignored) {
         }
 
         prefs.edit().putString(KEY_REGISTERED_IDS, regIds.toString()).apply();
-        return new int[] { adhanCount, salawatCount };
+        return new int[] { adhanCount, salawatCount, extrasCount };
     }
 
     public static synchronized void cancelAllRegisteredAlarms(Context context) {
@@ -130,7 +164,8 @@ public class WorshipScheduleStore {
                 int id = regIds.getInt(i);
                 for (String act : new String[] {
                     "com.ruqyahshariah.book.ACTION_ADHAN_ALARM",
-                    "com.ruqyahshariah.book.ACTION_SALAWAT_ALARM"
+                    "com.ruqyahshariah.book.ACTION_SALAWAT_ALARM",
+                    "com.ruqyahshariah.book.ACTION_EXTRA_WORSHIP_ALARM"
                 }) {
                     Intent intent = new Intent(context, WorshipAlarmReceiver.class);
                     intent.setAction(act);

@@ -5,23 +5,31 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.content.res.AssetFileDescriptor;
+import android.database.ContentObserver;
 import android.media.AudioAttributes;
+import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.PowerManager;
+import android.provider.Settings;
 import androidx.core.app.NotificationCompat;
 import java.io.File;
 
 /**
- * Foreground MediaPlayback Service that plays Adhan or Salawat audio reliably
- * when the app is in background, removed from recents, or when the screen is locked.
- * Adhan strictly preempts Salawat if Adhan is already playing or triggered.
+ * Foreground MediaPlayback Service that plays Adhan, Iqamah («قد قامت الصلاة» by Alafasy),
+ * Salawat, Friday Al-Kahf Alarm, Morning/Evening Adhkar Chime, or Randomized Dhikr notifications
+ * reliably in background or lockscreen, AND stops immediately if the user presses hardware
+ * Volume Up / Volume Down when `stop_audio_on_volume_key` is enabled!
  */
 public class AdhanPlaybackService extends Service {
     public static final String CHANNEL_ADHAN = "ruqyah_adhan_high_channel_v1";
@@ -30,10 +38,16 @@ public class AdhanPlaybackService extends Service {
 
     private static final int NOTIF_ID_ADHAN = 7001;
     private static final int NOTIF_ID_SALAWAT = 7002;
+    private static final int NOTIF_ID_EXTRA_SILENT = 7009;
 
     private MediaPlayer mediaPlayer;
     private PowerManager.WakeLock wakeLock;
-    private String currentPlayingMode = "none"; // "adhan" | "salawat" | "none"
+    private String currentPlayingMode = "none";
+    private long playbackStartedWallMs = 0L;
+    private int initialAlarmVol = -1;
+    private int initialMusicVol = -1;
+    private ContentObserver volumeObserver;
+    private BroadcastReceiver volumeBroadcastReceiver;
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -47,20 +61,20 @@ public class AdhanPlaybackService extends Service {
 
             NotificationChannel adhanCh = new NotificationChannel(
                 CHANNEL_ADHAN,
-                "نداء الأذان ومواقيت الصلاة",
+                "نداء الأذان والإقامة ومواقيت الصلاة",
                 NotificationManager.IMPORTANCE_HIGH
             );
-            adhanCh.setDescription("تنبيهات دخول وقت الصلاة وتشغيل الأذان");
-            adhanCh.setSound(null, null); // MediaPlayer plays the exact synchronized Adhan audio
+            adhanCh.setDescription("تنبيهات دخول وقت الصلاة والإقامة وسورة الكهف");
+            adhanCh.setSound(null, null);
             adhanCh.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             nm.createNotificationChannel(adhanCh);
 
             NotificationChannel salawatCh = new NotificationChannel(
                 CHANNEL_SALAWAT,
-                "تذكير الصلاة على النبي ﷺ",
+                "تذكيرات الذكر والصلاة على النبي ﷺ والأذكار",
                 NotificationManager.IMPORTANCE_HIGH
             );
-            salawatCh.setDescription("التذكير الدوري بالصلاة والسلام على رسول الله ﷺ");
+            salawatCh.setDescription("التذكيرات الدورية بالأدعية والتسبيح والاستغفار وأذكار الصباح والمساء");
             salawatCh.setSound(null, null);
             salawatCh.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             nm.createNotificationChannel(salawatCh);
@@ -79,8 +93,23 @@ public class AdhanPlaybackService extends Service {
         String mode = intent.getStringExtra("alarmType");
         if (mode == null) mode = "adhan";
 
-        // Strict Adhan priority: if Adhan is currently playing, ignore incoming Salawat reminder
-        if ("salawat".equals(mode) && "adhan".equals(currentPlayingMode) && mediaPlayer != null && mediaPlayer.isPlaying()) {
+        // Strict Adhan/Iqamah priority: if Adhan or Iqamah is playing, ignore minor reminders
+        if (
+            !("adhan".equals(mode) || "iqamah".equals(mode)) &&
+            ("adhan".equals(currentPlayingMode) || "iqamah".equals(currentPlayingMode)) &&
+            mediaPlayer != null &&
+            mediaPlayer.isPlaying()
+        ) {
+            return START_NOT_STICKY;
+        }
+
+        // Silent text-only notification (e.g. randomized Dhikr without chime or midway between Adhan & Iqamah)
+        boolean playSound = intent.getBooleanExtra("playSound", true);
+        if (("random_dhikr".equals(mode) || "kahf".equals(mode)) && !playSound) {
+            postSilentReminderNotification(mode, intent);
+            if (mediaPlayer == null || !mediaPlayer.isPlaying()) {
+                stopSelf();
+            }
             return START_NOT_STICKY;
         }
 
@@ -88,21 +117,37 @@ public class AdhanPlaybackService extends Service {
         acquireWakeLock();
 
         long startedAtMs = System.currentTimeMillis();
+        playbackStartedWallMs = startedAtMs;
         currentPlayingMode = mode;
 
-        if ("adhan".equals(mode)) {
+        Intent stopIntent = new Intent(this, AdhanPlaybackService.class);
+        stopIntent.setAction(ACTION_STOP_AUDIO);
+        PendingIntent stopPi = PendingIntent.getService(
+            this,
+            8102,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        if ("adhan".equals(mode) || "iqamah".equals(mode)) {
             String prayerId = intent.getStringExtra("prayerId");
             String prayerNameAr = intent.getStringExtra("prayerNameAr");
             String cityNameAr = intent.getStringExtra("cityNameAr");
             String timeFormatted = intent.getStringExtra("timeFormatted");
             String voiceId = intent.getStringExtra("voiceId");
+            String titleAr = "iqamah".equals(mode)
+                ? ("قَدْ قَامَتِ الصَّلَاةُ • صَلَاةُ " + (prayerNameAr != null ? prayerNameAr : ""))
+                : ("حان الآن موعد صلاة " + (prayerNameAr != null ? prayerNameAr : ""));
+            String bodyAr = "iqamah".equals(mode)
+                ? intent.getStringExtra("bodyAr")
+                : ((cityNameAr != null ? cityNameAr : "") + " • " + (timeFormatted != null ? timeFormatted : ""));
 
-            saveActiveTriggerToPrefs("adhan", prayerId, prayerNameAr, cityNameAr, timeFormatted, voiceId, startedAtMs);
+            saveActiveTriggerToPrefs(mode, prayerId, prayerNameAr, cityNameAr, timeFormatted, voiceId, startedAtMs);
 
             Intent openIntent = new Intent(this, MainActivity.class);
             openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
             openIntent.putExtra("launchedFromNotification", true);
-            openIntent.putExtra("triggerType", "adhan");
+            openIntent.putExtra("triggerType", mode);
             openIntent.putExtra("prayerId", prayerId);
             openIntent.putExtra("prayerNameAr", prayerNameAr);
             openIntent.putExtra("cityNameAr", cityNameAr);
@@ -112,41 +157,41 @@ public class AdhanPlaybackService extends Service {
 
             PendingIntent fullScreenPi = PendingIntent.getActivity(
                 this,
-                8101,
+                "iqamah".equals(mode) ? 8105 : 8101,
                 openIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-            );
-
-            Intent stopIntent = new Intent(this, AdhanPlaybackService.class);
-            stopIntent.setAction(ACTION_STOP_AUDIO);
-            PendingIntent stopPi = PendingIntent.getService(
-                this,
-                8102,
-                stopIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
 
             Notification notif = new NotificationCompat.Builder(this, CHANNEL_ADHAN)
                 .setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle("حان الآن موعد صلاة " + (prayerNameAr != null ? prayerNameAr : ""))
-                .setContentText((cityNameAr != null ? cityNameAr : "") + " • " + (timeFormatted != null ? timeFormatted : ""))
+                .setContentTitle(titleAr)
+                .setContentText(bodyAr != null ? bodyAr : "قَدْ قَامَتِ الصَّلَاةُ")
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setOngoing(true)
                 .setContentIntent(fullScreenPi)
                 .setFullScreenIntent(fullScreenPi, true)
-                .addAction(android.R.drawable.ic_media_pause, "إيقاف الأذان", stopPi)
+                .addAction(android.R.drawable.ic_media_pause, "إيقاف الصوت", stopPi)
                 .build();
 
             startForegroundCompat(NOTIF_ID_ADHAN, notif);
         } else {
-            saveActiveTriggerToPrefs("salawat", "", "", "", "", "", startedAtMs);
+            String titleAr = intent.getStringExtra("titleAr");
+            String bodyAr = intent.getStringExtra("bodyAr");
+            if (titleAr == null || titleAr.isEmpty()) {
+                titleAr = "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ ﷺ";
+            }
+            if (bodyAr == null || bodyAr.isEmpty()) {
+                bodyAr = "تذكير بالصلاة والسلام على رسول الله ﷺ";
+            }
+
+            saveActiveTriggerToPrefs(mode, "", "", "", "", "", startedAtMs);
 
             Intent openIntent = new Intent(this, MainActivity.class);
             openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
             openIntent.putExtra("launchedFromNotification", true);
-            openIntent.putExtra("triggerType", "salawat");
+            openIntent.putExtra("triggerType", mode);
 
             PendingIntent contentPi = PendingIntent.getActivity(
                 this,
@@ -155,35 +200,133 @@ public class AdhanPlaybackService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
 
-            Intent stopIntent = new Intent(this, AdhanPlaybackService.class);
-            stopIntent.setAction(ACTION_STOP_AUDIO);
-            PendingIntent stopPi = PendingIntent.getService(
-                this,
-                8202,
-                stopIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-            );
-
-            Notification notif = new NotificationCompat.Builder(this, CHANNEL_SALAWAT)
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_SALAWAT)
                 .setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle("اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ ﷺ")
-                .setContentText("تذكير بالصلاة والسلام على رسول الله ﷺ")
+                .setContentTitle(titleAr)
+                .setContentText(bodyAr)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(bodyAr))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setCategory("kahf".equals(mode) ? NotificationCompat.CATEGORY_ALARM : NotificationCompat.CATEGORY_REMINDER)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setAutoCancel(true)
                 .setContentIntent(contentPi)
-                .addAction(android.R.drawable.ic_media_pause, "إيقاف الصوت", stopPi)
-                .build();
+                .addAction(android.R.drawable.ic_media_pause, "إيقاف الصوت", stopPi);
 
-            startForegroundCompat(NOTIF_ID_SALAWAT, notif);
+            if ("kahf".equals(mode)) {
+                builder.setFullScreenIntent(contentPi, true);
+            }
+
+            startForegroundCompat(NOTIF_ID_SALAWAT, builder.build());
         }
 
         String sourceType = intent.getStringExtra("audioSourceType");
         String audioPath = intent.getStringExtra("audioPath");
+        if ("iqamah".equals(mode) && (audioPath == null || audioPath.isEmpty())) {
+            audioPath = "public/audio/iqamah_alafasy.mp3";
+        }
+        registerVolumeButtonStopWatcher();
         playAudioSource(sourceType, audioPath);
 
         return START_NOT_STICKY;
+    }
+
+    private void postSilentReminderNotification(String mode, Intent intent) {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        String titleAr = intent.getStringExtra("titleAr");
+        String bodyAr = intent.getStringExtra("bodyAr");
+        Intent openIntent = new Intent(this, MainActivity.class);
+        openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+        openIntent.putExtra("launchedFromNotification", true);
+        openIntent.putExtra("triggerType", mode);
+        PendingIntent contentPi = PendingIntent.getActivity(
+            this,
+            8290,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+        Notification n = new NotificationCompat.Builder(this, CHANNEL_SALAWAT)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(titleAr != null ? titleAr : "تذكير بالذكر والدعاء")
+            .setContentText(bodyAr != null ? bodyAr : "")
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(bodyAr != null ? bodyAr : ""))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(contentPi)
+            .build();
+        nm.notify(NOTIF_ID_EXTRA_SILENT + (int) (System.currentTimeMillis() % 50), n);
+    }
+
+    private boolean isStopOnVolumeEnabled() {
+        SharedPreferences prefs = getSharedPreferences(WorshipScheduleStore.PREFS_NAME, Context.MODE_PRIVATE);
+        return prefs.getBoolean(WorshipScheduleStore.KEY_STOP_ON_VOLUME, true);
+    }
+
+    private void registerVolumeButtonStopWatcher() {
+        unregisterVolumeButtonStopWatcher();
+        if (!isStopOnVolumeEnabled()) return;
+
+        AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        if (am != null) {
+            initialAlarmVol = am.getStreamVolume(AudioManager.STREAM_ALARM);
+            initialMusicVol = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+        }
+
+        volumeObserver = new ContentObserver(new Handler(Looper.getMainLooper())) {
+            @Override
+            public void onChange(boolean selfChange) {
+                super.onChange(selfChange);
+                if (!isStopOnVolumeEnabled()) return;
+                if (System.currentTimeMillis() - playbackStartedWallMs < 450) return;
+                AudioManager audioMgr = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                if (audioMgr != null) {
+                    int curAlarm = audioMgr.getStreamVolume(AudioManager.STREAM_ALARM);
+                    int curMusic = audioMgr.getStreamVolume(AudioManager.STREAM_MUSIC);
+                    if (curAlarm != initialAlarmVol || curMusic != initialMusicVol) {
+                        stopCurrentAudioAndService();
+                    }
+                }
+            }
+        };
+        try {
+            getContentResolver().registerContentObserver(Settings.System.CONTENT_URI, true, volumeObserver);
+        } catch (Exception ignored) {
+        }
+
+        volumeBroadcastReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (!isStopOnVolumeEnabled()) return;
+                if (System.currentTimeMillis() - playbackStartedWallMs < 450) return;
+                stopCurrentAudioAndService();
+            }
+        };
+        try {
+            IntentFilter filter = new IntentFilter("android.media.VOLUME_CHANGED_ACTION");
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(volumeBroadcastReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(volumeBroadcastReceiver, filter);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void unregisterVolumeButtonStopWatcher() {
+        if (volumeObserver != null) {
+            try {
+                getContentResolver().unregisterContentObserver(volumeObserver);
+            } catch (Exception ignored) {
+            }
+            volumeObserver = null;
+        }
+        if (volumeBroadcastReceiver != null) {
+            try {
+                unregisterReceiver(volumeBroadcastReceiver);
+            } catch (Exception ignored) {
+            }
+            volumeBroadcastReceiver = null;
+        }
     }
 
     private void startForegroundCompat(int notifId, Notification notif) {
@@ -298,6 +441,7 @@ public class AdhanPlaybackService extends Service {
 
     private void stopCurrentAudioAndService() {
         currentPlayingMode = "none";
+        unregisterVolumeButtonStopWatcher();
         stopMediaPlayerOnly();
         clearActiveTriggerPrefs();
         if (wakeLock != null && wakeLock.isHeld()) {
@@ -312,6 +456,7 @@ public class AdhanPlaybackService extends Service {
 
     @Override
     public void onDestroy() {
+        unregisterVolumeButtonStopWatcher();
         stopMediaPlayerOnly();
         if (wakeLock != null && wakeLock.isHeld()) {
             try {

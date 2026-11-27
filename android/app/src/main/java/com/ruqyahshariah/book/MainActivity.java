@@ -3,8 +3,10 @@ package com.ruqyahshariah.book;
 import android.app.KeyguardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.WindowManager;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -20,7 +22,6 @@ public class MainActivity extends BridgeActivity {
         if (this.bridge != null && this.bridge.getWebView() != null) {
             WebView webView = this.bridge.getWebView();
             WebSettings settings = webView.getSettings();
-            // Always load the freshest bundled APK assets & allow smooth Islamic preload/Adhan audio
             settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
             settings.setMediaPlaybackRequiresUserGesture(false);
             webView.clearCache(true);
@@ -32,6 +33,41 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         applyLockScreenFlags();
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event != null && event.getAction() == KeyEvent.ACTION_DOWN) {
+            int code = event.getKeyCode();
+            if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) {
+                SharedPreferences prefs = getSharedPreferences(
+                    WorshipScheduleStore.PREFS_NAME,
+                    Context.MODE_PRIVATE
+                );
+                boolean stopOnVol = prefs.getBoolean(WorshipScheduleStore.KEY_STOP_ON_VOLUME, true);
+                if (stopOnVol) {
+                    // 1. Stop any background/foreground Adhan, Iqamah, or Alarm service audio
+                    try {
+                        Intent stopSvc = new Intent(this, AdhanPlaybackService.class);
+                        stopSvc.setAction(AdhanPlaybackService.ACTION_STOP_AUDIO);
+                        startService(stopSvc);
+                    } catch (Exception ignored) {
+                    }
+                    // 2. Stop Native Android TextToSpeech if currently speaking
+                    RuqyahWorshipPlugin.stopStaticNativeTts();
+                    // 3. Dispatch instant global stop event to WebView (stops Mushaf, Adhkar Cinema, Ghareeb Mosuli, Ruqyah TTS, Adhan/Iqamah overlay)
+                    if (this.bridge != null && this.bridge.getWebView() != null) {
+                        this.bridge.getWebView().post(() ->
+                            this.bridge.getWebView().evaluateJavascript(
+                                "window.dispatchEvent(new CustomEvent('ruqyah-stop-all-audio'));",
+                                null
+                            )
+                        );
+                    }
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     private void applyLockScreenFlags() {

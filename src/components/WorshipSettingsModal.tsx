@@ -13,6 +13,12 @@ import {
   Navigation,
   Sparkles,
   ShieldCheck,
+  Sliders,
+  BookOpen,
+  Sun,
+  Moon,
+  Image as ImageIcon,
+  VolumeX,
 } from 'lucide-react';
 import {
   CALC_METHODS,
@@ -42,21 +48,39 @@ import {
   type SalawatReminderSettings,
 } from '../utils/salawatEngine';
 import {
+  IQAMAH_PRESET_IMAGES,
+  pickRandomDhikrItem,
+  type AdvancedWorshipSettings,
+} from '../utils/advancedWorshipEngine';
+import {
   RuqyahWorshipBridge,
   type WorshipPermissionStatus,
 } from '../utils/nativeWorshipBridge';
+import type { AdhkarCinemaKind } from '../data/adhkarCinemaData';
 import { toArabicDigits } from '../utils/arabicNumerals';
+
+export type WorshipSettingsSectionId =
+  | 'location'
+  | 'adhan'
+  | 'iqamah_advanced'
+  | 'salawat'
+  | 'permissions';
 
 interface WorshipSettingsModalProps {
   isOpen: boolean;
-  initialSection?: 'location' | 'adhan' | 'salawat' | 'permissions';
+  initialSection?: WorshipSettingsSectionId;
   onClose: () => void;
   prayerSettings: PrayerSettings;
   onUpdatePrayerSettings: (next: PrayerSettings) => void;
   salawatSettings: SalawatReminderSettings;
   onUpdateSalawatSettings: (next: SalawatReminderSettings) => void;
+  advancedSettings: AdvancedWorshipSettings;
+  onUpdateAdvancedSettings: (next: AdvancedWorshipSettings) => void;
   upcomingAdhanTimestampsMs: number[];
-  onTriggerLiveAdhanScreen: (voiceId: string, prayerId: string) => void;
+  onTriggerLiveAdhanScreen: (voiceId: string, prayerId: string, forcedOutsideTime?: boolean) => void;
+  onTriggerLiveIqamahScreen: () => void;
+  onOpenSurahAlKahf: () => void;
+  onOpenAdhkarCinema: (kind: AdhkarCinemaKind) => void;
 }
 
 export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
@@ -67,17 +91,21 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
   onUpdatePrayerSettings,
   salawatSettings,
   onUpdateSalawatSettings,
+  advancedSettings,
+  onUpdateAdvancedSettings,
   upcomingAdhanTimestampsMs,
   onTriggerLiveAdhanScreen,
+  onTriggerLiveIqamahScreen,
+  onOpenSurahAlKahf,
+  onOpenAdhkarCinema,
 }) => {
-  const [section, setSection] = useState<'location' | 'adhan' | 'salawat' | 'permissions'>(
-    initialSection
-  );
+  const [section, setSection] = useState<WorshipSettingsSectionId>(initialSection);
   const [downloadedIds, setDownloadedIds] = useState<string[]>(() => getDownloadedAdhanIds());
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [previewPlayingId, setPreviewPlayingId] = useState<string | null>(null);
   const [gpsStatus, setGpsStatus] = useState<string | null>(null);
+  const [randomPreviewText, setRandomPreviewText] = useState<string | null>(null);
 
   const [manualLat, setManualLat] = useState<string>(() => String(prayerSettings.location.lat));
   const [manualLng, setManualLng] = useState<string>(() => String(prayerSettings.location.lng));
@@ -86,6 +114,7 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
 
   const [permStatus, setPermStatus] = useState<WorshipPermissionStatus | null>(null);
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -103,6 +132,19 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
       setPreviewPlayingId(null);
     }
   }, [isOpen, initialSection, prayerSettings.location]);
+
+  // Listen to hardware Volume Up / Volume Down global stop signal
+  useEffect(() => {
+    const onStopAll = () => {
+      if (previewAudioRef.current) {
+        previewAudioRef.current.pause();
+        previewAudioRef.current = null;
+      }
+      setPreviewPlayingId(null);
+    };
+    window.addEventListener('ruqyah-stop-all-audio', onStopAll);
+    return () => window.removeEventListener('ruqyah-stop-all-audio', onStopAll);
+  }, []);
 
   if (!isOpen) return null;
 
@@ -142,6 +184,19 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
     a.play().catch(() => setPreviewPlayingId(null));
   };
 
+  const handlePreviewIqamahAudioOnly = () => {
+    if (previewPlayingId === 'iqamah_preview') {
+      stopPreview();
+      return;
+    }
+    stopPreview();
+    const a = new Audio('/audio/iqamah_alafasy.mp3');
+    previewAudioRef.current = a;
+    setPreviewPlayingId('iqamah_preview');
+    a.onended = () => setPreviewPlayingId(null);
+    a.play().catch(() => setPreviewPlayingId(null));
+  };
+
   const handleDownloadVoice = async (voice: AdhanVoiceDefinition) => {
     setDownloadError(null);
     setDownloadingId(voice.id);
@@ -166,9 +221,27 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
     if (prayerSettings.selectedAdhanVoiceId === voice.id) {
       onUpdatePrayerSettings({
         ...prayerSettings,
-        selectedAdhanVoiceId: 'aaqib_bundled',
+        selectedAdhanVoiceId: 'alafasy_bundled',
       });
     }
+  };
+
+  const handleCustomIqamahImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        onUpdateAdvancedSettings({
+          ...advancedSettings,
+          iqamah: {
+            ...advancedSettings.iqamah,
+            customImageUrl: reader.result,
+          },
+        });
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleUseGpsLocation = async () => {
@@ -276,12 +349,12 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label="إعدادات المواقيت والأذان والتذكيرات"
+        aria-label="إعدادات المواقيت والأذان والإقامة والتذكيرات"
       >
         <header className="worship-modal-header">
           <div>
-            <h2 className="worship-modal-title">إِعْدَادَاتُ المَوَاقِيتِ وَالأَذَانِ وَالتَّذْكِيرِ</h2>
-            <p className="worship-modal-sub">جميع الحسابات والجدولة تعمل محلياً دون إنترنت</p>
+            <h2 className="worship-modal-title">إِعْدَادَاتُ المَوَاقِيتِ وَالأَذَانِ وَالإِقَامَةِ وَالتَّذْكِيرِ</h2>
+            <p className="worship-modal-sub">جميع الحسابات والجدولة والأصوات المحملة تعمل محلياً أوفلاين</p>
           </div>
           <button type="button" className="modal-close-btn" onClick={onClose} aria-label="إغلاق">
             <X size={18} />
@@ -292,19 +365,19 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
         <nav className="worship-modal-tabs" role="tablist">
           <button
             type="button"
-            id="tab-settings-location"
-            className={`worship-tab-btn ${section === 'location' ? 'is-active' : ''}`}
-            onClick={() => setSection('location')}
-          >
-            <MapPin size={14} /> الموقع والحساب
-          </button>
-          <button
-            type="button"
             id="tab-settings-adhan"
             className={`worship-tab-btn ${section === 'adhan' ? 'is-active' : ''}`}
             onClick={() => setSection('adhan')}
           >
-            <Volume2 size={14} /> أصوات الأذان
+            <Volume2 size={14} /> الأذان والشيوخ
+          </button>
+          <button
+            type="button"
+            id="tab-settings-iqamah-advanced"
+            className={`worship-tab-btn ${section === 'iqamah_advanced' ? 'is-active' : ''}`}
+            onClick={() => setSection('iqamah_advanced')}
+          >
+            <Sliders size={14} /> متقدم: الإقامة والأذكار والكهف
           </button>
           <button
             type="button"
@@ -316,11 +389,19 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
           </button>
           <button
             type="button"
+            id="tab-settings-location"
+            className={`worship-tab-btn ${section === 'location' ? 'is-active' : ''}`}
+            onClick={() => setSection('location')}
+          >
+            <MapPin size={14} /> الموقع
+          </button>
+          <button
+            type="button"
             id="tab-settings-permissions"
             className={`worship-tab-btn ${section === 'permissions' ? 'is-active' : ''}`}
             onClick={() => setSection('permissions')}
           >
-            <ShieldCheck size={14} /> أذونات أندرويد
+            <ShieldCheck size={14} /> الأذونات
           </button>
         </nav>
 
@@ -489,9 +570,66 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
             </div>
           )}
 
-          {/* 2. ADHAN VOICES & PER-PRAYER TOGGLES */}
+          {/* 2. ADHAN VOICES, FORCED OUTSIDE-TIME PLAYBACK & MULTIPLE SHEIKH DOWNLOADS */}
           {section === 'adhan' && (
             <div className="worship-section-stack">
+              {/* Prominent Forced Adhan Outside Prayer Time Card */}
+              <div className="worship-card-group forced-adhan-highlight-card">
+                <strong>⚡ تَشْغِيلُ الأَذَانِ بِالصُّوَرِ وَالكِتَابَاتِ المُتَزَامِنَةِ الآنَ (فُورْسِيد خَارِجَ وَقْتِ الصَّلَاةِ)</strong>
+                <p className="worship-status-note">
+                  يمكنك تشغيل العرض المرئي الكامل للأذان بالصور الإسلامية والكتابة الحية في أي لحظة خارج وقت الصلاة بصوت الشيخ المختار:
+                </p>
+                <div className="test-adhan-btns-row">
+                  <button
+                    type="button"
+                    id="btn-force-adhan-now"
+                    className="topbar-btn gold-accent-btn"
+                    onClick={() =>
+                      onTriggerLiveAdhanScreen(prayerSettings.selectedAdhanVoiceId, 'dhuhr', true)
+                    }
+                  >
+                    <Play size={14} /> تشغيل الأذان المرئي الكامل الآن (خارج الوقت)
+                  </button>
+
+                  <button
+                    type="button"
+                    id="btn-test-adhan-fajr"
+                    className="topbar-btn listening-master-toggle is-enabled"
+                    onClick={() =>
+                      onTriggerLiveAdhanScreen(prayerSettings.selectedFajrVoiceId, 'fajr', true)
+                    }
+                  >
+                    <Play size={14} /> تشغيل أذان الفجر بالتثويب بالصورة والكتابة
+                  </button>
+
+                  {RuqyahWorshipBridge.isNative() && (
+                    <button
+                      type="button"
+                      id="btn-test-adhan-bg-5s"
+                      className="topbar-btn"
+                      onClick={async () => {
+                        await RuqyahWorshipBridge.requestNotificationPermission();
+                        const voice = getAdhanVoiceById(prayerSettings.selectedAdhanVoiceId);
+                        const spec = resolveNativeAdhanAssetSpec(voice);
+                        await RuqyahWorshipBridge.triggerTestAdhanNow({
+                          prayerId: 'asr',
+                          prayerNameAr: 'العَصْر',
+                          cityNameAr: prayerSettings.location.nameAr,
+                          timeFormatted: 'تجربة بعد ٥ ثوانٍ',
+                          voiceId: voice.id,
+                          audioSourceType: spec.sourceType,
+                          audioPath: spec.path,
+                          delaySeconds: 5,
+                        });
+                        onClose();
+                      }}
+                    >
+                      اختبار الأذان في الخلفية بعد ٥ ثوانٍ
+                    </button>
+                  )}
+                </div>
+              </div>
+
               <div className="worship-card-group">
                 <strong>١. تفعيل أو تعطيل الأذان لكل صلاة مفروضة (الشروق للعرض فقط)</strong>
                 <div className="prayer-toggles-row">
@@ -533,7 +671,7 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
               )}
 
               <div className="worship-card-group">
-                <strong>٢. اختيار صوت المؤذن (الأصوات المدمجة تعمل فوراً دون شبكة)</strong>
+                <strong>٢. اختيار صوت المؤذن وتحميل أصوات الشيوخ للعمل أوفلاين بدون إنترنت</strong>
                 <div className="adhan-voices-list">
                   {ADHAN_VOICES.map((v) => {
                     const isReady = v.isBundled || downloadedIds.includes(v.id);
@@ -550,7 +688,9 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
                       >
                         <div className="adhan-voice-info">
                           <div className="adhan-voice-badges">
-                            <span className="voice-license-chip">{v.licenseLabel}</span>
+                            <span className="voice-license-chip">
+                              {isReady ? '✓ محفوظ أوفلاين بالجهاز' : v.licenseLabel}
+                            </span>
                             <span className="voice-size-chip">{v.fileSizeLabel}</span>
                             {v.isFajrWithTatsweeb && (
                               <span className="voice-fajr-chip">يتضمن التثويب للفجر</span>
@@ -563,29 +703,44 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
                         </div>
 
                         <div className="adhan-voice-actions">
-                          {isReady && (
-                            <button
-                              type="button"
-                              id={`btn-preview-voice-${v.id}`}
-                              className="topbar-btn"
-                              onClick={() => handlePreviewVoice(v)}
-                            >
-                              {isPlayingThis ? <Square size={13} /> : <Play size={13} />}
-                              <span>{isPlayingThis ? 'إيقاف' : 'معاينة'}</span>
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            id={`btn-preview-voice-${v.id}`}
+                            className="topbar-btn"
+                            onClick={() => handlePreviewVoice(v)}
+                          >
+                            {isPlayingThis ? <Square size={13} /> : <Play size={13} />}
+                            <span>{isPlayingThis ? 'إيقاف' : 'سماع'}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            id={`btn-force-screen-voice-${v.id}`}
+                            className="topbar-btn gold-accent-btn"
+                            onClick={() =>
+                              onTriggerLiveAdhanScreen(
+                                v.id,
+                                v.isFajrWithTatsweeb ? 'fajr' : 'asr',
+                                true
+                              )
+                            }
+                            title="تشغيل هذا الأذان بالصور والكتابة ملء الشاشة الآن"
+                          >
+                            <Play size={13} />
+                            <span>عرض بالصورة والكتابة</span>
+                          </button>
 
                           {!v.isBundled && !isReady && (
                             <button
                               type="button"
                               id={`btn-download-voice-${v.id}`}
-                              className="topbar-btn gold-accent-btn"
+                              className="topbar-btn listening-master-toggle is-enabled"
                               disabled={downloadingId === v.id}
                               onClick={() => handleDownloadVoice(v)}
                             >
                               <Download size={13} />
                               <span>
-                                {downloadingId === v.id ? 'جارٍ التنزيل...' : 'تنزيل الصوت'}
+                                {downloadingId === v.id ? 'جارٍ التحميل...' : 'تحميل أوفلاين'}
                               </span>
                             </button>
                           )}
@@ -605,7 +760,7 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
                               }
                             >
                               <CheckCircle2 size={13} />
-                              <span>{isSelectedMain ? 'مختار للصلوات' : 'اختيار للصلوات'}</span>
+                              <span>{isSelectedMain ? 'مختار للصلوات ✓' : 'تعيين للصلوات'}</span>
                             </button>
                           )}
 
@@ -643,64 +798,510 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
                   })}
                 </div>
               </div>
+            </div>
+          )}
 
-              {/* Live Test of Synchronized Adhan Screen (Standard + Fajr) */}
+          {/* 3. ADVANCED SETTINGS: IQAMAH, VOLUME KEY STOP, ADHKAR SCHEDULE, FRIDAY AL-KAHF & RANDOM DHIKR */}
+          {section === 'iqamah_advanced' && (
+            <div className="worship-section-stack">
+              {/* A. Hardware Volume Up/Down Stop Any Audio */}
               <div className="worship-card-group">
-                <strong>٣. تجربة شاشة الأذان المتزامنة لحظياً (في الواجهة أو الخلفية)</strong>
+                <div className="worship-group-head">
+                  <div>
+                    <strong>١. إيقاف أي صوت صادر من التطبيق بزر رفع أو خفض الصوت</strong>
+                    <p className="worship-status-note">
+                      عند التفعيل، الضغط على زر الصوت الأعلى أو الأسفل بالهاتف يوقف فوراً الأذان أو الإقامة أو المصحف أو الأذكار أو المنبّه.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    id="btn-toggle-volume-key-stop"
+                    className={`topbar-btn listening-master-toggle ${
+                      advancedSettings.stopAudioOnVolumeKey ? 'is-enabled' : 'is-disabled'
+                    }`}
+                    onClick={() =>
+                      onUpdateAdvancedSettings({
+                        ...advancedSettings,
+                        stopAudioOnVolumeKey: !advancedSettings.stopAudioOnVolumeKey,
+                      })
+                    }
+                  >
+                    <VolumeX size={14} />
+                    <span>
+                      {advancedSettings.stopAudioOnVolumeKey ? 'زر الصوت يوقف: مُفَعَّل' : 'مُعَطَّل'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* B. Advanced Between Adhan & Iqamah + Offline Alafasy «قد قامت الصلاة» + Custom Image & Text */}
+              <div className="worship-card-group">
+                <div className="worship-group-head">
+                  <div>
+                    <strong>٢. إعدادات متقدمة: الضبط بين الأذان والإقامة (بصوت العفاسي أوفلاين)</strong>
+                    <p className="worship-status-note">
+                      صوت «قَدْ قَامَتِ الصَّلَاةُ» فقط بصوت الشيخ مشاري العفاسي محمّل أوفلاين، يعمل تلقائياً بعد الأذان بالوقت والصورة والكتابة المخصّصة:
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    id="btn-toggle-iqamah-auto"
+                    className={`topbar-btn listening-master-toggle ${
+                      advancedSettings.iqamah.enabled ? 'is-enabled' : 'is-disabled'
+                    }`}
+                    onClick={() =>
+                      onUpdateAdvancedSettings({
+                        ...advancedSettings,
+                        iqamah: {
+                          ...advancedSettings.iqamah,
+                          enabled: !advancedSettings.iqamah.enabled,
+                        },
+                      })
+                    }
+                  >
+                    <Bell size={14} />
+                    <span>{advancedSettings.iqamah.enabled ? 'الإقامة التلقائية: مُفَعَّلَة' : 'مُعَطَّلَة'}</span>
+                  </button>
+                </div>
+
+                <label className="worship-field-label">
+                  الوقت بالدقائق بين الأذان والإقامة لكل صلاة (تعمل الإقامة تلقائياً بعد انتهاء هذه المدة):
+                </label>
+                <div className="offsets-grid">
+                  {OBLIGATORY_PRAYERS.map((pid) => (
+                    <div key={`iq_${pid}`} className="offset-item-box">
+                      <span>{PRAYER_LABELS_AR[pid]}</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={60}
+                        id={`input-iqamah-delay-${pid}`}
+                        value={advancedSettings.iqamah.delayMinutesByPrayer[pid]}
+                        onChange={(e) =>
+                          onUpdateAdvancedSettings({
+                            ...advancedSettings,
+                            iqamah: {
+                              ...advancedSettings.iqamah,
+                              delayMinutesByPrayer: {
+                                ...advancedSettings.iqamah.delayMinutesByPrayer,
+                                [pid]: Math.max(1, Math.min(60, Number(e.target.value) || 15)),
+                              },
+                            },
+                          })
+                        }
+                      />
+                      <small>دقيقة بعد الأذان</small>
+                    </div>
+                  ))}
+                </div>
+
+                <label className="worship-checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={advancedSettings.iqamah.betweenDuaReminderEnabled}
+                    onChange={(e) =>
+                      onUpdateAdvancedSettings({
+                        ...advancedSettings,
+                        iqamah: {
+                          ...advancedSettings.iqamah,
+                          betweenDuaReminderEnabled: e.target.checked,
+                        },
+                      })
+                    }
+                  />
+                  <span>إظهار تذكير «الدعاء لا يُرد بين الأذان والإقامة» في منتصف الوقت بينهما</span>
+                </label>
+
+                <div className="manual-coords-grid">
+                  <div>
+                    <label className="worship-field-label">تخصيص الكتابة الرئيسية لشاشة الإقامة:</label>
+                    <input
+                      type="text"
+                      id="input-iqamah-custom-text"
+                      className="worship-text-input"
+                      value={advancedSettings.iqamah.customText}
+                      onChange={(e) =>
+                        onUpdateAdvancedSettings({
+                          ...advancedSettings,
+                          iqamah: { ...advancedSettings.iqamah, customText: e.target.value },
+                        })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="worship-field-label">تخصيص العبارة الإرشادية أسفل الإقامة:</label>
+                    <input
+                      type="text"
+                      className="worship-text-input"
+                      value={advancedSettings.iqamah.customSubtitle}
+                      onChange={(e) =>
+                        onUpdateAdvancedSettings({
+                          ...advancedSettings,
+                          iqamah: { ...advancedSettings.iqamah, customSubtitle: e.target.value },
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+
+                <label className="worship-field-label">تخصيص شكل صورة شاشة الإقامة (أو ارفع صورة من هاتفك):</label>
+                <div className="iqamah-image-picker-grid">
+                  {IQAMAH_PRESET_IMAGES.map((img) => (
+                    <button
+                      key={img.id}
+                      type="button"
+                      className={`iqamah-img-thumb ${
+                        advancedSettings.iqamah.customImageUrl === img.url ? 'is-selected' : ''
+                      }`}
+                      onClick={() =>
+                        onUpdateAdvancedSettings({
+                          ...advancedSettings,
+                          iqamah: { ...advancedSettings.iqamah, customImageUrl: img.url },
+                        })
+                      }
+                    >
+                      <img src={img.url} alt={img.labelAr} />
+                      <span>{img.labelAr}</span>
+                    </button>
+                  ))}
+                </div>
+
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  style={{ display: 'none' }}
+                  onChange={handleCustomIqamahImageUpload}
+                />
+
                 <div className="test-adhan-btns-row">
                   <button
                     type="button"
-                    id="btn-test-adhan-standard"
-                    className="topbar-btn gold-accent-btn"
-                    onClick={() =>
-                      onTriggerLiveAdhanScreen(prayerSettings.selectedAdhanVoiceId, 'dhuhr')
-                    }
+                    className="topbar-btn"
+                    onClick={() => fileInputRef.current?.click()}
                   >
-                    <Play size={14} /> تجربة شاشة الأذان المختار الآن
+                    <ImageIcon size={14} /> اختيار صورة مخصصة من الهاتف
                   </button>
 
                   <button
                     type="button"
-                    id="btn-test-adhan-fajr"
-                    className="topbar-btn listening-master-toggle is-enabled"
-                    onClick={() =>
-                      onTriggerLiveAdhanScreen(prayerSettings.selectedFajrVoiceId, 'fajr')
-                    }
+                    id="btn-preview-iqamah-audio"
+                    className="topbar-btn"
+                    onClick={handlePreviewIqamahAudioOnly}
                   >
-                    <Play size={14} /> تجربة أذان الفجر بالتثويب الآن
+                    {previewPlayingId === 'iqamah_preview' ? <Square size={14} /> : <Play size={14} />}
+                    <span>سماع «قد قامت الصلاة» (العفاسي أوفلاين)</span>
                   </button>
 
-                  {RuqyahWorshipBridge.isNative() && (
+                  <button
+                    type="button"
+                    id="btn-preview-iqamah-screen"
+                    className="topbar-btn gold-accent-btn"
+                    onClick={onTriggerLiveIqamahScreen}
+                  >
+                    <Play size={14} /> معاينة شاشة الإقامة المخصصة الآن
+                  </button>
+                </div>
+              </div>
+
+              {/* C. Morning & Evening Adhkar Video Schedule Settings */}
+              <div className="worship-card-group">
+                <strong>٣. مواعيد ظهور وتنبيه عرض أذكار الصباح والمساء (فيديو العفاسي المتزامن)</strong>
+                <div className="manual-coords-grid">
+                  <div className="adhkar-sched-box">
+                    <div className="worship-group-head">
+                      <span>
+                        <Sun size={14} /> أذكار الصباح (أوفلاين)
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={advancedSettings.adhkarSchedule.morningAutoNotify}
+                        onChange={(e) =>
+                          onUpdateAdvancedSettings({
+                            ...advancedSettings,
+                            adhkarSchedule: {
+                              ...advancedSettings.adhkarSchedule,
+                              morningAutoNotify: e.target.checked,
+                            },
+                          })
+                        }
+                      />
+                    </div>
+                    <input
+                      type="time"
+                      className="worship-text-input"
+                      value={advancedSettings.adhkarSchedule.morningTimeHHMM}
+                      onChange={(e) =>
+                        onUpdateAdvancedSettings({
+                          ...advancedSettings,
+                          adhkarSchedule: {
+                            ...advancedSettings.adhkarSchedule,
+                            morningTimeHHMM: e.target.value,
+                          },
+                        })
+                      }
+                    />
                     <button
                       type="button"
-                      id="btn-test-adhan-bg-5s"
-                      className="topbar-btn"
-                      onClick={async () => {
-                        await RuqyahWorshipBridge.requestNotificationPermission();
-                        const voice = getAdhanVoiceById(prayerSettings.selectedAdhanVoiceId);
-                        const spec = resolveNativeAdhanAssetSpec(voice);
-                        await RuqyahWorshipBridge.triggerTestAdhanNow({
-                          prayerId: 'asr',
-                          prayerNameAr: 'العَصْر',
-                          cityNameAr: prayerSettings.location.nameAr,
-                          timeFormatted: 'تجربة بعد ٥ ثوانٍ',
-                          voiceId: voice.id,
-                          audioSourceType: spec.sourceType,
-                          audioPath: spec.path,
-                          delaySeconds: 5,
-                        });
+                      className="topbar-btn gold-accent-btn"
+                      onClick={() => {
                         onClose();
+                        onOpenAdhkarCinema('morning');
                       }}
                     >
-                      جدولة تنبيه أذان بعد ٥ ثوانٍ (اقفل الشاشة للاختبار)
+                      <Play size={13} /> فتح فيديو أذكار الصباح
                     </button>
-                  )}
+                  </div>
+
+                  <div className="adhkar-sched-box">
+                    <div className="worship-group-head">
+                      <span>
+                        <Moon size={14} /> أذكار المساء (تُحمّل أوفلاين)
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={advancedSettings.adhkarSchedule.eveningAutoNotify}
+                        onChange={(e) =>
+                          onUpdateAdvancedSettings({
+                            ...advancedSettings,
+                            adhkarSchedule: {
+                              ...advancedSettings.adhkarSchedule,
+                              eveningAutoNotify: e.target.checked,
+                            },
+                          })
+                        }
+                      />
+                    </div>
+                    <input
+                      type="time"
+                      className="worship-text-input"
+                      value={advancedSettings.adhkarSchedule.eveningTimeHHMM}
+                      onChange={(e) =>
+                        onUpdateAdvancedSettings({
+                          ...advancedSettings,
+                          adhkarSchedule: {
+                            ...advancedSettings.adhkarSchedule,
+                            eveningTimeHHMM: e.target.value,
+                          },
+                        })
+                      }
+                    />
+                    <button
+                      type="button"
+                      className="topbar-btn listening-master-toggle is-enabled"
+                      onClick={() => {
+                        onClose();
+                        onOpenAdhkarCinema('evening');
+                      }}
+                    >
+                      <Play size={13} /> فتح وتحميل فيديو المساء
+                    </button>
+                  </div>
                 </div>
+              </div>
+
+              {/* D. Friday Surah Al-Kahf Reminder & Alarm */}
+              <div className="worship-card-group">
+                <div className="worship-group-head">
+                  <div>
+                    <strong>٤. تذكير ومنبّه قراءة سورة الكهف يوم الجمعة (يفتح المصحف مباشرةً)</strong>
+                    <p className="worship-status-note">
+                      تنبيه أسبوعي يوم الجمعة مع خيار المنبّه الصوتي وفتح المصحف الشريف مباشرةً على صفحة ٢٩٣ (أول سورة الكهف):
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    id="btn-toggle-kahf-reminder"
+                    className={`topbar-btn listening-master-toggle ${
+                      advancedSettings.fridayKahf.enabled ? 'is-enabled' : 'is-disabled'
+                    }`}
+                    onClick={() =>
+                      onUpdateAdvancedSettings({
+                        ...advancedSettings,
+                        fridayKahf: {
+                          ...advancedSettings.fridayKahf,
+                          enabled: !advancedSettings.fridayKahf.enabled,
+                        },
+                      })
+                    }
+                  >
+                    <Bell size={14} />
+                    <span>{advancedSettings.fridayKahf.enabled ? 'مُفَعَّل' : 'مُعَطَّل'}</span>
+                  </button>
+                </div>
+
+                <div className="manual-coords-grid">
+                  <div>
+                    <label className="worship-field-label">موعد منبّه سورة الكهف يوم الجمعة:</label>
+                    <input
+                      type="time"
+                      id="input-kahf-friday-time"
+                      className="worship-text-input"
+                      value={advancedSettings.fridayKahf.timeHHMM}
+                      onChange={(e) =>
+                        onUpdateAdvancedSettings({
+                          ...advancedSettings,
+                          fridayKahf: {
+                            ...advancedSettings.fridayKahf,
+                            timeHHMM: e.target.value,
+                          },
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="kahf-options-col">
+                    <label className="worship-checkbox-row">
+                      <input
+                        type="checkbox"
+                        checked={advancedSettings.fridayKahf.alarmSoundEnabled}
+                        onChange={(e) =>
+                          onUpdateAdvancedSettings({
+                            ...advancedSettings,
+                            fridayKahf: {
+                              ...advancedSettings.fridayKahf,
+                              alarmSoundEnabled: e.target.checked,
+                            },
+                          })
+                        }
+                      />
+                      <span>تشغيل منبّه صوتي (Alarm) للتذكير بقراءة الكهف</span>
+                    </label>
+                    <button
+                      type="button"
+                      id="btn-open-kahf-from-settings"
+                      className="topbar-btn gold-accent-btn"
+                      onClick={() => {
+                        onClose();
+                        onOpenSurahAlKahf();
+                      }}
+                    >
+                      <BookOpen size={14} /> افتح سورة الكهف في المصحف الآن (ص ٢٩٣)
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* E. Randomized Periodic Duas, Tasbih & Istighfar Reminders */}
+              <div className="worship-card-group">
+                <div className="worship-group-head">
+                  <div>
+                    <strong>٥. تذكيرات عشوائية بالأدعية والتسبيح والاستغفار كل وقت معين</strong>
+                    <p className="worship-status-note">
+                      يختار التطبيق تلقائياً وبشكل متجدد دعاءً نبوياً أو تسبيحاً أو استغفاراً خلال ساعات يومك:
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    id="btn-toggle-random-dhikr"
+                    className={`topbar-btn listening-master-toggle ${
+                      advancedSettings.randomDhikr.enabled ? 'is-enabled' : 'is-disabled'
+                    }`}
+                    onClick={() =>
+                      onUpdateAdvancedSettings({
+                        ...advancedSettings,
+                        randomDhikr: {
+                          ...advancedSettings.randomDhikr,
+                          enabled: !advancedSettings.randomDhikr.enabled,
+                        },
+                      })
+                    }
+                  >
+                    <Sparkles size={14} />
+                    <span>{advancedSettings.randomDhikr.enabled ? 'مُفَعَّل' : 'مُعَطَّل'}</span>
+                  </button>
+                </div>
+
+                <div className="manual-coords-grid">
+                  <div>
+                    <label className="worship-field-label">معدل التكرار العشوائي:</label>
+                    <select
+                      className="worship-select-input"
+                      value={advancedSettings.randomDhikr.intervalMinutes}
+                      onChange={(e) =>
+                        onUpdateAdvancedSettings({
+                          ...advancedSettings,
+                          randomDhikr: {
+                            ...advancedSettings.randomDhikr,
+                            intervalMinutes: Number(e.target.value) as 15 | 30 | 60 | 120,
+                          },
+                        })
+                      }
+                    >
+                      <option value={15}>كل ١٥ دقيقة</option>
+                      <option value={30}>كل ٣٠ دقيقة</option>
+                      <option value={60}>كل ساعة (٦٠ دقيقة)</option>
+                      <option value={120}>كل ساعتين (١٢٠ دقيقة)</option>
+                    </select>
+                  </div>
+                  <div className="kahf-options-col">
+                    <label className="worship-checkbox-row">
+                      <input
+                        type="checkbox"
+                        checked={advancedSettings.randomDhikr.includeDuas}
+                        onChange={(e) =>
+                          onUpdateAdvancedSettings({
+                            ...advancedSettings,
+                            randomDhikr: {
+                              ...advancedSettings.randomDhikr,
+                              includeDuas: e.target.checked,
+                            },
+                          })
+                        }
+                      />
+                      <span>تضمين الأدعية النبوية الجامعة</span>
+                    </label>
+                    <label className="worship-checkbox-row">
+                      <input
+                        type="checkbox"
+                        checked={advancedSettings.randomDhikr.includeTasbih}
+                        onChange={(e) =>
+                          onUpdateAdvancedSettings({
+                            ...advancedSettings,
+                            randomDhikr: {
+                              ...advancedSettings.randomDhikr,
+                              includeTasbih: e.target.checked,
+                            },
+                          })
+                        }
+                      />
+                      <span>تضمين التسبيح والتحميد والحوقلة</span>
+                    </label>
+                    <label className="worship-checkbox-row">
+                      <input
+                        type="checkbox"
+                        checked={advancedSettings.randomDhikr.includeIstighfar}
+                        onChange={(e) =>
+                          onUpdateAdvancedSettings({
+                            ...advancedSettings,
+                            randomDhikr: {
+                              ...advancedSettings.randomDhikr,
+                              includeIstighfar: e.target.checked,
+                            },
+                          })
+                        }
+                      />
+                      <span>تضمين الاستغفار والتوبة</span>
+                    </label>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  id="btn-test-random-dhikr"
+                  className="topbar-btn"
+                  onClick={() => {
+                    const sample = pickRandomDhikrItem(advancedSettings.randomDhikr, Date.now());
+                    setRandomPreviewText(`${sample.badgeAr}: «${sample.textAr}»`);
+                  }}
+                >
+                  <Sparkles size={14} /> تجربة ظهور تذكير عشوائي الآن
+                </button>
+                {randomPreviewText && <p className="worship-status-note">{randomPreviewText}</p>}
               </div>
             </div>
           )}
 
-          {/* 3. SALAWAT ON THE PROPHET REMINDER */}
+          {/* 4. SALAWAT ON THE PROPHET REMINDER */}
           {section === 'salawat' && (
             <div className="worship-section-stack">
               <div className="worship-warning-box">
@@ -851,7 +1452,6 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
                 </div>
               </div>
 
-              {/* Computed Schedule & First Upcoming Reminder */}
               <div className="worship-card-group">
                 <strong>المواعيد الناتجة عن اختيارك (الأذان له الأولوية عند التزامن):</strong>
                 <p className="salawat-next-highlight" id="salawat-next-time-readout">
@@ -878,11 +1478,11 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
             </div>
           )}
 
-          {/* 4. ANDROID PERMISSIONS & SYSTEM DIAGNOSTICS */}
+          {/* 5. ANDROID PERMISSIONS & SYSTEM DIAGNOSTICS */}
           {section === 'permissions' && (
             <div className="worship-section-stack">
               <div className="worship-card-group">
-                <strong>حالة أذونات أندرويد لتشغيل الأذان والتذكير في الخلفية وقفل الشاشة</strong>
+                <strong>حالة أذونات أندرويد لتشغيل الأذان والإقامة والتذكير في الخلفية وقفل الشاشة</strong>
                 <div className="perm-status-list">
                   <div className="perm-row">
                     <span>إذن الإشعارات (POST_NOTIFICATIONS):</span>
@@ -952,9 +1552,6 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
                     )}
                   </div>
                 </div>
-                <p className="worship-status-note">
-                  ملاحظة: عند إغلاق واجهة التطبيق أو إزالته من التطبيقات الأخيرة تبقى المنبهات المجدولة عبر AlarmManager فعّالة وتعيد جدولتها بعد إعادة تشغيل الجهاز. أما في حال «الإيقاف الإجباري Force Stop» من إعدادات الهاتف فيُوقف نظام أندرويد جميع المنبهات حتى يُفتح التطبيق مرة أخرى.
-                </p>
               </div>
             </div>
           )}

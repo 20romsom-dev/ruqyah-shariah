@@ -10,6 +10,7 @@ import { RuqyahWorshipBridge } from '../utils/nativeWorshipBridge';
 import { toArabicDigits } from '../utils/arabicNumerals';
 
 export interface ActiveAdhanSession {
+  mode?: 'adhan' | 'iqamah';
   prayerId: string;
   prayerNameAr: string;
   cityNameAr: string;
@@ -18,6 +19,11 @@ export interface ActiveAdhanSession {
   /** True when native Android ForegroundService is already playing the audio */
   nativeAudioAlreadyPlaying?: boolean;
   startedAtMs?: number;
+  /** Custom image & text used when mode === 'iqamah' */
+  iqamahImageUrl?: string;
+  iqamahCustomText?: string;
+  iqamahCustomSubtitle?: string;
+  isForcedOutsideTime?: boolean;
 }
 
 interface AdhanFullScreenOverlayProps {
@@ -25,27 +31,50 @@ interface AdhanFullScreenOverlayProps {
   onDismiss: () => void;
 }
 
+const ADHAN_BG_SLIDES = [
+  '/art/mihrab-dua.webp',
+  '/art/cinema-morning-mosque.webp',
+  '/art/cinema-morning-colonnade.webp',
+  '/art/rawdah-madinah.webp',
+  '/art/cinema-evening-sanctuary.webp',
+];
+
 export const AdhanFullScreenOverlay: React.FC<AdhanFullScreenOverlayProps> = ({
   session,
   onDismiss,
 }) => {
+  const isIqamah = session.mode === 'iqamah';
   const voice: AdhanVoiceDefinition = getAdhanVoiceById(session.voiceId);
+  const totalDurSec = isIqamah ? 9.3 : voice.durationSec;
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [elapsedSec, setElapsedSec] = useState<number>(0);
+
+  // Listen for hardware Volume Up / Volume Down global stop event
+  useEffect(() => {
+    const onStopAll = () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      RuqyahWorshipBridge.stopActiveAudioService().catch(() => {});
+      RuqyahWorshipBridge.clearLaunchTrigger().catch(() => {});
+      onDismiss();
+    };
+    window.addEventListener('ruqyah-stop-all-audio', onStopAll);
+    return () => window.removeEventListener('ruqyah-stop-all-audio', onStopAll);
+  }, [onDismiss]);
 
   useEffect(() => {
     let rafId = 0;
     let cancelled = false;
     const baseStartMs = session.startedAtMs || Date.now();
 
-    // If native Android ForegroundService is already playing audio (from background/lockscreen notification),
-    // track elapsed time against startedAtMs without double-playing a second WebView <audio>!
     if (session.nativeAudioAlreadyPlaying) {
       const tickNative = () => {
         if (cancelled) return;
         const sec = Math.max(0, (Date.now() - baseStartMs) / 1000);
         setElapsedSec(sec);
-        if (sec > voice.durationSec + 2) {
+        if (sec > totalDurSec + 2) {
           onDismiss();
           return;
         }
@@ -58,9 +87,10 @@ export const AdhanFullScreenOverlay: React.FC<AdhanFullScreenOverlayProps> = ({
       };
     }
 
-    // Foreground WebView / Preview playback
     const startWebAudio = async () => {
-      const url = await resolvePlayableAdhanUrl(voice);
+      const url = isIqamah
+        ? '/audio/iqamah_alafasy.mp3'
+        : await resolvePlayableAdhanUrl(voice);
       if (cancelled) return;
       const a = new Audio(url);
       a.volume = 1.0;
@@ -81,13 +111,12 @@ export const AdhanFullScreenOverlay: React.FC<AdhanFullScreenOverlayProps> = ({
         if (!cancelled) onDismiss();
       };
       a.play().catch(() => {
-        // Fallback wall-clock timer if browser blocks autoplay
         const t0 = performance.now();
         const tick = () => {
           if (cancelled) return;
           const s = (performance.now() - t0) / 1000;
           setElapsedSec(s);
-          if (s < voice.durationSec) rafId = requestAnimationFrame(tick);
+          if (s < totalDurSec) rafId = requestAnimationFrame(tick);
         };
         rafId = requestAnimationFrame(tick);
       });
@@ -103,7 +132,7 @@ export const AdhanFullScreenOverlay: React.FC<AdhanFullScreenOverlayProps> = ({
         audioRef.current = null;
       }
     };
-  }, [session, voice, onDismiss]);
+  }, [session, voice, isIqamah, totalDurSec, onDismiss]);
 
   const handleStopAdhan = async () => {
     if (audioRef.current) {
@@ -115,21 +144,24 @@ export const AdhanFullScreenOverlay: React.FC<AdhanFullScreenOverlayProps> = ({
     onDismiss();
   };
 
-  const activeCue = findActiveAdhanPhrase(voice, elapsedSec);
+  const activeCue = !isIqamah ? findActiveAdhanPhrase(voice, elapsedSec) : null;
+  const bgUrl = isIqamah
+    ? session.iqamahImageUrl || '/art/cinema-iqamah-mihrab.webp'
+    : ADHAN_BG_SLIDES[(activeCue ? Math.floor(activeCue.index / 2) : 0) % ADHAN_BG_SLIDES.length];
 
   return (
     <div
-      className="adhan-fullscreen-overlay"
+      className={`adhan-fullscreen-overlay ${isIqamah ? 'is-iqamah-mode' : ''}`}
       id="adhan-fullscreen-screen"
       dir="rtl"
       role="dialog"
       aria-modal="true"
-      aria-label={`نداء صلاة ${session.prayerNameAr}`}
+      aria-label={isIqamah ? `إقامة صلاة ${session.prayerNameAr}` : `نداء صلاة ${session.prayerNameAr}`}
     >
-      {/* Bundled Islamic Mihrab Background Artwork */}
       <div
-        className="adhan-bg-artwork"
-        style={{ backgroundImage: `url('/art/mihrab-dua.webp')` }}
+        key={bgUrl}
+        className="adhan-bg-artwork adhan-ken-burns"
+        style={{ backgroundImage: `url('${bgUrl}')` }}
         aria-hidden="true"
       />
       <div className="adhan-bg-scrim" aria-hidden="true" />
@@ -137,49 +169,69 @@ export const AdhanFullScreenOverlay: React.FC<AdhanFullScreenOverlayProps> = ({
       <div className="adhan-overlay-content">
         <div className="adhan-top-badges">
           <span className="adhan-live-pill">
-            <Sparkles size={13} /> حَانَ الآنَ مَوْعِدُ الأَذَانِ
+            <Sparkles size={13} />{' '}
+            {isIqamah
+              ? 'إِقَامَةُ الصَّلَاةِ الآنَ'
+              : session.isForcedOutsideTime
+              ? 'تَشْغِيلُ الأَذَانِ المَرْئِيِّ الكَامِلِ'
+              : 'حَانَ الآنَ مَوْعِدُ الأَذَانِ'}
           </span>
-          <span className="adhan-muezzin-pill">{voice.muezzinAr}</span>
+          <span className="adhan-muezzin-pill">
+            {isIqamah ? 'فضيلة الشيخ مشاري راشد العفاسي (أوفلاين)' : voice.muezzinAr}
+          </span>
         </div>
 
-        <h1 className="adhan-prayer-heading">صَلَاةُ {session.prayerNameAr}</h1>
+        <h1 className="adhan-prayer-heading">
+          {isIqamah ? `إِقَامَةُ صَلَاةِ ${session.prayerNameAr}` : `صَلَاةُ ${session.prayerNameAr}`}
+        </h1>
 
         <div className="adhan-meta-pills">
           <span className="adhan-meta-chip">
             <MapPin size={14} /> {session.cityNameAr}
           </span>
-          <span className="adhan-meta-chip">
-            <Clock size={14} /> {session.timeFormatted}
-          </span>
+          {session.timeFormatted && (
+            <span className="adhan-meta-chip">
+              <Clock size={14} /> {session.timeFormatted}
+            </span>
+          )}
         </div>
 
-        {/* Synchronized Live Adhan Phrase Stage */}
+        {/* Synchronized Live Phrase Stage */}
         <div className="adhan-live-phrase-card">
           <p className="adhan-active-phrase-text" id="adhan-live-phrase">
-            {activeCue ? activeCue.phrase.text : 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ'}
+            {isIqamah
+              ? session.iqamahCustomText || 'قَدْ قَامَتِ الصَّلَاةُ ۞ قَدْ قَامَتِ الصَّلَاةُ'
+              : activeCue
+              ? activeCue.phrase.text
+              : 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ'}
           </p>
 
-          <div className="adhan-phrases-dots" aria-hidden="true">
-            {voice.phrases.map((_, idx) => (
-              <span
-                key={idx}
-                className={`adhan-phrase-dot ${
-                  activeCue && idx === activeCue.index
-                    ? 'is-current'
-                    : activeCue && idx < activeCue.index
-                    ? 'is-done'
-                    : ''
-                }`}
-              />
-            ))}
-          </div>
+          {isIqamah && session.iqamahCustomSubtitle && (
+            <p className="iqamah-custom-subtitle">{session.iqamahCustomSubtitle}</p>
+          )}
+
+          {!isIqamah && (
+            <div className="adhan-phrases-dots" aria-hidden="true">
+              {voice.phrases.map((_, idx) => (
+                <span
+                  key={idx}
+                  className={`adhan-phrase-dot ${
+                    activeCue && idx === activeCue.index
+                      ? 'is-current'
+                      : activeCue && idx < activeCue.index
+                      ? 'is-done'
+                      : ''
+                  }`}
+                />
+              ))}
+            </div>
+          )}
 
           <span className="adhan-elapsed-caption">
-            {toArabicDigits(Math.floor(elapsedSec))} ث / {toArabicDigits(Math.round(voice.durationSec))} ث
+            {toArabicDigits(Math.floor(elapsedSec))} ث / {toArabicDigits(Math.round(totalDurSec))} ث
           </span>
         </div>
 
-        {/* Prominent Stop Adhan Button */}
         <button
           type="button"
           id="btn-stop-adhan-now"
@@ -187,7 +239,7 @@ export const AdhanFullScreenOverlay: React.FC<AdhanFullScreenOverlayProps> = ({
           onClick={handleStopAdhan}
         >
           <VolumeX size={20} />
-          <span>إِيقَافُ صَوْتِ الأَذَانِ وَالإِغْلَاق</span>
+          <span>{isIqamah ? 'إِيقَافُ صَوْتِ الإِقَامَةِ وَالإِغْلَاق' : 'إِيقَافُ صَوْتِ الأَذَانِ وَالإِغْلَاق'}</span>
         </button>
       </div>
     </div>

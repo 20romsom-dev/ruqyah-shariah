@@ -71,7 +71,14 @@ export const GhareebMosuliTabView: React.FC<GhareebMosuliTabViewProps> = ({
     audio.addEventListener('pause', onPause);
     audio.addEventListener('ended', onEnded);
 
+    const onGlobalStop = () => {
+      audio.pause();
+      setIsPlaying(false);
+    };
+    window.addEventListener('ruqyah-stop-all-audio', onGlobalStop);
+
     return () => {
+      window.removeEventListener('ruqyah-stop-all-audio', onGlobalStop);
       audio.pause();
       audio.removeEventListener('loadedmetadata', onLoaded);
       audio.removeEventListener('timeupdate', onTime);

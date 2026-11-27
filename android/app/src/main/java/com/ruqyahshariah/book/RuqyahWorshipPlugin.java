@@ -67,11 +67,62 @@ public class RuqyahWorshipPlugin extends Plugin implements SensorEventListener {
     private volatile float latestAzimuthDeg = 0f;
     private volatile int latestAccuracy = 0;
 
+    private static volatile TextToSpeech staticNativeTtsRef;
     private TextToSpeech nativeTts;
     private volatile boolean ttsReady = false;
     private volatile boolean ttsSpeaking = false;
     private volatile float ttsProgressFrac = 0f;
     private volatile int ttsTextLen = 1;
+
+    public static void stopStaticNativeTts() {
+        TextToSpeech tts = staticNativeTtsRef;
+        if (tts != null) {
+            try {
+                tts.stop();
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    /**
+     * Normalizes Uthmani diacritics, dagger alif (\u0670), alif wasla (\u0671), and Lafz Al-Jalalah
+     * so Android's TextToSpeech engine pronounces Arabic Adhkar and «الله» accurately.
+     */
+    private static String normalizeArabicForNativeTts(String raw) {
+        if (raw == null) return "";
+        String t = raw
+            .replaceAll("[«»﴿﴾۞✦•]", " ")
+            .replace("ﷺ", " صَلَّى اللهُ عَلَيْهِ وَسَلَّمَ ")
+            .replace("ﷻ", " جَلَّ جَلَالُهُ ")
+            .replace("\u0640", "")
+            .replaceAll("[\u06D6-\u06ED]", " ")
+            .replace('\u0671', 'ا')
+            .replace("ى\u0670", "ى")
+            .replace("ا\u0670", "ا")
+            .replace("إِلَ\u0670ه", "إِلَه")
+            .replace("الإِلَ\u0670ه", "الإِلَه")
+            .replace("الرَّحْمَ\u0670ن", "الرَّحْمَن")
+            .replace("رَحْمَ\u0670ن", "رَحْمَن")
+            .replace("هَ\u0670ذَا", "هَذَا")
+            .replace("هَ\u0670ذِهِ", "هَذِهِ")
+            .replace("ذَ\u0670لِكَ", "ذَلِكَ")
+            .replace("كَذَ\u0670لِكَ", "كَذَلِكَ")
+            .replace("لَ\u0670كِن", "لَكِن")
+            .replace("أُولَ\u0670ئِكَ", "أُولَئِكَ")
+            .replace("السَّمَ\u0670وَ\u0670ت", "السَّمَاوَات")
+            .replace("الصَّلَو\u0670ة", "الصَّلَاة")
+            .replace("الزَّكَو\u0670ة", "الزَّكَاة")
+            .replace("الحَيَو\u0670ة", "الحَيَاة")
+            .replace("\u064E\u0670", "\u064Eا")
+            .replace("\u0670", "")
+            .replace("لِلَّهِ", "لِلهِ")
+            .replace("اللَّهُ", "اللهُ")
+            .replace("اللَّهِ", "اللهِ")
+            .replace("اللَّهَ", "اللهَ")
+            .replace("مَعَ اسْمِهِ", "مَعَ اسمهِ")
+            .replace("بِاسْمِكَ", "بِسْمِكَ");
+        return t.replaceAll("\\s+", " ").trim();
+    }
 
     @Override
     public void load() {
@@ -87,12 +138,12 @@ public class RuqyahWorshipPlugin extends Plugin implements SensorEventListener {
             try {
                 nativeTts = new TextToSpeech(ctx.getApplicationContext(), status -> {
                     if (status == TextToSpeech.SUCCESS && nativeTts != null) {
-                        int res = nativeTts.setLanguage(new Locale("ar"));
-                        ttsReady = (res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED);
-                        if (!ttsReady) {
-                            // Still mark ready if engine exists so user can speak with default locale
-                            ttsReady = true;
+                        staticNativeTtsRef = nativeTts;
+                        int res = nativeTts.setLanguage(new Locale("ar", "SA"));
+                        if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                            res = nativeTts.setLanguage(new Locale("ar"));
                         }
+                        ttsReady = true;
                         nativeTts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                             @Override
                             public void onStart(String utteranceId) {
@@ -123,6 +174,17 @@ public class RuqyahWorshipPlugin extends Plugin implements SensorEventListener {
             } catch (Exception ignored) {
             }
         }
+    }
+
+    @PluginMethod
+    public void setVolumeKeyStopEnabled(PluginCall call) {
+        Context ctx = getContext();
+        boolean enabled = call.getBoolean("enabled", true);
+        if (ctx != null) {
+            SharedPreferences prefs = ctx.getSharedPreferences(WorshipScheduleStore.PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit().putBoolean(WorshipScheduleStore.KEY_STOP_ON_VOLUME, enabled).apply();
+        }
+        call.resolve();
     }
 
     @PluginMethod
@@ -362,13 +424,16 @@ public class RuqyahWorshipPlugin extends Plugin implements SensorEventListener {
         }
         JSArray adhansArr = call.getArray("adhans", new JSArray());
         JSArray salawatArr = call.getArray("salawat", new JSArray());
+        JSArray extrasArr = call.getArray("extras", new JSArray());
         try {
             JSONArray adhansJson = new JSONArray(adhansArr.toString());
             JSONArray salawatJson = new JSONArray(salawatArr.toString());
-            int[] counts = WorshipScheduleStore.saveAndScheduleAll(ctx, adhansJson, salawatJson);
+            JSONArray extrasJson = new JSONArray(extrasArr.toString());
+            int[] counts = WorshipScheduleStore.saveAndScheduleAll(ctx, adhansJson, salawatJson, extrasJson);
             JSObject ret = new JSObject();
             ret.put("scheduledAdhans", counts[0]);
             ret.put("scheduledSalawat", counts[1]);
+            ret.put("scheduledExtras", counts[2]);
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("Failed to schedule worship alarms", e);
@@ -383,6 +448,7 @@ public class RuqyahWorshipPlugin extends Plugin implements SensorEventListener {
             stopIntent.setAction(AdhanPlaybackService.ACTION_STOP_AUDIO);
             ctx.startService(stopIntent);
         }
+        stopStaticNativeTts();
         call.resolve();
     }
 
@@ -557,17 +623,21 @@ public class RuqyahWorshipPlugin extends Plugin implements SensorEventListener {
 
     @PluginMethod
     public void speakNativeTts(PluginCall call) {
-        String text = call.getString("text", "");
+        String rawText = call.getString("text", "");
+        String text = normalizeArabicForNativeTts(rawText);
         float rate = call.getFloat("rate", 1.0f);
         float pitch = call.getFloat("pitch", 1.0f);
         JSObject ret = new JSObject();
-        if (nativeTts == null || !ttsReady || text == null || text.trim().isEmpty()) {
+        if (nativeTts == null || !ttsReady || text.isEmpty()) {
             ret.put("started", false);
             call.resolve(ret);
             return;
         }
         try {
-            nativeTts.setLanguage(new Locale("ar"));
+            int langRes = nativeTts.setLanguage(new Locale("ar", "SA"));
+            if (langRes == TextToSpeech.LANG_MISSING_DATA || langRes == TextToSpeech.LANG_NOT_SUPPORTED) {
+                nativeTts.setLanguage(new Locale("ar"));
+            }
             nativeTts.setSpeechRate(Math.max(0.5f, Math.min(2.0f, rate)));
             nativeTts.setPitch(Math.max(0.6f, Math.min(1.5f, pitch)));
             ttsTextLen = Math.max(1, text.length());
@@ -612,6 +682,7 @@ public class RuqyahWorshipPlugin extends Plugin implements SensorEventListener {
             } catch (Exception ignored) {
             }
             nativeTts = null;
+            staticNativeTtsRef = null;
         }
         super.handleOnDestroy();
     }

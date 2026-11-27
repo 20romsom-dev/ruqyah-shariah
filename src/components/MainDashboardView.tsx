@@ -11,6 +11,9 @@ import {
   Bell,
   BellOff,
   Sun,
+  Moon,
+  Play,
+  Sliders,
 } from 'lucide-react';
 import { LIBRARY_BOOKS, type LibraryBookId } from '../data/libraryCatalog';
 import {
@@ -23,12 +26,19 @@ import {
   type PrayerId,
 } from '../utils/prayerEngine';
 import type { SalawatReminderSettings } from '../utils/salawatEngine';
+import type { AdvancedWorshipSettings } from '../utils/advancedWorshipEngine';
+import type { WorshipSettingsSectionId } from './WorshipSettingsModal';
+import type { AdhkarCinemaKind } from '../data/adhkarCinemaData';
 import { soundEngine } from '../utils/soundEngine';
 
 interface MainDashboardViewProps {
   prayerSettings: PrayerSettings;
   salawatSettings: SalawatReminderSettings;
-  onOpenWorshipSettings: (tab?: 'location' | 'adhan' | 'salawat' | 'permissions') => void;
+  advancedSettings: AdvancedWorshipSettings;
+  onOpenWorshipSettings: (tab?: WorshipSettingsSectionId) => void;
+  onForceTriggerAdhanNow: () => void;
+  onOpenAdhkarCinema: (kind: AdhkarCinemaKind) => void;
+  onOpenSurahAlKahf: () => void;
   onOpenQiblaTab: () => void;
   onOpenGhareebTab: () => void;
   onOpenHolyQuran: () => void;
@@ -44,7 +54,11 @@ interface MainDashboardViewProps {
 export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
   prayerSettings,
   salawatSettings,
+  advancedSettings,
   onOpenWorshipSettings,
+  onForceTriggerAdhanNow,
+  onOpenAdhkarCinema,
+  onOpenSurahAlKahf,
   onOpenQiblaTab,
   onOpenGhareebTab,
   onOpenHolyQuran,
@@ -68,6 +82,7 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
   const nextInfo = getNextObligatoryPrayer(prayerSettings, now);
   const { today } = nextInfo;
   const dates = formatHijriAndGregorianDate(now, today.timeZone);
+  const isFriday = now.getDay() === 5;
 
   const prayerItems: { id: PrayerId; isDisplayOnlySunrise?: boolean }[] = [
     { id: 'fajr' },
@@ -176,7 +191,7 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
             </div>
           </div>
 
-          {/* 6 Daily Times Grid — Sunrise explicitly marked display-only */}
+          {/* 6 Daily Times Grid */}
           <div className="prayer-six-grid">
             {prayerItems.map(({ id, isDisplayOnlySunrise }) => {
               const isNext = !isDisplayOnlySunrise && nextInfo.prayerId === id;
@@ -216,12 +231,33 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
           <div className="prayer-card-actions-bar">
             <button
               type="button"
-              id="btn-open-adhan-settings"
+              id="btn-dashboard-force-adhan"
               className="prayer-action-btn primary-gold"
+              onClick={onForceTriggerAdhanNow}
+              title="تشغيل الأذان بالصور والكتابة المتزامنة الآن حتى خارج وقت الصلاة"
+            >
+              <Play size={14} />
+              <span>تَشْغِيلُ الأَذَانِ الآنَ بِالصُّورَةِ وَالكِتَابَة</span>
+            </button>
+
+            <button
+              type="button"
+              id="btn-open-adhan-settings"
+              className="prayer-action-btn"
               onClick={() => onOpenWorshipSettings('adhan')}
             >
               <Settings size={14} />
-              <span>إِعْدَادَاتُ الأَذَانِ وَالمَوَاقِيت</span>
+              <span>الشُّيُوخُ وَالأَذَان</span>
+            </button>
+
+            <button
+              type="button"
+              id="btn-open-iqamah-advanced"
+              className="prayer-action-btn"
+              onClick={() => onOpenWorshipSettings('iqamah_advanced')}
+            >
+              <Sliders size={14} />
+              <span>مُتَقَدِّم: الإِقَامَةُ وَالتَّذْكِيرَات</span>
             </button>
 
             <button
@@ -232,7 +268,7 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
             >
               <Sparkles size={14} />
               <span>
-                تَذْكِيرُ الصَّلَاةِ عَلَى النَّبِيِّ ﷺ ({salawatSettings.enabled ? 'مُفَعَّل' : 'إِعْدَاد'})
+                الصَّلَاةُ عَلَى النَّبِيِّ ﷺ ({salawatSettings.enabled ? 'مُفَعَّل' : 'إِعْدَاد'})
               </span>
             </button>
 
@@ -243,9 +279,66 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
               onClick={onOpenQiblaTab}
             >
               <Compass size={14} />
-              <span>اتِّجَاهُ القِبْلَة</span>
+              <span>القِبْلَة</span>
             </button>
           </div>
+        </section>
+
+        {/* 1B. SYNCHRONIZED VIDEO CINEMA STRIP: MORNING ADHKAR (OFFLINE) + EVENING ADHKAR + SURAH AL-KAHF */}
+        <section className="cinema-quick-cards-row" aria-label="عروض الفيديو المتزامنة وسورة الكهف">
+          <button
+            type="button"
+            id="btn-hero-cinema-morning"
+            className="cinema-promo-card is-morning"
+            style={{ backgroundImage: `url('/art/cinema-morning-mosque.webp')` }}
+            onClick={() => onOpenAdhkarCinema('morning')}
+          >
+            <div className="cinema-promo-scrim" />
+            <div className="cinema-promo-body">
+              <span className="cinema-promo-tag">
+                <Sun size={12} /> فِيدْيُو مُتَزَامِنٌ أُوفْلَايْن • العَفَاسِي
+              </span>
+              <h3>أَذْكَارُ الصَّبَاحِ بِالصَّوْتِ وَالصُّورَةِ وَالكِتَابَة</h3>
+              <p>مُفرّغة حرفيًا ومتزامنة مع كل جملة ينطقها الشيخ مشاري العفاسي</p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            id="btn-hero-cinema-evening"
+            className="cinema-promo-card is-evening"
+            style={{ backgroundImage: `url('/art/cinema-evening-sanctuary.webp')` }}
+            onClick={() => onOpenAdhkarCinema('evening')}
+          >
+            <div className="cinema-promo-scrim" />
+            <div className="cinema-promo-body">
+              <span className="cinema-promo-tag">
+                <Moon size={12} /> فِيدْيُو مُتَزَامِنٌ • يُحَمَّلُ أُوفْلَايْن
+              </span>
+              <h3>أَذْكَارُ المَسَاءِ بِالصَّوْتِ وَالصُّورَةِ وَالكِتَابَة</h3>
+              <p>صور مولّدة وكتابة متطابقة مع صوت العفاسي — حمّلها مرة وتعمل أوفلاين</p>
+            </div>
+          </button>
+
+          {advancedSettings.fridayKahf.showFridayBanner && (
+            <button
+              type="button"
+              id="btn-hero-kahf-friday"
+              className={`cinema-promo-card is-kahf ${isFriday ? 'is-friday-glow' : ''}`}
+              style={{ backgroundImage: `url('/art/cinema-kahf-friday.webp')` }}
+              onClick={onOpenSurahAlKahf}
+            >
+              <div className="cinema-promo-scrim" />
+              <div className="cinema-promo-body">
+                <span className="cinema-promo-tag">
+                  <BookOpen size={12} />{' '}
+                  {isFriday ? 'نُورُ يَوْمِ الجُمُعَةِ الآنَ' : `تَذْكِيرُ الجُمُعَةِ (${advancedSettings.fridayKahf.timeHHMM})`}
+                </span>
+                <h3>قِرَاءَةُ سُورَةِ الكَهْفِ (ص ٢٩٣)</h3>
+                <p>اضغط لفتح سورة الكهف في المصحف الشريف أو ضبط منبّه الجمعة</p>
+              </div>
+            </button>
+          )}
         </section>
 
         {/* 2. CLEAR LIBRARY SECTION WITH VISIBLE SECTION ICONS DIRECTLY OPENABALE FROM HOME */}
@@ -259,7 +352,6 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
             </div>
           </div>
 
-          {/* Quick Icon Strip for Direct One-Tap Access */}
           <div className="library-quick-icons-row">
             <button
               type="button"
@@ -366,7 +458,7 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
                 <h3 className="holy-quran-card-title">القُرْآنُ الكَرِيمُ المُرَتَّلُ وَالمُجَوَّدُ</h3>
 
                 <p className="holy-quran-card-desc">
-                  كتابُ اللهِ كاملاً بالرسم العثماني وألوان أحكام التلاوة والتجويد، متزامن كلمةً بكلمة بأصوات ١٤ قارئاً، مع البحث الفوري وتحميل السور للاستماع بدون إنترنت.
+                  كتابُ اللهِ كاملاً بالرسم العثماني بالتصميم النهاري الفاتح والليلي الداكن والوضع العرضي لصفحة أو صفحتين، متزامناً مع ١٤ قارئاً والبحث الفوري.
                 </p>
 
                 <span className="holy-quran-open-cta">

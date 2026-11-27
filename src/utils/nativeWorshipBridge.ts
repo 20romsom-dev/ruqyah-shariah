@@ -1,4 +1,5 @@
 import { registerPlugin, Capacitor } from '@capacitor/core';
+import type { ExtraNativeAlarmPayload } from './advancedWorshipEngine';
 
 export interface ScheduledAdhanAlarmPayload {
   id: number;
@@ -31,7 +32,15 @@ export interface WorshipPermissionStatus {
 
 export interface LaunchTriggerInfo {
   launchedFromNotification: boolean;
-  triggerType: 'adhan' | 'salawat' | 'none';
+  triggerType:
+    | 'adhan'
+    | 'salawat'
+    | 'iqamah'
+    | 'kahf'
+    | 'adhkar_morning'
+    | 'adhkar_evening'
+    | 'random_dhikr'
+    | 'none';
   prayerId?: string;
   prayerNameAr?: string;
   cityNameAr?: string;
@@ -55,7 +64,9 @@ export interface RuqyahWorshipNativePlugin {
   syncSchedules(options: {
     adhans: ScheduledAdhanAlarmPayload[];
     salawat: ScheduledSalawatAlarmPayload[];
-  }): Promise<{ scheduledAdhans: number; scheduledSalawat: number }>;
+    extras?: ExtraNativeAlarmPayload[];
+  }): Promise<{ scheduledAdhans: number; scheduledSalawat: number; scheduledExtras?: number }>;
+  setVolumeKeyStopEnabled(options: { enabled: boolean }): Promise<void>;
   stopActiveAudioService(): Promise<void>;
   triggerTestAdhanNow(options: {
     prayerId: string;
@@ -86,6 +97,15 @@ const NativePlugin = registerPlugin<RuqyahWorshipNativePlugin>('RuqyahWorship');
 export const RuqyahWorshipBridge = {
   isNative(): boolean {
     return Capacitor.isNativePlatform();
+  },
+
+  async setVolumeKeyStopEnabled(enabled: boolean): Promise<void> {
+    if (!Capacitor.isNativePlatform()) return;
+    try {
+      await NativePlugin.setVolumeKeyStopEnabled({ enabled });
+    } catch {
+      // ignore
+    }
   },
 
   async speakNativeTts(text: string, rate = 1.0, pitch = 1.0): Promise<boolean> {
@@ -185,12 +205,17 @@ export const RuqyahWorshipBridge = {
 
   async syncSchedules(
     adhans: ScheduledAdhanAlarmPayload[],
-    salawat: ScheduledSalawatAlarmPayload[]
-  ): Promise<{ scheduledAdhans: number; scheduledSalawat: number }> {
+    salawat: ScheduledSalawatAlarmPayload[],
+    extras: ExtraNativeAlarmPayload[] = []
+  ): Promise<{ scheduledAdhans: number; scheduledSalawat: number; scheduledExtras?: number }> {
     if (!Capacitor.isNativePlatform()) {
-      return { scheduledAdhans: adhans.length, scheduledSalawat: salawat.length };
+      return {
+        scheduledAdhans: adhans.length,
+        scheduledSalawat: salawat.length,
+        scheduledExtras: extras.length,
+      };
     }
-    return NativePlugin.syncSchedules({ adhans, salawat });
+    return NativePlugin.syncSchedules({ adhans, salawat, extras });
   },
 
   async stopActiveAudioService(): Promise<void> {
@@ -231,10 +256,18 @@ export const RuqyahWorshipBridge = {
             startedAtMs: Date.now(),
           };
         }
-        if (trig === 'salawat') {
+        if (
+          trig === 'salawat' ||
+          trig === 'iqamah' ||
+          trig === 'kahf' ||
+          trig === 'adhkar_morning' ||
+          trig === 'adhkar_evening'
+        ) {
           return {
             launchedFromNotification: true,
-            triggerType: 'salawat',
+            triggerType: trig,
+            prayerId: params.get('prayerId') || 'asr',
+            prayerNameAr: params.get('prayerNameAr') || 'العَصْر',
           };
         }
       }

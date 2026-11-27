@@ -145,11 +145,14 @@ export function useRecitationPlayer({
     audioRef.current.preload = 'auto';
     preloadAudioRef.current = new Audio();
     preloadAudioRef.current.preload = 'auto';
+    const onGlobalStop = () => stopPlayback();
+    window.addEventListener('ruqyah-stop-all-audio', onGlobalStop);
     return () => {
+      window.removeEventListener('ruqyah-stop-all-audio', onGlobalStop);
       cleanupTimers();
       audioRef.current?.pause();
     };
-  }, [cleanupTimers]);
+  }, [cleanupTimers, stopPlayback]);
 
   const applyGlobalFraction = useCallback(
     (item: RecitationQueueItem, globalFrac: number) => {

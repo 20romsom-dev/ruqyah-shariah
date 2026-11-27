@@ -18,6 +18,10 @@ import {
   X,
   Check,
   Sparkles,
+  Sun,
+  Moon,
+  Columns2,
+  FileText,
 } from 'lucide-react';
 import { RECITERS, type ReciterInfo } from '../data/reciters';
 import type { FlipStyleId } from '../data/themes';
@@ -30,7 +34,11 @@ import {
   resolveMushafAudioPlayableUrl,
   getReciterOfflineMeta,
 } from '../utils/offlineQuranAudio';
-import { MushafPageSurface, type MushafEditionId } from './MushafPageSurface';
+import {
+  MushafPageSurface,
+  type MushafEditionId,
+  type MushafSurfaceTone,
+} from './MushafPageSurface';
 import { MushafNavigatorModal } from './MushafNavigatorModal';
 import { MushafOfflineModal } from './MushafOfflineModal';
 import { updateSynchronizedWordsDOM } from './SynchronizedWords';
@@ -83,6 +91,12 @@ interface MushafQueueItem {
 
 interface HolyQuranMushafViewProps {
   isTwoPage: boolean;
+  compactLandscape?: boolean;
+  mushafTone: MushafSurfaceTone;
+  onToggleMushafTone: () => void;
+  onToggleSpread: () => void;
+  initialJumpPage?: number | null;
+  onConsumedInitialJumpPage?: () => void;
   flipStyle: FlipStyleId;
   onBackToLibrary: () => void;
   onOpenAppearance: () => void;
@@ -98,6 +112,12 @@ function formatRepeatBadge(val: number): string {
 
 export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
   isTwoPage,
+  compactLandscape = false,
+  mushafTone,
+  onToggleMushafTone,
+  onToggleSpread,
+  initialJumpPage = null,
+  onConsumedInitialJumpPage,
   flipStyle,
   onBackToLibrary,
   onOpenAppearance,
@@ -107,8 +127,14 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
 
   // Position 0 = Front Cover, 1..604 (or 1..302 in 2-page spread), maxPos = Back Cover
   const [position, setPosition] = useState<number>(() => {
+    if (initialJumpPage && initialJumpPage >= 1 && initialJumpPage <= 604) {
+      return isTwoPage ? Math.ceil(initialJumpPage / 2) : initialJumpPage;
+    }
     const savedPage = Number(localStorage.getItem('mushaf_last_page_v1') || '0');
-    return savedPage > 0 ? savedPage : 0;
+    if (savedPage > 0) {
+      return isTwoPage ? Math.ceil(savedPage / 2) : savedPage;
+    }
+    return 0;
   });
 
   const [mushafEdition, setMushafEdition] = useState<MushafEditionId>(() => {
@@ -446,9 +472,21 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
   }, []);
 
   useEffect(() => {
+    if (initialJumpPage && initialJumpPage >= 1 && initialJumpPage <= 604) {
+      const targetPos = isTwoPage ? Math.ceil(initialJumpPage / 2) : initialJumpPage;
+      setPosition(targetPos);
+      localStorage.setItem('mushaf_last_page_v1', String(initialJumpPage));
+      onConsumedInitialJumpPage?.();
+    }
+  }, [initialJumpPage, isTwoPage, onConsumedInitialJumpPage]);
+
+  useEffect(() => {
     audioRef.current = new Audio();
     audioRef.current.preload = 'auto';
+    const onGlobalStop = () => stopAudio();
+    window.addEventListener('ruqyah-stop-all-audio', onGlobalStop);
     return () => {
+      window.removeEventListener('ruqyah-stop-all-audio', onGlobalStop);
       stopFlipRaf();
       stopAudio();
     };
@@ -751,6 +789,8 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
           kind="front_cover"
           side="single"
           mushafEdition={mushafEdition}
+          mushafTone={mushafTone}
+          compactLandscape={compactLandscape}
           tajweedColors={tajweedColors}
           activeUnitDomId={activeUnitDomId}
           searchHighlightDomId={searchHighlightDomId}
@@ -769,6 +809,8 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
           kind="back_cover"
           side="single"
           mushafEdition={mushafEdition}
+          mushafTone={mushafTone}
+          compactLandscape={compactLandscape}
           tajweedColors={tajweedColors}
           activeUnitDomId={activeUnitDomId}
           searchHighlightDomId={searchHighlightDomId}
@@ -787,6 +829,8 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
         side="single"
         pageModel={mushafIndex?.pages[pos - 1]}
         mushafEdition={mushafEdition}
+        mushafTone={mushafTone}
+        compactLandscape={compactLandscape}
         tajweedColors={tajweedColors}
         activeUnitDomId={activeUnitDomId}
         searchHighlightDomId={searchHighlightDomId}
@@ -813,6 +857,8 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
         side={half}
         pageModel={mushafIndex?.pages[pIdx]}
         mushafEdition={mushafEdition}
+        mushafTone={mushafTone}
+        compactLandscape={compactLandscape}
         tajweedColors={tajweedColors}
         activeUnitDomId={activeUnitDomId}
         searchHighlightDomId={searchHighlightDomId}
@@ -925,6 +971,34 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
         </div>
 
         <div className="topbar-left">
+          <button
+            type="button"
+            id="btn-toggle-mushaf-tone"
+            className={`topbar-btn ${mushafTone === 'dark' ? 'gold-accent-btn' : ''}`}
+            onClick={() => {
+              soundEngine.playCounterTap();
+              onToggleMushafTone();
+            }}
+            title="تبديل تصميم المصحف نفسه بين الوضع النهاري الفاتح والوضع الداكن"
+          >
+            {mushafTone === 'dark' ? <Moon size={14} /> : <Sun size={14} />}
+            <span>{mushafTone === 'dark' ? 'دَاكِن' : 'فَاتِح'}</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-toggle-mushaf-spread"
+            className="topbar-btn"
+            onClick={() => {
+              soundEngine.playCounterTap();
+              onToggleSpread();
+            }}
+            title="تبديل عرض صفحة واحدة أو صفحتين متقابلتين (ممتاز للوضع العرضي)"
+          >
+            {isTwoPage ? <FileText size={14} /> : <Columns2 size={14} />}
+            <span className="btn-label-hide-xs">{isTwoPage ? 'صَفْحَة' : 'صَفْحَتَان'}</span>
+          </button>
+
           <button
             type="button"
             id="btn-open-mushaf-editions"
