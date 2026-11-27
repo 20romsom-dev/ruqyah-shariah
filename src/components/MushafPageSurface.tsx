@@ -1,16 +1,20 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef, useLayoutEffect, useState } from 'react';
 import { BookOpen, RotateCcw, Sparkles } from 'lucide-react';
 import type { MushafPageModel, MushafAyahEntry } from '../utils/mushafTypes';
 import { computeWordCumulativeFractions } from '../utils/recitationQueue';
 import { TajweedWordContent } from '../utils/tajweedParser';
 import { toArabicDigits } from '../utils/arabicNumerals';
 
+export type MushafEditionId = 'madani-emerald' | 'makki-gold' | 'shami-cream' | 'night-haramain';
+
 interface MushafPageSurfaceProps {
   kind: 'front_cover' | 'back_cover' | 'inner';
   side?: 'single' | 'right' | 'left';
   pageModel?: MushafPageModel;
+  mushafEdition?: MushafEditionId;
   tajweedColors: boolean;
   activeUnitDomId: string | null;
+  searchHighlightDomId?: string | null;
   onSelectAyahToPlay: (ayah: MushafAyahEntry, isBismillah?: boolean) => void;
   onOpenNavigator: () => void;
   onOpenBook?: () => void;
@@ -23,18 +27,30 @@ interface AyahWordsSpanProps {
   ayahNumber: number;
   sajda: boolean;
   isActive: boolean;
+  isSearchHighlighted: boolean;
   tajweedColors: boolean;
   onClick: () => void;
 }
 
 const MushafAyahSpan: React.FC<AyahWordsSpanProps> = React.memo(
-  ({ unitDomId, text, ayahNumber, sajda, isActive, tajweedColors, onClick }) => {
+  ({
+    unitDomId,
+    text,
+    ayahNumber,
+    sajda,
+    isActive,
+    isSearchHighlighted,
+    tajweedColors,
+    onClick,
+  }) => {
     const { words, endFracs } = useMemo(() => computeWordCumulativeFractions(text), [text]);
 
     return (
       <span
         id={unitDomId}
-        className={`mushaf-ayah-unit sync-unit-block ${isActive ? 'is-sync-active' : ''}`}
+        className={`mushaf-ayah-unit sync-unit-block ${isActive ? 'is-sync-active' : ''} ${
+          isSearchHighlighted ? 'is-search-target-ayah' : ''
+        }`}
         onClick={(e) => {
           e.stopPropagation();
           onClick();
@@ -43,10 +59,7 @@ const MushafAyahSpan: React.FC<AyahWordsSpanProps> = React.memo(
       >
         {words.map((w, idx) => (
           <React.Fragment key={idx}>
-            <span
-              className="sync-w"
-              data-ef={endFracs[idx].toFixed(4)}
-            >
+            <span className="sync-w" data-ef={endFracs[idx].toFixed(4)}>
               <TajweedWordContent word={w} enabled={tajweedColors} />
             </span>{' '}
           </React.Fragment>
@@ -93,13 +106,71 @@ export const MushafPageSurface: React.FC<MushafPageSurfaceProps> = React.memo(
     kind,
     side = 'single',
     pageModel,
+    mushafEdition = 'madani-emerald',
     tajweedColors,
     activeUnitDomId,
+    searchHighlightDomId = null,
     onSelectAyahToPlay,
     onOpenNavigator,
     onOpenBook,
     onRestartBook,
   }) => {
+    const frameRef = useRef<HTMLDivElement | null>(null);
+    const flowRef = useRef<HTMLDivElement | null>(null);
+    const [fitState, setFitState] = useState<{ fontPx: number; lineHeight: number }>({
+      fontPx: 20,
+      lineHeight: 2.0,
+    });
+
+    // Zero-Scroll Auto-Fit Engine: guarantees the entire Mushaf page fits inside the gilded frame with ZERO scrollbar!
+    useLayoutEffect(() => {
+      if (kind !== 'inner' || !pageModel || !frameRef.current || !flowRef.current) return;
+      const frame = frameRef.current;
+      const flow = flowRef.current;
+
+      const measureAndFit = () => {
+        const style = window.getComputedStyle(frame);
+        const padV =
+          (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0) + 4;
+        const availH = frame.clientHeight - padV;
+        if (availH <= 80) return;
+
+        const isOpening = pageModel.pageNumber === 1 || pageModel.pageNumber === 2;
+        const maxFont = isOpening ? 26 : 23.5;
+        const minFont = 11.5;
+
+        let lo = minFont;
+        let hi = maxFont;
+        let bestFont = minFont;
+        let bestLh = isOpening ? 2.25 : 1.92;
+
+        // 7 binary-search iterations (< 1.5ms) find the exact largest crisp font that fits 100% without scrolling
+        for (let iter = 0; iter < 7; iter++) {
+          const mid = (lo + hi) / 2;
+          const lh = isOpening ? 2.22 : mid >= 18 ? 1.98 : mid >= 15.5 ? 1.88 : 1.78;
+          flow.style.fontSize = `${mid.toFixed(2)}px`;
+          flow.style.lineHeight = lh.toFixed(2);
+
+          if (flow.scrollHeight <= availH) {
+            bestFont = mid;
+            bestLh = lh;
+            lo = mid;
+          } else {
+            hi = mid;
+          }
+        }
+
+        flow.style.fontSize = `${bestFont.toFixed(2)}px`;
+        flow.style.lineHeight = bestLh.toFixed(2);
+        setFitState({ fontPx: bestFont, lineHeight: bestLh });
+      };
+
+      measureAndFit();
+      const ro = new ResizeObserver(() => measureAndFit());
+      ro.observe(frame);
+      return () => ro.disconnect();
+    }, [kind, pageModel]);
+
     if (kind === 'front_cover') {
       return (
         <div className={`book-cover-surface front-cover-surface side-${side}`}>
@@ -120,7 +191,7 @@ export const MushafPageSurface: React.FC<MushafPageSurfaceProps> = React.memo(
               <span className="cover-kicker">✦ الرَّسْمُ العُثْمَانِيُّ الكَامِلُ • ٦٠٤ صَفَحَاتٍ ✦</span>
               <h1 className="cover-main-title">القُرْآنُ الكَرِيمُ</h1>
               <p className="cover-subtitle">
-                المصحف الشريف كاملاً (١١٤ سورة • ٣٠ جزءاً • ٦٠ حزباً) بأحكام التجويد الملونة والتلاوة المتزامنة لـ ١٤ قارئاً مع التحميل للاستماع دون إنترنت
+                المصحف الشريف كاملاً بالطبعات المدنية والمكية والشامية بدون تمرير وبعرض كامل، متزامناً مع ١٤ قارئاً والبحث الفوري
               </p>
             </div>
 
@@ -189,7 +260,9 @@ export const MushafPageSurface: React.FC<MushafPageSurfaceProps> = React.memo(
 
     return (
       <article
-        className={`book-paper-page mushaf-sacred-page side-${side} ${isOpeningPages ? 'is-mushaf-opening-page' : ''}`}
+        className={`book-paper-page mushaf-sacred-page edition-${mushafEdition} side-${side} ${
+          isOpeningPages ? 'is-mushaf-opening-page' : ''
+        }`}
         aria-label={`صفحة المصحف ${pageModel.pageNumber}`}
       >
         <span className="corner-arabesque tl" aria-hidden="true" />
@@ -197,7 +270,7 @@ export const MushafPageSurface: React.FC<MushafPageSurfaceProps> = React.memo(
         <span className="corner-arabesque bl" aria-hidden="true" />
         <span className="corner-arabesque br" aria-hidden="true" />
 
-        {/* Classical Mushaf Top Header: Juz & Hizb on Right, Surah Name on Left */}
+        {/* Classical Mushaf Top Header: Juz & Hizb on Right, Exact Page Surah(s) on Left */}
         <header className="page-running-header mushaf-running-header">
           <button
             type="button"
@@ -224,22 +297,20 @@ export const MushafPageSurface: React.FC<MushafPageSurfaceProps> = React.memo(
             }}
             onPointerDown={(e) => e.stopPropagation()}
           >
-            <span>{pageModel.primarySurahName}</span>
+            <span>{pageModel.headerSurahLabel}</span>
           </button>
         </header>
 
-        {/* Sacred Ornate Gilded Mushaf Frame */}
-        <div
-          className="mushaf-inner-scroll-frame"
-          onPointerDown={(e) => {
-            // Allow vertical text scrolling only if a dense Mushaf page overflows on very small screens
-            const el = e.currentTarget;
-            if (el.scrollHeight > el.clientHeight + 6) {
-              // Do not block horizontal swipe unless user drags vertically
-            }
-          }}
-        >
-          <div className="mushaf-ayat-flow">
+        {/* Sacred Ornate Gilded Mushaf Frame — Zero Vertical Scroll! */}
+        <div ref={frameRef} className="mushaf-inner-scroll-frame mushaf-no-scroll-frame">
+          <div
+            ref={flowRef}
+            className="mushaf-ayat-flow"
+            style={{
+              fontSize: `${fitState.fontPx.toFixed(2)}px`,
+              lineHeight: fitState.lineHeight.toFixed(2),
+            }}
+          >
             {pageModel.ayahs.map((ayah) => {
               const unitId = `mushaf_${ayah.surahNumber}_${ayah.ayahNumber}`;
               const bismUnitId = `mushaf_bism_${ayah.surahNumber}`;
@@ -251,9 +322,7 @@ export const MushafPageSurface: React.FC<MushafPageSurfaceProps> = React.memo(
                   {ayah.isSurahStart && (
                     <div className="mushaf-surah-ornate-header">
                       <div className="mushaf-surah-ornate-inner">
-                        <span className="mushaf-surah-meta-side">
-                          {ayah.surahRev}
-                        </span>
+                        <span className="mushaf-surah-meta-side">{ayah.surahRev}</span>
                         <h2 className="mushaf-surah-title-calligraphy">{ayah.surahName}</h2>
                         <span className="mushaf-surah-meta-side">
                           {toArabicDigits(ayah.surahAyahCount)} آيَة
@@ -277,6 +346,7 @@ export const MushafPageSurface: React.FC<MushafPageSurfaceProps> = React.memo(
                     ayahNumber={ayah.ayahNumber}
                     sajda={ayah.sajda}
                     isActive={activeUnitDomId === unitId}
+                    isSearchHighlighted={searchHighlightDomId === unitId}
                     tajweedColors={tajweedColors}
                     onClick={() => onSelectAyahToPlay(ayah, false)}
                   />

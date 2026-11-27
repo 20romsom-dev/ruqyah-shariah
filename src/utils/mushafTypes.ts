@@ -38,6 +38,7 @@ export interface MushafPageModel {
   juz: number;
   hizb: number;
   primarySurahName: string;
+  headerSurahLabel: string;
   primarySurahNumber: number;
   ayahs: MushafAyahEntry[];
 }
@@ -75,10 +76,10 @@ export interface BuiltMushafIndex {
  */
 export function normalizeArabicSearch(input: string): string {
   return input
-    // Replace Uthmani dagger alif (ٰ) with regular alif when users type modern spelling (الرحمن / هذا / إله)
+    // Replace Uthmani dagger alif (ٰ) with empty when users type modern spelling (الرحمن / هذا / إله)
     .replace(/\u0670/g, '')
-    // Strip all harakat, sukun, shadda, maddah, waqf marks, tatweel
-    .replace(/[\u0610-\u061A\u064B-\u065F\u06D6-\u06ED\u0640\u06E5\u06E6]/g, '')
+    // Strip all harakat, sukun, shadda, maddah, waqf marks, tatweel, Uthmani high/low symbols
+    .replace(/[\u0610-\u061A\u064B-\u065F\u06D6-\u06ED\u0640\u06E1\u06E5\u06E6\ufeff]/g, '')
     // Normalize alif variants (ٱ أ إ آ) -> ا
     .replace(/[ٱأإآ]/g, 'ا')
     // Normalize alif maqsura -> ي and ta marbuta -> ه
@@ -105,6 +106,16 @@ export function normalizeArabicSearchExpandedAlif(input: string): string {
   );
 }
 
+const BISMILLAH_PREFIX = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
+
+function stripEmbeddedBismillah(surahNum: number, ayahNum: number, rawText: string): string {
+  const clean = rawText.replace(/^\ufeff/, '').trim();
+  if (surahNum !== 1 && surahNum !== 9 && ayahNum === 1 && clean.startsWith(BISMILLAH_PREFIX)) {
+    return clean.slice(BISMILLAH_PREFIX.length).trim();
+  }
+  return clean;
+}
+
 let cachedMushafPromise: Promise<BuiltMushafIndex> | null = null;
 
 export function loadFullMushafIndex(): Promise<BuiltMushafIndex> {
@@ -129,7 +140,8 @@ export function loadFullMushafIndex(): Promise<BuiltMushafIndex> {
         surahNormMap.set(s.n, cleanSurahName);
 
         for (const tuple of s.a) {
-          const [ayahNum, text, page, juz, hizbQuarter, sajdaNum] = tuple;
+          const [ayahNum, rawText, page, juz, hizbQuarter, sajdaNum] = tuple;
+          const text = stripEmbeddedBismillah(s.n, ayahNum, rawText);
           const hizb = Math.floor((hizbQuarter - 1) / 4) + 1;
           const normA = normalizeArabicSearch(text);
           const normB = normalizeArabicSearchExpandedAlif(text);
@@ -137,7 +149,7 @@ export function loadFullMushafIndex(): Promise<BuiltMushafIndex> {
           const entry: MushafAyahEntry = {
             surahNumber: s.n,
             surahName: s.ar,
-            surahRev: s.rev,
+            surahRev: s.rev === 'M' || s.rev === 'Meccan' || s.rev === 'مكية' ? 'مَكِّيَّة' : 'مَدَنِيَّة',
             surahAyahCount: s.cnt,
             ayahNumber: ayahNum,
             text,
@@ -186,12 +198,47 @@ export function loadFullMushafIndex(): Promise<BuiltMushafIndex> {
 
       const pages: MushafPageModel[] = pageBuckets.map((ayahs, i) => {
         const first = ayahs[0];
+        const last = ayahs[ayahs.length - 1];
+        // Collect unique surahs appearing on this page in exact reading order
+        const uniqueSurahs: { num: number; name: string; startsOnPage: boolean }[] = [];
+        for (const a of ayahs) {
+          const existing = uniqueSurahs.find((u) => u.num === a.surahNumber);
+          if (!existing) {
+            uniqueSurahs.push({
+              num: a.surahNumber,
+              name: a.surahName,
+              startsOnPage: a.isSurahStart,
+            });
+          } else if (a.isSurahStart) {
+            existing.startsOnPage = true;
+          }
+        }
+
+        // Authentic Medina Mushaf convention:
+        // If a new Surah starts on this page (e.g., Surah Al-Kahf starting on page 293 after the closing verses of Al-Isra),
+        // the newly started Surah is the primary surah of the page, and the header clearly reflects all surahs on the page!
+        const startedHere = uniqueSurahs.find((u) => u.startsOnPage);
+        const primary = startedHere || uniqueSurahs[uniqueSurahs.length - 1] || {
+          num: 1,
+          name: 'سُورَةُ ٱلْفَاتِحَةِ',
+        };
+
+        let headerSurahLabel = primary.name;
+        if (uniqueSurahs.length === 2) {
+          const shortNames = uniqueSurahs.map((u) => u.name.replace(/^سُورَةُ\s+/, ''));
+          headerSurahLabel = `سُورَةُ ${shortNames[0]} • ${shortNames[1]}`;
+        } else if (uniqueSurahs.length >= 3) {
+          const shortNames = uniqueSurahs.map((u) => u.name.replace(/^سُورَةُ\s+/, ''));
+          headerSurahLabel = shortNames.join(' • ');
+        }
+
         return {
           pageNumber: i + 1,
-          juz: first ? first.juz : 1,
-          hizb: first ? first.hizb : 1,
-          primarySurahName: first ? first.surahName : 'سُورَةُ ٱلْفَاتِحَةِ',
-          primarySurahNumber: first ? first.surahNumber : 1,
+          juz: last ? last.juz : first ? first.juz : 1,
+          hizb: last ? last.hizb : first ? first.hizb : 1,
+          primarySurahName: primary.name,
+          headerSurahLabel,
+          primarySurahNumber: primary.num,
           ayahs,
         };
       });
@@ -218,13 +265,6 @@ export interface QuranSearchResult {
   wordCompletions: string[];
 }
 
-/**
- * Instant autocomplete & search across all 114 Surahs and 6,236 Ayahs:
- * - Matches Surah names ("البقرة", "يس", "الكهف", "36")
- * - Matches Surah:Ayah ("2:255" or "البقرة 255")
- * - Matches any partial word or phrase inside any Ayah ("الله لا اله الا هو", "رب الفلق", "يشفين")
- * - Generates smart word completions from matched verses!
- */
 export function searchFullMushaf(
   index: BuiltMushafIndex,
   rawQuery: string,
@@ -235,10 +275,11 @@ export function searchFullMushaf(
     return { Surahs: [], Ayahs: [], wordCompletions: [] };
   }
 
-  // Check numeric Surah:Ayah pattern (e.g., "2:255" or "٢:٢٥٥")
   const westernized = trimmed.replace(/[٠-٩]/g, (d) =>
     String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))
   );
+
+  // 1. Numeric Surah:Ayah pattern (e.g., "2:255" or "18:10")
   const refMatch = westernized.match(/^(\d{1,3})\s*[:：/-\s]\s*(\d{1,3})$/);
   if (refMatch) {
     const sNum = Number(refMatch[1]);
@@ -254,22 +295,56 @@ export function searchFullMushaf(
     };
   }
 
+  // 2. Named Surah + Ayah Number pattern (e.g., "الكهف 10", "سورة البقرة 255", "يس 9")
+  const namedRefMatch = westernized.match(/^([^\d:：/-]+?)\s*[:：/-\s]\s*(\d{1,3})$/);
+  if (namedRefMatch) {
+    const namePart = normalizeArabicSearch(namedRefMatch[1]).replace(/^سوره\s+/, '').trim();
+    const aNum = Number(namedRefMatch[2]);
+    if (namePart.length >= 2) {
+      const foundSurah = index.surahs.find((s) => {
+        const bare = normalizeArabicSearch(s.ar.replace(/^سُورَةُ\s+/, ''));
+        return bare === namePart || bare.includes(namePart);
+      });
+      if (foundSurah) {
+        const foundAyah = index.flatAyahs.find(
+          (a) => a.surahNumber === foundSurah.n && a.ayahNumber === aNum
+        );
+        return {
+          Surahs: [foundSurah],
+          Ayahs: foundAyah ? [foundAyah] : [],
+          wordCompletions: [],
+        };
+      }
+    }
+  }
+
   const qNorm = normalizeArabicSearch(trimmed);
   if (!qNorm) {
     return { Surahs: [], Ayahs: [], wordCompletions: [] };
   }
 
-  // 1. Match Surahs by name or number
+  // Strip optional leading "سورة" when matching surahs so "سورة الكهف" and "الكهف" rank exact surah #1!
+  const qSurahProbe = qNorm.replace(/^سوره\s+/, '').trim();
+
   const matchedSurahs: MushafSurah[] = [];
   const pureNum = /^\d{1,3}$/.test(westernized) ? Number(westernized) : -1;
   for (const s of index.surahs) {
+    const bareNorm = normalizeArabicSearch(s.ar.replace(/^سُورَةُ\s+/, ''));
     const sNorm = index.surahNormMap.get(s.n) || '';
-    if (s.n === pureNum || sNorm.includes(qNorm)) {
+    if (s.n === pureNum || bareNorm === qSurahProbe || sNorm.includes(qNorm) || bareNorm.includes(qSurahProbe)) {
       matchedSurahs.push(s);
     }
   }
+  // Sort exact bare surah match first
+  matchedSurahs.sort((a, b) => {
+    const aBare = normalizeArabicSearch(a.ar.replace(/^سُورَةُ\s+/, ''));
+    const bBare = normalizeArabicSearch(b.ar.replace(/^سُورَةُ\s+/, ''));
+    const aExact = aBare === qSurahProbe || a.n === pureNum ? 0 : 1;
+    const bExact = bBare === qSurahProbe || b.n === pureNum ? 0 : 1;
+    return aExact - bExact || a.n - b.n;
+  });
 
-  // 2. Match Ayahs (phrase match first, then multi-token match)
+  // 3. Match Ayahs (phrase match first, then multi-token match)
   const qTokens = qNorm.split(' ').filter(Boolean);
   const lastToken = qTokens[qTokens.length - 1] || '';
   const exactPhraseAyahs: MushafAyahEntry[] = [];
@@ -281,7 +356,6 @@ export function searchFullMushaf(
       if (exactPhraseAyahs.length < maxAyahs) {
         exactPhraseAyahs.push(a);
       }
-      // Collect autocomplete next-word / word-completion suggestions
       if (lastToken.length >= 2 && completionCounts.size < 14) {
         const origWords = a.text.split(/\s+/);
         for (let i = 0; i < origWords.length; i++) {

@@ -385,18 +385,36 @@ export function App() {
     let leafH: number;
 
     if (isTwoPage) {
-      const maxSpreadW = Math.min(viewport.w - 30, 1240);
-      const leafAspect = compactLandscape ? 1.14 : 0.75;
+      const maxSpreadW = Math.min(
+        viewport.w - (appPhase === 'mushaf' ? 14 : 30),
+        appPhase === 'mushaf' ? 1420 : 1240
+      );
+      const leafAspect = compactLandscape ? 1.16 : appPhase === 'mushaf' ? 0.86 : 0.75;
       const idealLeafW = Math.floor(availH * leafAspect);
-      leafW = Math.max(250, Math.min(Math.floor(maxSpreadW / 2), idealLeafW));
-      leafH = compactLandscape ? availH : Math.min(availH, Math.floor(leafW * 1.46));
+      leafW = Math.max(260, Math.min(Math.floor(maxSpreadW / 2), idealLeafW));
+      leafH = availH;
     } else {
-      const maxSingleW = Math.min(viewport.w - 18, 560);
-      leafH = Math.min(availH, 860);
-      leafW = Math.max(260, Math.min(maxSingleW, Math.floor(leafH * 0.76)));
+      if (appPhase === 'mushaf') {
+        // Full wide Mushaf layout (edge-to-edge comfortable reading width)
+        leafH = Math.min(availH, 920);
+        leafW = Math.max(290, Math.min(viewport.w - 8, 760));
+      } else {
+        const maxSingleW = Math.min(viewport.w - 18, 560);
+        leafH = Math.min(availH, 860);
+        leafW = Math.max(260, Math.min(maxSingleW, Math.floor(leafH * 0.76)));
+      }
     }
 
-    const padX = compactLandscape ? 14 : leafW < 340 ? 15 : 22;
+    const padX =
+      appPhase === 'mushaf'
+        ? compactLandscape
+          ? 8
+          : 10
+        : compactLandscape
+          ? 14
+          : leafW < 340
+            ? 15
+            : 22;
     const padY = compactLandscape ? 5 : 9;
     const runningHeaderH = compactLandscape ? 25 : 31;
     const runningFooterH = compactLandscape ? 23 : 28;

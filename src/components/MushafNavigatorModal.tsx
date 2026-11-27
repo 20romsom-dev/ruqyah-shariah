@@ -22,6 +22,7 @@ interface MushafNavigatorModalProps {
   mushafIndex: BuiltMushafIndex;
   cachedSurahsSet: Set<number>;
   onJumpToMushafPage: (page1to604: number) => void;
+  onJumpToAyah: (ayah: MushafAyahEntry) => void;
   onJumpAndPlayAyah: (ayah: MushafAyahEntry) => void;
 }
 
@@ -32,6 +33,7 @@ export const MushafNavigatorModal: React.FC<MushafNavigatorModalProps> = ({
   mushafIndex,
   cachedSurahsSet,
   onJumpToMushafPage,
+  onJumpToAyah,
   onJumpAndPlayAyah,
 }) => {
   const [tab, setTab] = useState<'surahs' | 'juz' | 'hizb' | 'search'>(initialTab);
@@ -152,7 +154,14 @@ export const MushafNavigatorModal: React.FC<MushafNavigatorModalProps> = ({
                   id={`btn-jump-surah-${s.n}`}
                   className="toc-item-btn"
                   onClick={() => {
-                    onJumpToMushafPage(s.pg);
+                    const firstAyah = mushafIndex.flatAyahs.find(
+                      (a) => a.surahNumber === s.n && a.ayahNumber === 1
+                    );
+                    if (firstAyah) {
+                      onJumpToAyah(firstAyah);
+                    } else {
+                      onJumpToMushafPage(s.pg);
+                    }
                     onClose();
                   }}
                 >
@@ -167,7 +176,7 @@ export const MushafNavigatorModal: React.FC<MushafNavigatorModalProps> = ({
                       )}
                     </strong>
                     <small>
-                      {s.rev} • {toArabicDigits(s.cnt)} آية • الجزء {toArabicDigits(s.jz)} • الحزب {toArabicDigits(s.hz)}
+                      {s.rev === 'M' || s.rev === 'Meccan' || s.rev === 'مكية' ? 'مكية' : 'مدنية'} • {toArabicDigits(s.cnt)} آية • الجزء {toArabicDigits(s.jz)} • الحزب {toArabicDigits(s.hz)}
                     </small>
                   </span>
                   <span className="toc-page-pill">ص {toArabicDigits(s.pg)}</span>
@@ -244,7 +253,7 @@ export const MushafNavigatorModal: React.FC<MushafNavigatorModalProps> = ({
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="ابحث باسم السورة، أو جزء من آية، أو كلمة (مثل: الشفاء، الكرسي، ٢:٢٥٥)..."
+                placeholder="ابحث باسم السورة، أو جزء من آية، أو كلمة (مثل: الكهف ١٠، الكرسي، ٢:٢٥٥)..."
                 className="mushaf-search-input"
               />
               {query && (
@@ -258,7 +267,6 @@ export const MushafNavigatorModal: React.FC<MushafNavigatorModalProps> = ({
               )}
             </div>
 
-            {/* Smart Word Autocomplete Suggestions */}
             {searchResults.wordCompletions.length > 0 && (
               <div className="autocomplete-chips-row">
                 <span className="autocomplete-hint">
@@ -287,7 +295,7 @@ export const MushafNavigatorModal: React.FC<MushafNavigatorModalProps> = ({
                 <div className="starter-pills">
                   {[
                     'آية الكرسي',
-                    'الله لا إله إلا هو',
+                    'الكهف 10',
                     'وننزل من القرآن ما هو شفاء',
                     'سورة الكهف',
                     'سورة يس',
@@ -321,7 +329,14 @@ export const MushafNavigatorModal: React.FC<MushafNavigatorModalProps> = ({
                     type="button"
                     className="toc-item-btn"
                     onClick={() => {
-                      onJumpToMushafPage(s.pg);
+                      const firstAyah = mushafIndex.flatAyahs.find(
+                        (a) => a.surahNumber === s.n && a.ayahNumber === 1
+                      );
+                      if (firstAyah) {
+                        onJumpToAyah(firstAyah);
+                      } else {
+                        onJumpToMushafPage(s.pg);
+                      }
                       onClose();
                     }}
                   >
@@ -329,7 +344,7 @@ export const MushafNavigatorModal: React.FC<MushafNavigatorModalProps> = ({
                     <span className="toc-item-text">
                       <strong>{s.ar}</strong>
                       <small>
-                        {s.rev} • {toArabicDigits(s.cnt)} آية • الجزء {toArabicDigits(s.jz)}
+                        {s.rev === 'M' || s.rev === 'Meccan' || s.rev === 'مكية' ? 'مكية' : 'مدنية'} • {toArabicDigits(s.cnt)} آية • الجزء {toArabicDigits(s.jz)}
                       </small>
                     </span>
                     <span className="toc-page-pill">ص {toArabicDigits(s.pg)}</span>
@@ -360,7 +375,7 @@ export const MushafNavigatorModal: React.FC<MushafNavigatorModalProps> = ({
                     <p
                       className="search-ayah-snippet"
                       onClick={() => {
-                        onJumpToMushafPage(a.page);
+                        onJumpToAyah(a);
                         onClose();
                       }}
                     >
@@ -371,11 +386,11 @@ export const MushafNavigatorModal: React.FC<MushafNavigatorModalProps> = ({
                         type="button"
                         className="search-go-btn"
                         onClick={() => {
-                          onJumpToMushafPage(a.page);
+                          onJumpToAyah(a);
                           onClose();
                         }}
                       >
-                        <BookOpen size={13} /> فتح الصفحة
+                        <BookOpen size={13} /> انتقال للآية في الصفحة
                       </button>
                       <button
                         type="button"

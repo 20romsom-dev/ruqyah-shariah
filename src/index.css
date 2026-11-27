@@ -6022,4 +6022,145 @@ body,
   text-decoration: none;
 }
 
+/* =========================================================================
+   ZERO-SCROLL WIDE MUSHAF + 4 AUTHENTIC MUSHAF EDITIONS + SEARCH HIGHLIGHT
+   ========================================================================= */
+.mushaf-inner-scroll-frame.mushaf-no-scroll-frame {
+  overflow: hidden !important;
+  touch-action: none;
+  padding: 7px 10px;
+  margin: 1px 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.mushaf-no-scroll-frame .mushaf-surah-ornate-header {
+  margin: 3px 0 4px;
+  padding: 2px;
+}
+
+.mushaf-no-scroll-frame .mushaf-surah-ornate-inner {
+  padding: 2px 8px;
+}
+
+.mushaf-no-scroll-frame .mushaf-bismillah-line {
+  margin: 1px 0 3px;
+  padding: 1px 4px;
+}
+
+/* Search Target Verse Highlight Pulse */
+.mushaf-ayah-unit.is-search-target-ayah {
+  background: hsla(43, 96%, 56%, 0.34);
+  box-shadow: 0 0 0 2px hsla(38, 92%, 46%, 0.72);
+  border-radius: 6px;
+  animation: searchAyahPulse 1.6s ease-in-out 3;
+}
+
+@keyframes searchAyahPulse {
+  0%, 100% {
+    background: hsla(43, 96%, 56%, 0.26);
+  }
+  50% {
+    background: hsla(43, 98%, 58%, 0.48);
+  }
+}
+
+/* 1. MADANI EMERALD EDITION (مصحف المدينة النبوية — الإطار الأخضر والورق الكريمي) */
+.mushaf-sacred-page.edition-madani-emerald {
+  background: linear-gradient(180deg, #fbf7ec 0%, #f7f0df 60%, #f2e8d2 100%) !important;
+  border: 2px solid #0e5a3e !important;
+  color: #111614 !important;
+  --ink-primary: #111614;
+  --quran-emerald: #0b4f36;
+  --bismillah-crimson: #8b1e2d;
+  --gold-antique: #9f7322;
+  --gold-deep: #0b4f36;
+}
+
+.mushaf-sacred-page.edition-madani-emerald .mushaf-inner-scroll-frame {
+  background: rgba(255, 253, 246, 0.92) !important;
+  border: 3px double #0d6344 !important;
+  box-shadow: inset 0 0 0 2px rgba(201, 154, 52, 0.38);
+}
+
+.mushaf-sacred-page.edition-madani-emerald .mushaf-surah-ornate-header {
+  border-color: #0d6344;
+  background: linear-gradient(90deg, rgba(13, 99, 68, 0.16) 0%, rgba(212, 169, 66, 0.32) 50%, rgba(13, 99, 68, 0.16) 100%);
+}
+
+/* 2. MAKKI GOLD EDITION (المصحف المكي الذهبي — مستوحى من كسوة الكعبة والحزام المذهّب) */
+.mushaf-sacred-page.edition-makki-gold {
+  background: linear-gradient(180deg, #fcf5e3 0%, #f6ead0 62%, #eedcb7 100%) !important;
+  border: 2px solid #9c721c !important;
+  color: #141008 !important;
+  --ink-primary: #141008;
+  --quran-emerald: #5c3d06;
+  --bismillah-crimson: #7a1c1c;
+  --gold-antique: #9c721c;
+  --gold-deep: #5c3d06;
+}
+
+.mushaf-sacred-page.edition-makki-gold .mushaf-inner-scroll-frame {
+  background: rgba(255, 250, 238, 0.9) !important;
+  border: 3px double #b68624 !important;
+  box-shadow: inset 0 0 0 2px rgba(28, 24, 18, 0.22);
+}
+
+.mushaf-sacred-page.edition-makki-gold .mushaf-surah-ornate-header {
+  border-color: #b68624;
+  background: linear-gradient(90deg, #1f1b14 0%, #3a2e16 50%, #1f1b14 100%);
+}
+
+.mushaf-sacred-page.edition-makki-gold .mushaf-surah-title-calligraphy,
+.mushaf-sacred-page.edition-makki-gold .mushaf-surah-meta-side {
+  color: #f8de8c !important;
+}
+
+/* 3. SHAMI / AZHARI HERITAGE EDITION (المصحف الشامي الأزهري التراثي — عنابي ولازوردي) */
+.mushaf-sacred-page.edition-shami-cream {
+  background: linear-gradient(180deg, #fffdf9 0%, #faf3ea 65%, #f3e7d8 100%) !important;
+  border: 2px solid #7c1d34 !important;
+  color: #090b10 !important;
+  --ink-primary: #090b10;
+  --quran-emerald: #7c1d34;
+  --bismillah-crimson: #1d3b7c;
+  --gold-antique: #8c283e;
+  --gold-deep: #1d3b7c;
+}
+
+.mushaf-sacred-page.edition-shami-cream .mushaf-inner-scroll-frame {
+  background: #fffefb !important;
+  border: 3px double #7c1d34 !important;
+  box-shadow: inset 0 0 0 2px rgba(29, 59, 124, 0.22);
+}
+
+.mushaf-sacred-page.edition-shami-cream .mushaf-surah-ornate-header {
+  border-color: #7c1d34;
+  background: linear-gradient(90deg, rgba(124, 29, 52, 0.14) 0%, rgba(29, 59, 124, 0.16) 50%, rgba(124, 29, 52, 0.14) 100%);
+}
+
+/* 4. NIGHT HARAMAIN EDITION (مصحف القيام الليلي — كحلي ملكي مريح للبصر) */
+.mushaf-sacred-page.edition-night-haramain {
+  background: linear-gradient(180deg, #0c1622 0%, #09111b 65%, #070d15 100%) !important;
+  border: 2px solid rgba(218, 175, 78, 0.55) !important;
+  color: #f3ebd6 !important;
+  --ink-primary: #f3ebd6;
+  --quran-emerald: #f5d47a;
+  --bismillah-crimson: #7dd3fc;
+  --gold-antique: #e6bd56;
+  --gold-deep: #f5d47a;
+}
+
+.mushaf-sacred-page.edition-night-haramain .mushaf-inner-scroll-frame {
+  background: rgba(13, 24, 38, 0.92) !important;
+  border: 2.5px double rgba(218, 175, 78, 0.6) !important;
+}
+
+.mushaf-sacred-page.edition-night-haramain .running-chapter-btn,
+.mushaf-sacred-page.edition-night-haramain .page-number-medallion {
+  color: #f5d47a !important;
+}
+
+
 

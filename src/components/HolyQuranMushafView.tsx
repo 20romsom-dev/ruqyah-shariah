@@ -30,7 +30,7 @@ import {
   resolveMushafAudioPlayableUrl,
   getReciterOfflineMeta,
 } from '../utils/offlineQuranAudio';
-import { MushafPageSurface } from './MushafPageSurface';
+import { MushafPageSurface, type MushafEditionId } from './MushafPageSurface';
 import { MushafNavigatorModal } from './MushafNavigatorModal';
 import { MushafOfflineModal } from './MushafOfflineModal';
 import { updateSynchronizedWordsDOM } from './SynchronizedWords';
@@ -39,6 +39,38 @@ import { toArabicDigits } from '../utils/arabicNumerals';
 
 export type AyahRepeatOption = 1 | 2 | 3 | 5 | 7 | -1; // -1 = infinite loop
 export type SurahRepeatOption = 1 | 2 | 3 | -1; // -1 = infinite loop
+
+const MUSHAF_EDITIONS: {
+  id: MushafEditionId;
+  titleAr: string;
+  badgeAr: string;
+  descAr: string;
+}[] = [
+  {
+    id: 'madani-emerald',
+    titleAr: 'المُصْحَفُ المَدَنِيُّ (طَبْعَةُ المَدِينَةِ النَّبَوِيَّةِ)',
+    badgeAr: 'مَدَنِيّ • أَخْضَرُ وَذَهَبِيّ',
+    descAr: 'ورق كريمي أصيل بإطار أخضر زمردي وزخارف ذهبية على غرار مصحف مجمع الملك فهد بالمدينة المنورة.',
+  },
+  {
+    id: 'makki-gold',
+    titleAr: 'المُصْحَفُ المَكِّيُّ الذَّهَبِيُّ (طَبْعَةُ الحَرَمِ المَكِّيِّ)',
+    badgeAr: 'مَكِّيّ • كِسْوَةُ الكَعْبَةِ وَالذَّهَب',
+    descAr: 'رقّ عاجي دافئ بإطار مذهّب فخم مستوحى من نقوش كسوة الكعبة المشرفة وحزامها الذهبي.',
+  },
+  {
+    id: 'shami-cream',
+    titleAr: 'المُصْحَفُ الشَّامِيُّ الأَزْهَرِيُّ التُّرَاثِيُّ',
+    badgeAr: 'تُرَاثِيّ • عُنَّابِيّ وَلازَوَرْدِيّ',
+    descAr: 'تصميم المصاحف الشامية والأزهرية الكلاسيكية بترويسات ياقوتية وحبر أسود فاحم عالي الوضوح.',
+  },
+  {
+    id: 'night-haramain',
+    titleAr: 'مُصْحَفُ القِيَامِ اللَّيْلِيِّ المُرِيحِ لِلْعَيْنِ',
+    badgeAr: 'لَيْلِيّ • كُحْلِيّ مَلَكِيّ وَذَهَب',
+    descAr: 'خلفية داكنة هادئة لقيام الليل وتلاوة السحر مع حروف قرآنية ناصعة وإطار ذهبي مريح للبصر.',
+  },
+];
 
 interface MushafQueueItem {
   domId: string;
@@ -79,15 +111,23 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
     return savedPage > 0 ? savedPage : 0;
   });
 
+  const [mushafEdition, setMushafEdition] = useState<MushafEditionId>(() => {
+    const saved = localStorage.getItem('mushaf_edition_style_v1') as MushafEditionId | null;
+    return saved || 'madani-emerald';
+  });
+
   const [tajweedColors, setTajweedColors] = useState<boolean>(() => {
     return localStorage.getItem('mushaf_tajweed_colors_v1') !== 'false';
   });
 
-  // Modals
+  // Modals & Highlights
   const [navOpen, setNavOpen] = useState<boolean>(false);
   const [navTab, setNavTab] = useState<'surahs' | 'juz' | 'hizb' | 'search'>('surahs');
   const [offlineModalOpen, setOfflineModalOpen] = useState<boolean>(false);
   const [reciterModalOpen, setReciterModalOpen] = useState<boolean>(false);
+  const [editionModalOpen, setEditionModalOpen] = useState<boolean>(false);
+  const [searchHighlightDomId, setSearchHighlightDomId] = useState<string | null>(null);
+  const searchHighlightTimerRef = useRef<number | null>(null);
 
   // Reciter & Repeat Controls
   const [reciterId, setReciterId] = useState<string>(
@@ -463,6 +503,7 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
 
       audio.src = playableUrl;
 
+      let lastFollowSnapMs = 0;
       const syncLoop = () => {
         if (!audio || audio.paused) return;
         const dur = audio.duration;
@@ -470,6 +511,18 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
           const frac = Math.min(1, Math.max(0, audio.currentTime / dur));
           if (progressFillRef.current) {
             progressFillRef.current.style.transform = `scaleX(${frac.toFixed(4)})`;
+          }
+          // If the user flipped pages away while recitation is active, snap back cleanly to the recited verse's page!
+          const expectedPos = isTwoPage ? Math.ceil(item.page / 2) : item.page;
+          const nowMs = performance.now();
+          if (
+            positionRef.current !== expectedPos &&
+            !isSettlingRef.current &&
+            !dragRef.current.active &&
+            nowMs - lastFollowSnapMs > 900
+          ) {
+            lastFollowSnapMs = nowMs;
+            animateToMushafPage(item.page);
           }
           updateSynchronizedWordsDOM(item.domId, frac);
         }
@@ -535,7 +588,7 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
         setIsPlaying(false);
       });
     },
-    [animateToMushafPage, stopAudio]
+    [animateToMushafPage, isTwoPage, stopAudio]
   );
 
   const handleTogglePlayPause = () => {
@@ -550,6 +603,16 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
     }
 
     if (currentQIdxRef.current >= 0 && audioRef.current && audioRef.current.src) {
+      const curItem = q[currentQIdxRef.current];
+      const expectedPos = curItem
+        ? isTwoPage
+          ? Math.ceil(curItem.page / 2)
+          : curItem.page
+        : -1;
+      // Resume if still on same page, OR snap back to the paused verse's page so it's always visible!
+      if (curItem && positionRef.current !== expectedPos) {
+        animateToMushafPage(curItem.page);
+      }
       setIsPlaying(true);
       audioRef.current.play().catch(() => setIsPlaying(false));
       return;
@@ -665,6 +728,21 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
     settleFlip(d.lockedDir, progressRef.current, shouldComplete ? 1 : 0);
   };
 
+  const handleJumpToAyahAndHighlight = useCallback(
+    (ayah: MushafAyahEntry) => {
+      const domId = `mushaf_${ayah.surahNumber}_${ayah.ayahNumber}`;
+      animateToMushafPage(ayah.page);
+      setSearchHighlightDomId(domId);
+      if (searchHighlightTimerRef.current !== null) {
+        window.clearTimeout(searchHighlightTimerRef.current);
+      }
+      searchHighlightTimerRef.current = window.setTimeout(() => {
+        setSearchHighlightDomId(null);
+      }, 6500);
+    },
+    [animateToMushafPage]
+  );
+
   // Helper renderers for 1-page & 2-page Mushaf slots
   const renderSingleSlot = (pos: number) => {
     if (pos <= 0) {
@@ -672,8 +750,10 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
         <MushafPageSurface
           kind="front_cover"
           side="single"
+          mushafEdition={mushafEdition}
           tajweedColors={tajweedColors}
           activeUnitDomId={activeUnitDomId}
+          searchHighlightDomId={searchHighlightDomId}
           onSelectAyahToPlay={handleSelectAyahOnPage}
           onOpenNavigator={() => {
             setNavTab('surahs');
@@ -688,8 +768,10 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
         <MushafPageSurface
           kind="back_cover"
           side="single"
+          mushafEdition={mushafEdition}
           tajweedColors={tajweedColors}
           activeUnitDomId={activeUnitDomId}
+          searchHighlightDomId={searchHighlightDomId}
           onSelectAyahToPlay={handleSelectAyahOnPage}
           onOpenNavigator={() => setNavOpen(true)}
           onRestartBook={() => {
@@ -704,8 +786,10 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
         kind="inner"
         side="single"
         pageModel={mushafIndex?.pages[pos - 1]}
+        mushafEdition={mushafEdition}
         tajweedColors={tajweedColors}
         activeUnitDomId={activeUnitDomId}
+        searchHighlightDomId={searchHighlightDomId}
         onSelectAyahToPlay={handleSelectAyahOnPage}
         onOpenNavigator={() => {
           setNavTab('surahs');
@@ -728,8 +812,10 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
         kind="inner"
         side={half}
         pageModel={mushafIndex?.pages[pIdx]}
+        mushafEdition={mushafEdition}
         tajweedColors={tajweedColors}
         activeUnitDomId={activeUnitDomId}
+        searchHighlightDomId={searchHighlightDomId}
         onSelectAyahToPlay={handleSelectAyahOnPage}
         onOpenNavigator={() => {
           setNavTab('surahs');
@@ -841,6 +927,25 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
         <div className="topbar-left">
           <button
             type="button"
+            id="btn-open-mushaf-editions"
+            className="topbar-btn gold-accent-btn"
+            onClick={() => setEditionModalOpen(true)}
+            title="اختيار طبعة وتصميم المصحف (مدني / مكي / شامي / قيام الليل)"
+          >
+            <Palette size={14} />
+            <span>
+              {mushafEdition === 'madani-emerald'
+                ? 'مَدَنِيّ'
+                : mushafEdition === 'makki-gold'
+                ? 'مَكِّيّ'
+                : mushafEdition === 'shami-cream'
+                ? 'شَامِيّ'
+                : 'لَيْلِيّ'}
+            </span>
+          </button>
+
+          <button
+            type="button"
             id="btn-toggle-tajweed"
             className={`topbar-btn ${tajweedColors ? 'gold-accent-btn' : ''}`}
             onClick={() => {
@@ -864,16 +969,6 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
           >
             <DownloadCloud size={15} />
             <span className="btn-label-hide-xs">أُوفْلَايْن</span>
-          </button>
-
-          <button
-            type="button"
-            id="btn-mushaf-appearance"
-            className="topbar-icon-btn"
-            onClick={onOpenAppearance}
-            title="المظهر وحركة التقليب"
-          >
-            <Palette size={15} />
           </button>
         </div>
       </header>
@@ -1297,11 +1392,84 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
         mushafIndex={mushafIndex}
         cachedSurahsSet={cachedSurahsSet}
         onJumpToMushafPage={(pg) => animateToMushafPage(pg)}
+        onJumpToAyah={handleJumpToAyahAndHighlight}
         onJumpAndPlayAyah={(ayah) => {
-          animateToMushafPage(ayah.page);
+          handleJumpToAyahAndHighlight(ayah);
           handleSelectAyahOnPage(ayah, false);
         }}
       />
+
+      {/* Authentic Mushaf Edition Picker Modal (Madani / Makki / Shami / Night) */}
+      {editionModalOpen && (
+        <div
+          className="toc-backdrop"
+          onClick={() => setEditionModalOpen(false)}
+          onPointerDown={(e) => e.stopPropagation()}
+          role="dialog"
+          aria-modal="true"
+          aria-label="اختيار طبعة وتصميم المصحف الشريف"
+        >
+          <div className="toc-sheet reciter-sheet" onClick={(e) => e.stopPropagation()} dir="rtl">
+            <header className="toc-header">
+              <div className="toc-title-row">
+                <div className="toc-heading-group">
+                  <Palette size={19} className="gold-icon" />
+                  <h2>طَبَعَاتُ وَتَصَامِيمُ المُصْحَفِ الشَّرِيفِ</h2>
+                </div>
+                <button
+                  type="button"
+                  id="btn-close-mushaf-editions"
+                  className="toc-close-btn"
+                  onClick={() => setEditionModalOpen(false)}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <div className="reciter-options-bar">
+                <button
+                  type="button"
+                  className="reciter-opt-chip"
+                  onClick={() => {
+                    setEditionModalOpen(false);
+                    onOpenAppearance();
+                  }}
+                >
+                  إعدادات حركة التقليب وحجم الواجهة العامة ✦
+                </button>
+              </div>
+            </header>
+
+            <div className="toc-list-body">
+              {MUSHAF_EDITIONS.map((ed) => {
+                const selected = ed.id === mushafEdition;
+                return (
+                  <button
+                    key={ed.id}
+                    type="button"
+                    id={`btn-select-edition-${ed.id}`}
+                    className={`toc-item-btn reciter-row ${selected ? 'is-selected-reciter' : ''}`}
+                    onClick={() => {
+                      setMushafEdition(ed.id);
+                      localStorage.setItem('mushaf_edition_style_v1', ed.id);
+                      soundEngine.playCounterTap();
+                      setEditionModalOpen(false);
+                    }}
+                  >
+                    <span className="toc-item-num">
+                      {selected ? <Check size={15} /> : <Sparkles size={14} />}
+                    </span>
+                    <span className="toc-item-text">
+                      <strong>{ed.titleAr}</strong>
+                      <small>{ed.descAr}</small>
+                    </span>
+                    <span className="ruqyah-star-pill">{ed.badgeAr}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Offline Quran Audio Download Manager Modal */}
       <MushafOfflineModal
