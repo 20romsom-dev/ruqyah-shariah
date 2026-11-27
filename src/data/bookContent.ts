@@ -124,15 +124,34 @@ function arNum(n: number | string): string {
 
 function getSurah(num: number): RawSurah {
   const s = quranData.surahs[String(num)];
-  if (!s) throw new Error(`Missing surah ${num}`);
+  if (!s) {
+    console.warn(`Missing surah ${num} in quranData.json`);
+    return {
+      number: num,
+      name: `سورة ${arNum(num)}`,
+      revelationType: 'Meccan',
+      numberOfAyahs: 1,
+      ayahs: [{ n: 1, t: '' }],
+    };
+  }
   return s;
 }
 
 function getAyahText(ref: string): { text: string; surahName: string; surahNum: number; num: number } {
+  const [sStr, nStr] = ref.split(':');
+  const surahNum = Number(sStr) || 1;
+  const num = Number(nStr) || 1;
   const a = quranData.ayahs[ref];
-  if (!a) throw new Error(`Missing ayah ${ref}`);
-  const surahNum = Number(ref.split(':')[0]);
-  return { text: a.text, surahName: a.surahName, surahNum, num: a.numberInSurah };
+  if (a) {
+    return { text: a.text, surahName: a.surahName, surahNum, num: a.numberInSurah };
+  }
+  const s = quranData.surahs[String(surahNum)];
+  const fromSurah = s?.ayahs?.find((x) => x.n === num);
+  if (s && fromSurah) {
+    return { text: fromSurah.t, surahName: s.name, surahNum, num };
+  }
+  console.warn(`Missing ayah ${ref} in quranData.json`);
+  return { text: '', surahName: s?.name || '', surahNum, num };
 }
 
 export function buildSurahBlock(
