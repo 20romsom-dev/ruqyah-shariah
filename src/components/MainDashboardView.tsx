@@ -32,6 +32,9 @@ interface MainDashboardViewProps {
   onOpenQiblaTab: () => void;
   onOpenGhareebTab: () => void;
   onOpenHolyQuran: () => void;
+  onOpenTasbih: () => void;
+  onOpenPrayerCalendar: () => void;
+  onOpenNearbyMosques: () => void;
   onSelectBook: (bookId: LibraryBookId) => void;
   onOpenAppearance: () => void;
   listeningEnabled: boolean;
@@ -45,6 +48,9 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
   onOpenQiblaTab,
   onOpenGhareebTab,
   onOpenHolyQuran,
+  onOpenTasbih,
+  onOpenPrayerCalendar,
+  onOpenNearbyMosques,
   onSelectBook,
   onOpenAppearance,
   listeningEnabled,
@@ -257,6 +263,7 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
           <div className="library-quick-icons-row">
             <button
               type="button"
+              id="btn-quick-icon-mushaf"
               className="quick-lib-icon-tile"
               onClick={() => {
                 soundEngine.playPageFlip('next', true);
@@ -265,6 +272,45 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
             >
               <img src="/art/icon-holy-quran.webp" alt="القرآن الكريم" />
               <span>المُصْحَفُ الشَّرِيف</span>
+            </button>
+
+            <button
+              type="button"
+              id="btn-quick-icon-tasbih"
+              className="quick-lib-icon-tile"
+              onClick={() => {
+                soundEngine.playCounterTap();
+                onOpenTasbih();
+              }}
+            >
+              <img src="/art/icon-tasbih.webp" alt="السبحة الإلكترونية" />
+              <span>السُّبْحَةُ الإِلِكْتُرُونِيَّة</span>
+            </button>
+
+            <button
+              type="button"
+              id="btn-quick-icon-calendar"
+              className="quick-lib-icon-tile"
+              onClick={() => {
+                soundEngine.playCounterTap();
+                onOpenPrayerCalendar();
+              }}
+            >
+              <img src="/art/icon-prayer-calendar.webp" alt="تقويم مواقيت الصلاة" />
+              <span>تَقْوِيمُ المَوَاقِيت</span>
+            </button>
+
+            <button
+              type="button"
+              id="btn-quick-icon-mosques"
+              className="quick-lib-icon-tile"
+              onClick={() => {
+                soundEngine.playCounterTap();
+                onOpenNearbyMosques();
+              }}
+            >
+              <img src="/art/icon-nearby-mosques.webp" alt="المساجد القريبة" />
+              <span>المَسَاجِدُ القَرِيبَة</span>
             </button>
 
             {LIBRARY_BOOKS.map((book) => (

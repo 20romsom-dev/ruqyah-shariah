@@ -18,12 +18,20 @@ import { GHAREEB_MOSULI_BLOCKS, GHAREEB_MOSULI_CHAPTERS } from './ghareebMosuliB
 import { HIZB_NAWAWI_BLOCKS, HIZB_NAWAWI_CHAPTERS } from './hizbNawawiBook';
 import { NAWAWI_40_BLOCKS, NAWAWI_40_CHAPTERS } from './nawawi40Book';
 import { RUQYAH_SAKINAH_BLOCKS, RUQYAH_SAKINAH_CHAPTERS } from './ruqyahSakinahBook';
+import {
+  PRAYER_ADHKAR_BLOCKS,
+  PRAYER_ADHKAR_CHAPTERS,
+  SLEEP_ADHKAR_BLOCKS,
+  SLEEP_ADHKAR_CHAPTERS,
+} from './prayerSleepAdhkarBooks';
 
 export type LibraryBookId =
   | 'mas-ashiq'
   | 'ruqyah-shariah'
   | 'adhkar-morning'
   | 'adhkar-evening'
+  | 'adhkar-prayer'
+  | 'adhkar-sleep'
   | 'ghareeb-mosuli'
   | 'hizb-nawawi'
   | 'nawawi-40'
@@ -181,6 +189,40 @@ export const LIBRARY_BOOKS: LibraryBookDefinition[] = [
     runningTitle: 'رُقْيَةُ آيَاتِ السَّكِينَةِ وَالطُّمَأْنِينَةِ',
     chapters: RUQYAH_SAKINAH_CHAPTERS,
     blocks: RUQYAH_SAKINAH_BLOCKS,
+  },
+  {
+    id: 'adhkar-prayer',
+    cardTitle: 'أَذْكَارُ بَعْدَ الصَّلَاةِ',
+    cardBadge: 'مِنْ صَحِيحِ السُّنَّةِ • بَابَانِ + TTS',
+    cardSubtitle:
+      'الأذكار النبوية الصحيحة دبر كل صلاة مكتوبة: الاستغفار، التهليل الجامع، آية الكرسي، المعوذات، والتسبيح والتحميد والتكبير ٣٣×',
+    iconImage: '/art/icon-adhkar-prayer.webp',
+    coverImage: '/art/cover-morning.webp',
+    backCoverImage: '/art/back-cover.webp',
+    coverKicker: '✦ الأَوْرَادُ النَّبَوِيَّةُ دُبُرَ الصَّلَوَاتِ المَكْتُوبَةِ ✦',
+    coverMainTitle: 'أَذْكَارُ الصَّلَاةِ',
+    coverSubtitle:
+      'الاستغفار والتهليل وآية الكرسي والتسبيحات المئوية مع العدادات والنطق المتزامن TTS',
+    runningTitle: 'أَذْكَارُ بَعْدَ الصَّلَاةِ',
+    chapters: PRAYER_ADHKAR_CHAPTERS,
+    blocks: PRAYER_ADHKAR_BLOCKS,
+  },
+  {
+    id: 'adhkar-sleep',
+    cardTitle: 'أَذْكَارُ النَّوْمِ',
+    cardBadge: 'حِصْنُ اللَّيْلِ وَالمَنَامِ • بَابَانِ + TTS',
+    cardSubtitle:
+      'آية الكرسي وخواتيم البقرة والنفث بالمعوذات الثلاث والتسبيح الفاطمي وأدعية الاضطجاع والسكينة قبل النوم',
+    iconImage: '/art/icon-adhkar-sleep.webp',
+    coverImage: '/art/cover-evening.webp',
+    backCoverImage: '/art/back-cover.webp',
+    coverKicker: '✦ حِصْنُ المُسْلِمِ عِنْدَ المَنَامِ وَاللَّيْلِ ✦',
+    coverMainTitle: 'أَذْكَارُ النَّوْمِ',
+    coverSubtitle:
+      'الورد النبوي الكامل قبل النوم للحفظ والأمان والسكينة حتى الصباح مع العدادات والنطق TTS',
+    runningTitle: 'أَذْكَارُ النَّوْمِ',
+    chapters: SLEEP_ADHKAR_CHAPTERS,
+    blocks: SLEEP_ADHKAR_BLOCKS,
   },
 ];
 

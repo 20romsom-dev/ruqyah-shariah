@@ -34,6 +34,9 @@ import { MainDashboardView } from './components/MainDashboardView';
 import { GhareebMosuliTabView } from './components/GhareebMosuliTabView';
 import { QiblaTabView } from './components/QiblaTabView';
 import { HolyQuranMushafView } from './components/HolyQuranMushafView';
+import { TasbihView } from './components/TasbihView';
+import { PrayerCalendarView } from './components/PrayerCalendarView';
+import { NearbyMosquesView } from './components/NearbyMosquesView';
 import { WorshipSettingsModal } from './components/WorshipSettingsModal';
 import {
   AdhanFullScreenOverlay,
@@ -85,6 +88,9 @@ export type AppScreenPhase =
   | 'ghareeb_tab'
   | 'qibla'
   | 'mushaf'
+  | 'tasbih'
+  | 'calendar'
+  | 'mosques'
   | 'reader';
 
 export function App() {
@@ -645,6 +651,9 @@ export function App() {
             player.stopPlayback();
             setAppPhase('mushaf');
           }}
+          onOpenTasbih={() => setAppPhase('tasbih')}
+          onOpenPrayerCalendar={() => setAppPhase('calendar')}
+          onOpenNearbyMosques={() => setAppPhase('mosques')}
           onSelectBook={handleSelectBookFromDashboard}
           onOpenAppearance={() => setAppearanceOpen(true)}
           listeningEnabled={listeningEnabled}
@@ -675,6 +684,64 @@ export function App() {
           flipStyle={flipStyle}
           onBackToLibrary={handleReturnToHomeDashboard}
           onOpenAppearance={() => setAppearanceOpen(true)}
+        />
+      )}
+
+      {/* 2E. Digital Tasbih (السبحة الإلكترونية) */}
+      {appPhase === 'tasbih' && (
+        <TasbihView onBackHome={() => setAppPhase('home')} />
+      )}
+
+      {/* 2F. Live Graphical Monthly Prayer Times Calendar */}
+      {appPhase === 'calendar' && (
+        <PrayerCalendarView
+          prayerSettings={prayerSettings}
+          onBackHome={() => setAppPhase('home')}
+        />
+      )}
+
+      {/* 2G. Nearby Mosques Finder */}
+      {appPhase === 'mosques' && (
+        <NearbyMosquesView
+          prayerSettings={prayerSettings}
+          onBackHome={() => setAppPhase('home')}
+          onRefreshGpsLocation={async () => {
+            try {
+              if (RuqyahWorshipBridge.isNative()) {
+                const pos = await RuqyahWorshipBridge.getDeviceLocation();
+                handleUpdatePrayerSettings({
+                  ...prayerSettings,
+                  location: {
+                    ...prayerSettings.location,
+                    lat: pos.lat,
+                    lng: pos.lng,
+                    nameAr: 'موقعي الحالي (GPS)',
+                  },
+                });
+              } else if (typeof navigator !== 'undefined' && navigator.geolocation) {
+                await new Promise<void>((resolve) => {
+                  navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                      handleUpdatePrayerSettings({
+                        ...prayerSettings,
+                        location: {
+                          ...prayerSettings.location,
+                          lat: pos.coords.latitude,
+                          lng: pos.coords.longitude,
+                          nameAr: 'موقعي الحالي (GPS)',
+                        },
+                      });
+                      resolve();
+                    },
+                    () => resolve(),
+                    { timeout: 6000 }
+                  );
+                });
+              }
+            } catch {
+              // keep last valid location
+            }
+          }}
         />
       )}
 
