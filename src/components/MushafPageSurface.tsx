@@ -15,6 +15,7 @@ interface MushafPageSurfaceProps {
   mushafEdition?: MushafEditionId;
   mushafTone?: MushafSurfaceTone;
   compactLandscape?: boolean;
+  zoomScale?: number;
   tajweedColors: boolean;
   activeUnitDomId: string | null;
   searchHighlightDomId?: string | null;
@@ -112,6 +113,7 @@ export const MushafPageSurface: React.FC<MushafPageSurfaceProps> = React.memo(
     mushafEdition = 'madani-emerald',
     mushafTone = 'light',
     compactLandscape = false,
+    zoomScale = 1,
     tajweedColors,
     activeUnitDomId,
     searchHighlightDomId = null,
@@ -132,11 +134,10 @@ export const MushafPageSurface: React.FC<MushafPageSurfaceProps> = React.memo(
       needsLandscapeScroll: false,
     });
 
-    // Smart Fit Engine:
-    // - In Portrait & Tablet: 100% Zero-Scroll fit inside the gilded Mushaf frame!
-    // - In Phone Landscape (1-page or 2-page): fits without scroll when >=14.5px; if ultra-short phone screen (<430px)
-    //   would crush 15 lines below 14.5px, keeps crisp >=15.2px typography with clean touch scrolling inside the leaf
-    //   and auto-scrolls the active recited verse into center view!
+    // Smart Fit + Elderly Comfort Zoom Engine:
+    // - At 100% (zoomScale === 1): 100% Zero-Scroll fit inside the gilded Mushaf frame!
+    // - When Zoomed (105%..220%): True crisp vector font scaling (up to 46px!) with smooth vertical scroll
+    //   and zero horizontal clipping so elderly readers can enlarge any Surah/page effortlessly!
     useLayoutEffect(() => {
       if (kind !== 'inner' || !pageModel || !frameRef.current || !flowRef.current) return;
       const frame = frameRef.current;
@@ -187,12 +188,18 @@ export const MushafPageSurface: React.FC<MushafPageSurfaceProps> = React.memo(
           }
         }
 
-        // If on a short phone landscape screen (e.g. 915x412) a dense 15-line page still exceeds availH at 13.8px,
-        // keep crisp readable 15.5px font and enable smooth vertical scroll within the leaf so zero verses are ever clipped!
         let needsScroll = false;
         if (compactLandscape && !fittedWithoutScroll) {
           bestFont = side === 'single' ? 17.0 : 15.2;
           bestLh = 1.76;
+          needsScroll = true;
+        }
+
+        // Apply user comfort zoom (1.0x .. 2.2x) for crisp large Quranic script!
+        const safeZoom = Math.max(1, Math.min(2.2, zoomScale || 1));
+        if (safeZoom > 1.02) {
+          bestFont = Math.min(46, bestFont * safeZoom);
+          bestLh = Math.max(1.94, Math.min(2.26, bestLh + (safeZoom - 1) * 0.14));
           needsScroll = true;
         }
 
@@ -205,7 +212,7 @@ export const MushafPageSurface: React.FC<MushafPageSurfaceProps> = React.memo(
       const ro = new ResizeObserver(() => measureAndFit());
       ro.observe(frame);
       return () => ro.disconnect();
-    }, [kind, pageModel, compactLandscape, side]);
+    }, [kind, pageModel, compactLandscape, side, zoomScale]);
 
     // Auto-scroll active verse into view when phone landscape leaf is scrollable
     useLayoutEffect(() => {

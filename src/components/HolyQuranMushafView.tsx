@@ -22,6 +22,8 @@ import {
   Moon,
   Columns2,
   FileText,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { RECITERS, type ReciterInfo } from '../data/reciters';
 import type { FlipStyleId } from '../data/themes';
@@ -145,6 +147,27 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
   const [tajweedColors, setTajweedColors] = useState<boolean>(() => {
     return localStorage.getItem('mushaf_tajweed_colors_v1') !== 'false';
   });
+
+  // Elderly Comfort Zoom (1.0 = 100% zero-scroll fit .. 2.2 = 220% extra-large crisp Quranic script!)
+  const [mushafZoom, setMushafZoom] = useState<number>(() => {
+    const saved = Number(localStorage.getItem('mushaf_zoom_scale_v1') || '1');
+    return Number.isFinite(saved) && saved >= 1 && saved <= 2.2 ? saved : 1;
+  });
+  const pinchRef = useRef<{ active: boolean; startDist: number; startZoom: number }>({
+    active: false,
+    startDist: 0,
+    startZoom: 1,
+  });
+
+  const updateMushafZoom = useCallback((nextVal: number) => {
+    const clamped = Math.max(1, Math.min(2.2, Number(nextVal.toFixed(2))));
+    setMushafZoom(clamped);
+    try {
+      localStorage.setItem('mushaf_zoom_scale_v1', String(clamped));
+    } catch {
+      // ignore
+    }
+  }, []);
 
   // Modals & Highlights
   const [navOpen, setNavOpen] = useState<boolean>(false);
@@ -831,6 +854,7 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
         mushafEdition={mushafEdition}
         mushafTone={mushafTone}
         compactLandscape={compactLandscape}
+        zoomScale={mushafZoom}
         tajweedColors={tajweedColors}
         activeUnitDomId={activeUnitDomId}
         searchHighlightDomId={searchHighlightDomId}
@@ -859,6 +883,7 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
         mushafEdition={mushafEdition}
         mushafTone={mushafTone}
         compactLandscape={compactLandscape}
+        zoomScale={mushafZoom}
         tajweedColors={tajweedColors}
         activeUnitDomId={activeUnitDomId}
         searchHighlightDomId={searchHighlightDomId}
@@ -971,6 +996,50 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
         </div>
 
         <div className="topbar-left">
+          {/* Elderly Comfort Zoom Controls (100% .. 220%) */}
+          <div className="mushaf-zoom-pill-group" role="group" aria-label="تكبير وتصغير خط المصحف">
+            <button
+              type="button"
+              id="btn-mushaf-zoom-out"
+              className="topbar-icon-btn"
+              disabled={mushafZoom <= 1}
+              onClick={() => {
+                soundEngine.playCounterTap();
+                updateMushafZoom(mushafZoom - 0.15);
+              }}
+              title="تصغير خط المصحف"
+              aria-label="تصغير خط المصحف"
+            >
+              <ZoomOut size={15} />
+            </button>
+            <button
+              type="button"
+              id="btn-mushaf-zoom-reset"
+              className={`topbar-btn mushaf-zoom-pct-btn ${mushafZoom > 1.02 ? 'gold-accent-btn' : ''}`}
+              onClick={() => {
+                soundEngine.playCounterTap();
+                updateMushafZoom(mushafZoom > 1.02 ? 1 : 1.5);
+              }}
+              title="اضغط للتبديل السريع بين ١٠٠٪ و ١٥٠٪"
+            >
+              <span>{toArabicDigits(Math.round(mushafZoom * 100))}٪</span>
+            </button>
+            <button
+              type="button"
+              id="btn-mushaf-zoom-in"
+              className="topbar-icon-btn"
+              disabled={mushafZoom >= 2.2}
+              onClick={() => {
+                soundEngine.playCounterTap();
+                updateMushafZoom(mushafZoom + 0.15);
+              }}
+              title="تكبير خط المصحف لكبار السن (حتى ٢٢٠٪)"
+              aria-label="تكبير خط المصحف"
+            >
+              <ZoomIn size={15} />
+            </button>
+          </div>
+
           <button
             type="button"
             id="btn-toggle-mushaf-tone"
@@ -1047,8 +1116,42 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
         </div>
       </header>
 
-      {/* Main 3D Mushaf Stage */}
-      <main className="sanctuary-book-main">
+      {/* Main 3D Mushaf Stage (supports Two-Finger Pinch-to-Zoom & Double-Tap Comfort Zoom) */}
+      <main
+        className="sanctuary-book-main"
+        onTouchStart={(e) => {
+          if (e.touches.length === 2) {
+            const dx = e.touches[0].clientX - e.touches[1].clientX;
+            const dy = e.touches[0].clientY - e.touches[1].clientY;
+            pinchRef.current = {
+              active: true,
+              startDist: Math.hypot(dx, dy) || 1,
+              startZoom: mushafZoom,
+            };
+          }
+        }}
+        onTouchMove={(e) => {
+          if (pinchRef.current.active && e.touches.length === 2) {
+            const dx = e.touches[0].clientX - e.touches[1].clientX;
+            const dy = e.touches[0].clientY - e.touches[1].clientY;
+            const curDist = Math.hypot(dx, dy);
+            const ratio = curDist / Math.max(20, pinchRef.current.startDist);
+            updateMushafZoom(pinchRef.current.startZoom * ratio);
+          }
+        }}
+        onTouchEnd={(e) => {
+          if (e.touches.length < 2) {
+            pinchRef.current.active = false;
+          }
+        }}
+        onDoubleClick={(e) => {
+          const targetEl = e.target as HTMLElement;
+          if (targetEl.closest('button, a, input, select')) return;
+          if (position > 0 && position < maxPosition) {
+            updateMushafZoom(mushafZoom > 1.05 ? 1 : 1.5);
+          }
+        }}
+      >
         {!isTwoPage ? (
           <div
             ref={containerRef}

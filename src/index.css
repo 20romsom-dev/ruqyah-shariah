@@ -7081,3 +7081,22 @@ body,
   display: flex;
   justify-content: flex-start;
 }
+
+/* Mushaf Elderly Comfort Zoom Controls */
+.mushaf-zoom-pill-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 4px;
+  border-radius: 999px;
+  background: rgba(212, 175, 55, 0.12);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+}
+
+.mushaf-zoom-pct-btn {
+  min-width: 44px;
+  padding: 4px 7px !important;
+  font-size: 0.78rem !important;
+  font-weight: 800;
+  justify-content: center;
+}
