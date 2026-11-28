@@ -21,9 +21,13 @@ import {
 } from '../data/themes';
 import { toArabicDigits } from '../utils/arabicNumerals';
 
+export type ReadingLayoutMode = 'book' | 'essence';
+
 interface AppearanceModalProps {
   isOpen: boolean;
   onClose: () => void;
+  readingLayout: ReadingLayoutMode;
+  onSelectReadingLayout: (mode: ReadingLayoutMode) => void;
   themeId: BookThemeId;
   onSelectTheme: (id: BookThemeId) => void;
   flipStyle: FlipStyleId;
@@ -43,6 +47,8 @@ interface AppearanceModalProps {
 export const AppearanceModal: React.FC<AppearanceModalProps> = ({
   isOpen,
   onClose,
+  readingLayout,
+  onSelectReadingLayout,
   themeId,
   onSelectTheme,
   flipStyle,
@@ -68,7 +74,7 @@ export const AppearanceModal: React.FC<AppearanceModalProps> = ({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="إعدادات المظهر والحركة"
+      aria-label="إعدادات التصميمات والمظهر والحركة"
     >
       <div
         className="appearance-sheet"
@@ -78,7 +84,7 @@ export const AppearanceModal: React.FC<AppearanceModalProps> = ({
         <div className="appearance-header">
           <div className="appearance-title-wrap">
             <Palette size={18} className="appearance-title-icon" />
-            <h3>المَظْهَرُ وَالحَرَكَةُ</h3>
+            <h3>التَّصْمِيمَاتُ وَالمَظْهَرُ</h3>
           </div>
           <button
             type="button"
@@ -92,11 +98,50 @@ export const AppearanceModal: React.FC<AppearanceModalProps> = ({
         </div>
 
         <div className="appearance-body">
+          {/* Reading Layout Mode Section: Book vs Pure Direct Essence */}
+          <section className="appearance-section">
+            <div className="appearance-section-label">
+              <BookOpen size={14} />
+              <span>نِظَامُ العَرْضِ وَالتَّصْمِيمِ (الكِتَابُ أَمْ الجَوْهَرُ المُبَاشِرُ)</span>
+            </div>
+            <div className="flip-style-grid">
+              <button
+                type="button"
+                id="btn-layout-essence"
+                className={`flip-style-card ${readingLayout === 'essence' ? 'is-active' : ''}`}
+                onClick={() => onSelectReadingLayout('essence')}
+              >
+                <div className="flip-style-top">
+                  <span className="flip-style-name">✦ الجَوْهَرُ المُبَاشِرُ (فِي الصَّمِيمِ)</span>
+                  {readingLayout === 'essence' && <Check size={14} className="flip-check-icon" />}
+                </div>
+                <span className="flip-style-sub">
+                  القرآن والأدعية والأذكار فقط مباشرةً بدون صور ولا مقدمات ولا تفاصيل زائدة — لجميع الرقى والأذكار والأربعين.
+                </span>
+              </button>
+
+              <button
+                type="button"
+                id="btn-layout-book"
+                className={`flip-style-card ${readingLayout === 'book' ? 'is-active' : ''}`}
+                onClick={() => onSelectReadingLayout('book')}
+              >
+                <div className="flip-style-top">
+                  <span className="flip-style-name">📖 نِظَامُ الكِتَابِ المُصَوَّرِ</span>
+                  {readingLayout === 'book' && <Check size={14} className="flip-check-icon" />}
+                </div>
+                <span className="flip-style-sub">
+                  تصميم الكتاب الكامل بالغلاف واللوحات الفنية والمقدمات وتقليب الصفحات ثلاثي الأبعاد.
+                </span>
+              </button>
+            </div>
+          </section>
+
           {/* Themes Section */}
           <section className="appearance-section">
             <div className="appearance-section-label">
               <Palette size={14} />
-              <span>اخْتَرْ ثِيمَ الكِتَابِ</span>
+              <span>اخْتَرْ ثِيمَ القِرَاءَةِ</span>
             </div>
             <div className="theme-grid">
               {BOOK_THEMES.map((t) => {

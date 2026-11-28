@@ -28,7 +28,8 @@ import { InteractiveBook } from './components/InteractiveBook';
 import type { InteractiveBookHandle } from './components/InteractiveBook';
 import { AudioReciterDock } from './components/AudioReciterDock';
 import { TocModal } from './components/TocModal';
-import { AppearanceModal } from './components/AppearanceModal';
+import { AppearanceModal, type ReadingLayoutMode } from './components/AppearanceModal';
+import { EssenceDirectView } from './components/EssenceDirectView';
 import { PreloadSplash } from './components/PreloadSplash';
 import { MainDashboardView } from './components/MainDashboardView';
 import { GhareebMosuliTabView } from './components/GhareebMosuliTabView';
@@ -164,6 +165,18 @@ export function App() {
     const saved = localStorage.getItem(FLIP_STYLE_STORAGE_KEY) as FlipStyleId | null;
     return saved || 'flip3d';
   });
+  const [readingLayout, setReadingLayout] = useState<ReadingLayoutMode>(() => {
+    const saved = localStorage.getItem('ruqyah_reading_layout_v1');
+    return saved === 'essence' ? 'essence' : 'book';
+  });
+  const handleSelectReadingLayout = useCallback((next: ReadingLayoutMode) => {
+    setReadingLayout(next);
+    try {
+      localStorage.setItem('ruqyah_reading_layout_v1', next);
+    } catch {
+      // ignore
+    }
+  }, []);
   const [tocOpen, setTocOpen] = useState<boolean>(false);
   const [appearanceOpen, setAppearanceOpen] = useState<boolean>(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -1066,13 +1079,26 @@ export function App() {
             <div className="topbar-left">
               <button
                 type="button"
+                id="btn-toggle-reading-layout"
+                className={`topbar-btn ${readingLayout === 'essence' ? 'gold-accent-btn' : ''}`}
+                onClick={() =>
+                  handleSelectReadingLayout(readingLayout === 'essence' ? 'book' : 'essence')
+                }
+                title="التبديل بين وضع الجوهر المباشر (بدون صور ومقدمات) ونظام الكتاب"
+              >
+                <BookOpen size={15} />
+                <span>{readingLayout === 'essence' ? 'الجَوْهَرُ المُبَاشِرُ ✓' : 'الجَوْهَرُ'}</span>
+              </button>
+
+              <button
+                type="button"
                 id="btn-open-appearance"
                 className="topbar-btn appearance-trigger-btn"
                 onClick={() => setAppearanceOpen(true)}
-                aria-label="المظهر والحركة"
+                aria-label="التصميمات والمظهر"
               >
                 <Palette size={15} />
-                <span className="btn-label-hide-xs">المَظْهَر</span>
+                <span className="btn-label-hide-xs">التَّصْمِيمَات</span>
               </button>
 
               <div className="font-scale-group desktop-only-control">
@@ -1143,25 +1169,38 @@ export function App() {
             </div>
           </header>
 
-          <main className="sanctuary-book-main">
-            <InteractiveBook
-              ref={bookRef}
-              bookMeta={activeBook}
-              isTwoPage={isTwoPage}
-              flipStyle={flipStyle}
-              pages={pages}
-              position={position}
-              maxPosition={maxPosition}
-              onChangePosition={handlePositionChange}
-              counters={counters}
-              listeningEnabled={listeningEnabled}
-              activeUnitDomId={player.activeUnitDomId}
-              onClickPlayUnit={player.playFromUnitDomId}
-              onDecrementCounter={handleDecrementCounter}
-              onResetCounter={handleResetCounter}
-              onOpenToc={() => setTocOpen(true)}
-              apkAvailable={true}
-            />
+          <main className={`sanctuary-book-main ${readingLayout === 'essence' ? 'is-essence-mode' : ''}`}>
+            {readingLayout === 'essence' ? (
+              <EssenceDirectView
+                bookMeta={activeBook}
+                fontScale={fontScale}
+                counters={counters}
+                listeningEnabled={listeningEnabled}
+                onClickPlayBlock={player.playFromBlockId}
+                onDecrementCounter={handleDecrementCounter}
+                onResetCounter={handleResetCounter}
+                onSwitchToBookMode={() => handleSelectReadingLayout('book')}
+              />
+            ) : (
+              <InteractiveBook
+                ref={bookRef}
+                bookMeta={activeBook}
+                isTwoPage={isTwoPage}
+                flipStyle={flipStyle}
+                pages={pages}
+                position={position}
+                maxPosition={maxPosition}
+                onChangePosition={handlePositionChange}
+                counters={counters}
+                listeningEnabled={listeningEnabled}
+                activeUnitDomId={player.activeUnitDomId}
+                onClickPlayUnit={player.playFromUnitDomId}
+                onDecrementCounter={handleDecrementCounter}
+                onResetCounter={handleResetCounter}
+                onOpenToc={() => setTocOpen(true)}
+                apkAvailable={true}
+              />
+            )}
           </main>
 
           {listeningEnabled && (
@@ -1305,6 +1344,8 @@ export function App() {
       <AppearanceModal
         isOpen={appearanceOpen}
         onClose={() => setAppearanceOpen(false)}
+        readingLayout={readingLayout}
+        onSelectReadingLayout={handleSelectReadingLayout}
         themeId={themeId}
         onSelectTheme={handleSelectTheme}
         flipStyle={flipStyle}

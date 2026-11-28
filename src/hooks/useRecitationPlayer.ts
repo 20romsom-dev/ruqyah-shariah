@@ -452,6 +452,19 @@ export function useRecitationPlayer({
     [playQueueIndex]
   );
 
+  const playFromBlockId = useCallback(
+    (blockId: string) => {
+      if (!listeningEnabledRef.current) return;
+      const foundIdx = queueRef.current.findIndex((it) =>
+        it.spans.some((sp) => sp.unitDomId.includes(blockId))
+      );
+      if (foundIdx >= 0) {
+        playQueueIndex(foundIdx);
+      }
+    },
+    [playQueueIndex]
+  );
+
   const skipNextItem = useCallback(() => {
     if (!listeningEnabledRef.current) return;
     if (currentIdxRef.current + 1 < queueRef.current.length) {
@@ -538,6 +551,7 @@ export function useRecitationPlayer({
     togglePlayPause,
     stopPlayback,
     playFromUnitDomId,
+    playFromBlockId,
     skipNextItem,
     skipPrevItem,
   };

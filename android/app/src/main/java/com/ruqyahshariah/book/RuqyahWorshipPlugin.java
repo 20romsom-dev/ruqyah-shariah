@@ -814,8 +814,8 @@ public class RuqyahWorshipPlugin extends Plugin implements SensorEventListener {
         Context ctx = getContext();
         JSObject ret = new JSObject();
         if (ctx == null) {
-            ret.put("versionName", "10.5.0");
-            ret.put("versionCode", 16);
+            ret.put("versionName", "10.6.0");
+            ret.put("versionCode", 17);
             call.resolve(ret);
             return;
         }
@@ -828,8 +828,8 @@ public class RuqyahWorshipPlugin extends Plugin implements SensorEventListener {
             ret.put("versionCode", vCode);
             ret.put("packageName", ctx.getPackageName());
         } catch (Exception e) {
-            ret.put("versionName", "10.5.0");
-            ret.put("versionCode", 16);
+            ret.put("versionName", "10.6.0");
+            ret.put("versionCode", 17);
         }
         call.resolve(ret);
     }

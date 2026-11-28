@@ -6905,3 +6905,179 @@ body,
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(253, 230, 138, 0.18);
 }
+
+/* ==========================================================================
+   ESSENCE DIRECT MODE (وضع الجوهر المباشر — بدون صور أو مقدمات)
+   ========================================================================== */
+.sanctuary-book-main.is-essence-mode {
+  display: block;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 14px 12px 96px;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+.essence-direct-container {
+  max-width: 780px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.essence-direct-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--paper-bg, #fffdf7);
+  border: 1.5px solid var(--accent-gold, #c9a24b);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+}
+
+.essence-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent-gold, #b88b2e);
+  margin-bottom: 4px;
+}
+
+.essence-book-title {
+  margin: 0;
+  font-size: 1.28rem;
+  font-weight: 800;
+  color: var(--ink-primary, #142822);
+}
+
+.essence-book-count {
+  margin: 4px 0 0;
+  font-size: 0.84rem;
+  color: var(--ink-muted, #4f5f58);
+}
+
+.essence-cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.essence-card {
+  background: var(--paper-bg, #fffdf7);
+  color: var(--ink-primary, #142822);
+  border: 1px solid rgba(201, 162, 75, 0.42);
+  border-radius: 16px;
+  padding: 16px 18px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+}
+
+.essence-card-quran {
+  border-inline-start: 4px solid var(--accent-emerald, #0e6b54);
+}
+
+.essence-card-dua {
+  border-inline-start: 4px solid var(--accent-gold, #c9a24b);
+}
+
+.essence-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(201, 162, 75, 0.22);
+}
+
+.essence-card-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.essence-index-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(201, 162, 75, 0.18);
+  color: var(--accent-gold, #9b7320);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.essence-card-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--ink-primary, #142822);
+}
+
+.essence-play-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(14, 107, 84, 0.35);
+  background: rgba(14, 107, 84, 0.1);
+  color: var(--ink-primary, #0e6b54);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.essence-bismillah {
+  text-align: center;
+  font-family: 'Amiri', 'Scheherazade New', serif;
+  font-size: calc(1.22rem * var(--essence-font-scale, 1));
+  font-weight: 700;
+  color: var(--accent-gold, #a07a22);
+  margin: 4px 0 10px;
+}
+
+.essence-quran-text {
+  font-family: 'Amiri', 'Scheherazade New', serif;
+  font-size: calc(1.34rem * var(--essence-font-scale, 1));
+  line-height: 2.15;
+  text-align: justify;
+  margin: 0;
+  color: var(--ink-primary, #142822);
+}
+
+.essence-ayah-num {
+  color: var(--accent-gold, #a67c22);
+  font-weight: 700;
+  font-size: 0.9em;
+}
+
+.essence-dua-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.essence-dua-para {
+  margin: 0;
+  font-family: 'Amiri', 'Cairo', serif;
+  font-size: calc(1.18rem * var(--essence-font-scale, 1));
+  line-height: 1.95;
+  color: var(--ink-primary, #142822);
+}
+
+.essence-counter-row {
+  margin-top: 12px;
+  display: flex;
+  justify-content: flex-start;
+}

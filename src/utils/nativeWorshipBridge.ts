@@ -347,12 +347,12 @@ export const RuqyahWorshipBridge = {
 
   async getAppVersionInfo(): Promise<{ versionName: string; versionCode: number }> {
     if (!Capacitor.isNativePlatform()) {
-      return { versionName: '10.5.0', versionCode: 16 };
+      return { versionName: '10.6.0', versionCode: 17 };
     }
     try {
       return await NativePlugin.getAppVersionInfo();
     } catch {
-      return { versionName: '10.5.0', versionCode: 16 };
+      return { versionName: '10.6.0', versionCode: 17 };
     }
   },
 
