@@ -275,6 +275,7 @@ export function App() {
           await RuqyahWorshipBridge.clearLaunchTrigger();
           handleOpenSurahAlKahf();
         } else if (trig.triggerType === 'adhkar_morning') {
+          await RuqyahWorshipBridge.clearLaunchTrigger();
           setAppPhase('home');
           setAdhkarCinemaKind('morning');
           setAdhkarCinemaAutoPlay(true);
@@ -282,6 +283,7 @@ export function App() {
           setAdhkarCinemaStartedAtMs(trig.startedAtMs || Date.now());
           setAdhkarCinemaOpen(true);
         } else if (trig.triggerType === 'adhkar_evening') {
+          await RuqyahWorshipBridge.clearLaunchTrigger();
           setAppPhase('home');
           setAdhkarCinemaKind('evening');
           setAdhkarCinemaAutoPlay(true);
@@ -1348,6 +1350,8 @@ export function App() {
         nativeAudioAlreadyPlaying={adhkarCinemaNativePlaying}
         startedAtMs={adhkarCinemaStartedAtMs}
         onClose={() => {
+          RuqyahWorshipBridge.stopActiveAudioService().catch(() => {});
+          RuqyahWorshipBridge.clearLaunchTrigger().catch(() => {});
           setAdhkarCinemaOpen(false);
           setAdhkarCinemaAutoPlay(false);
           setAdhkarCinemaNativePlaying(false);

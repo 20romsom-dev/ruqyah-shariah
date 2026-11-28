@@ -238,6 +238,11 @@ export const AdhkarVisualCinemaModal: React.FC<AdhkarVisualCinemaModalProps> = (
   };
 
   const togglePlayPause = () => {
+    if (usingNativeSync) {
+      // Stop native foreground service cleanly — NEVER start a second WebView audio when pausing!
+      stopAudio();
+      return;
+    }
     if (isPlaying && audioRef.current) {
       audioRef.current.pause();
       setIsPlaying(false);
@@ -278,6 +283,9 @@ export const AdhkarVisualCinemaModal: React.FC<AdhkarVisualCinemaModalProps> = (
   const jumpToCue = (cueIdx: number) => {
     const target = cues[Math.max(0, Math.min(cues.length - 1, cueIdx))];
     if (!target) return;
+    if (usingNativeSync) {
+      stopAudio();
+    }
     const sec = target.startSec * durationScale + 0.08;
     setCurrentSec(sec);
     if (audioRef.current) {

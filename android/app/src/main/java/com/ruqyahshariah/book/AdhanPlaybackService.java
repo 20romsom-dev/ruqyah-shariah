@@ -44,6 +44,7 @@ public class AdhanPlaybackService extends Service {
     private static final String TAG = "AdhanPlaybackService";
 
     public static final String CHANNEL_ADHAN = "ruqyah_adhan_high_channel_v2";
+    public static final String CHANNEL_QUIET_PLAYBACK = "ruqyah_quiet_playback_channel_v3";
     public static final String CHANNEL_SALAWAT = "ruqyah_salawat_channel_v2";
     public static final String ACTION_STOP_AUDIO = "com.ruqyahshariah.book.ACTION_STOP_AUDIO";
 
@@ -66,6 +67,18 @@ public class AdhanPlaybackService extends Service {
         return null;
     }
 
+    private boolean isScreenUnlockedAndOn() {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+            boolean screenOn = pm != null && pm.isInteractive();
+            boolean locked = km != null && km.isKeyguardLocked();
+            return screenOn && !locked;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private void ensureChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
@@ -76,11 +89,21 @@ public class AdhanPlaybackService extends Service {
                 "نداء الأذان والإقامة ومواقيت الصلاة",
                 NotificationManager.IMPORTANCE_HIGH
             );
-            adhanCh.setDescription("تنبيهات دخول وقت الصلاة والإقامة وسورة الكهف");
+            adhanCh.setDescription("تنبيهات دخول وقت الصلاة والإقامة وسورة الكهف عند قفل الشاشة");
             adhanCh.setSound(null, null);
             adhanCh.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             adhanCh.setBypassDnd(true);
             nm.createNotificationChannel(adhanCh);
+
+            NotificationChannel quietCh = new NotificationChannel(
+                CHANNEL_QUIET_PLAYBACK,
+                "تشغيل صوت الأذان والأذكار (بدون نافذة منبثقة)",
+                NotificationManager.IMPORTANCE_LOW
+            );
+            quietCh.setDescription("تشغيل الصوت في الخلفية بدون إظهار شريط إشعار علوي فوق شاشة الأذان أو الأذكار");
+            quietCh.setSound(null, null);
+            quietCh.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            nm.createNotificationChannel(quietCh);
 
             NotificationChannel salawatCh = new NotificationChannel(
                 CHANNEL_SALAWAT,
@@ -178,21 +201,26 @@ public class AdhanPlaybackService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
 
-            Notification notif = new NotificationCompat.Builder(this, CHANNEL_ADHAN)
+            boolean directNoBanner = isScreenUnlockedAndOn() && DhikrOverlayManager.canDrawOverlay(this);
+            String targetChannel = directNoBanner ? CHANNEL_QUIET_PLAYBACK : CHANNEL_ADHAN;
+
+            NotificationCompat.Builder adhanBuilder = new NotificationCompat.Builder(this, targetChannel)
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle(titleAr)
                 .setContentText(bodyAr != null ? bodyAr : "قَدْ قَامَتِ الصَّلَاةُ")
-                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setPriority(directNoBanner ? NotificationCompat.PRIORITY_LOW : NotificationCompat.PRIORITY_MAX)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setOngoing(true)
                 .setContentIntent(fullScreenPi)
-                .setFullScreenIntent(fullScreenPi, true)
-                .addAction(android.R.drawable.ic_media_pause, "إيقاف الصوت", stopPi)
-                .build();
+                .addAction(android.R.drawable.ic_media_pause, "إيقاف الصوت", stopPi);
+
+            if (!directNoBanner) {
+                adhanBuilder.setFullScreenIntent(fullScreenPi, true);
+            }
 
             // MUST call startForeground immediately before anything else
-            startForegroundCompat(NOTIF_ID_ADHAN, notif);
+            startForegroundCompat(NOTIF_ID_ADHAN, adhanBuilder.build());
 
             // Mandatory full-screen Adhan video/images screen launch even when screen is ON / user is in another app
             try {
@@ -210,7 +238,7 @@ public class AdhanPlaybackService extends Service {
                     : "🌙 أَذْكَارُ المَسَاءِ الكَامِلَةُ (بِصَوْتِ العَفَاسِي)";
             }
             if (bodyAr == null || bodyAr.isEmpty()) {
-                bodyAr = "تعمل الآن تلقائياً بالصوت والصور والكتابة المتزامنة — اضغط للعرض أو إيقاف الصوت.";
+                bodyAr = "تعمل الآن تلقائياً بالصوت والصور والكتابة المتزامنة.";
             }
 
             saveActiveTriggerToPrefs(mode, "", "", "", "", "", startedAtMs);
@@ -233,21 +261,25 @@ public class AdhanPlaybackService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
 
-            Notification notif = new NotificationCompat.Builder(this, CHANNEL_ADHAN)
+            boolean directNoBanner = isScreenUnlockedAndOn() && DhikrOverlayManager.canDrawOverlay(this);
+            String targetChannel = directNoBanner ? CHANNEL_QUIET_PLAYBACK : CHANNEL_ADHAN;
+
+            NotificationCompat.Builder adhkarBuilder = new NotificationCompat.Builder(this, targetChannel)
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle(titleAr)
                 .setContentText(bodyAr)
-                .setStyle(new NotificationCompat.BigTextStyle().bigText(bodyAr))
-                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setPriority(directNoBanner ? NotificationCompat.PRIORITY_LOW : NotificationCompat.PRIORITY_MAX)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setOngoing(true)
                 .setContentIntent(fullScreenPi)
-                .setFullScreenIntent(fullScreenPi, true)
-                .addAction(android.R.drawable.ic_media_pause, "إيقاف الأذكار", stopPi)
-                .build();
+                .addAction(android.R.drawable.ic_media_pause, "إيقاف الأذكار", stopPi);
 
-            startForegroundCompat(NOTIF_ID_ADHAN, notif);
+            if (!directNoBanner) {
+                adhkarBuilder.setFullScreenIntent(fullScreenPi, true);
+            }
+
+            startForegroundCompat(NOTIF_ID_ADHAN, adhkarBuilder.build());
 
             // Launch full-screen Morning/Evening Adhkar Cinema automatically with Sheikh Alafasy auto-playing!
             try {

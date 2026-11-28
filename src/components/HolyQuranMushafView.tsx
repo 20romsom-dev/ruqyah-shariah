@@ -942,7 +942,7 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
 
   return (
     <>
-      {/* Sacred Mushaf Responsive Topbar */}
+      {/* Sacred Mushaf Compact Responsive Topbar (Zero Overflow in Portrait!) */}
       <header className="sanctuary-topbar mushaf-topbar">
         <div className="topbar-right">
           <button
@@ -967,24 +967,10 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
               setNavTab('surahs');
               setNavOpen(true);
             }}
-            title="السور والأجزاء والأحزاب"
+            title="السور والأجزاء والأحزاب والبحث"
           >
             <List size={15} />
             <span>الفِهْرِس</span>
-          </button>
-
-          <button
-            type="button"
-            id="btn-open-mushaf-search"
-            className="topbar-btn"
-            onClick={() => {
-              setNavTab('search');
-              setNavOpen(true);
-            }}
-            title="البحث في القرآن الكريم بالسورة أو الآية أو الكلمة"
-          >
-            <Search size={14} />
-            <span className="btn-label-hide-xs">بَحْث</span>
           </button>
         </div>
 
@@ -1010,7 +996,7 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
               title="تصغير خط المصحف"
               aria-label="تصغير خط المصحف"
             >
-              <ZoomOut size={15} />
+              <ZoomOut size={14} />
             </button>
             <button
               type="button"
@@ -1036,82 +1022,20 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
               title="تكبير خط المصحف لكبار السن (حتى ٢٢٠٪)"
               aria-label="تكبير خط المصحف"
             >
-              <ZoomIn size={15} />
+              <ZoomIn size={14} />
             </button>
           </div>
 
-          <button
-            type="button"
-            id="btn-toggle-mushaf-tone"
-            className={`topbar-btn ${mushafTone === 'dark' ? 'gold-accent-btn' : ''}`}
-            onClick={() => {
-              soundEngine.playCounterTap();
-              onToggleMushafTone();
-            }}
-            title="تبديل تصميم المصحف نفسه بين الوضع النهاري الفاتح والوضع الداكن"
-          >
-            {mushafTone === 'dark' ? <Moon size={14} /> : <Sun size={14} />}
-            <span>{mushafTone === 'dark' ? 'دَاكِن' : 'فَاتِح'}</span>
-          </button>
-
-          <button
-            type="button"
-            id="btn-toggle-mushaf-spread"
-            className="topbar-btn"
-            onClick={() => {
-              soundEngine.playCounterTap();
-              onToggleSpread();
-            }}
-            title="تبديل عرض صفحة واحدة أو صفحتين متقابلتين (ممتاز للوضع العرضي)"
-          >
-            {isTwoPage ? <FileText size={14} /> : <Columns2 size={14} />}
-            <span className="btn-label-hide-xs">{isTwoPage ? 'صَفْحَة' : 'صَفْحَتَان'}</span>
-          </button>
-
+          {/* Unified Mushaf Options & Design Menu (Design, Tajweed, Light/Dark, Spread, Search, Offline) */}
           <button
             type="button"
             id="btn-open-mushaf-editions"
             className="topbar-btn gold-accent-btn"
             onClick={() => setEditionModalOpen(true)}
-            title="اختيار طبعة وتصميم المصحف (مدني / مكي / شامي / قيام الليل)"
+            title="خيارات المصحف: التصميم، التجويد، فاتح/داكن، البحث، التحميل أوفلاين"
           >
-            <Palette size={14} />
-            <span>
-              {mushafEdition === 'madani-emerald'
-                ? 'مَدَنِيّ'
-                : mushafEdition === 'makki-gold'
-                ? 'مَكِّيّ'
-                : mushafEdition === 'shami-cream'
-                ? 'شَامِيّ'
-                : 'لَيْلِيّ'}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            id="btn-toggle-tajweed"
-            className={`topbar-btn ${tajweedColors ? 'gold-accent-btn' : ''}`}
-            onClick={() => {
-              const next = !tajweedColors;
-              setTajweedColors(next);
-              localStorage.setItem('mushaf_tajweed_colors_v1', String(next));
-              soundEngine.playCounterTap();
-            }}
-            title="تفعيل أو إيقاف تلوين أحكام التجويد"
-          >
-            <Sparkles size={14} />
-            <span className="desktop-only-control">تَجْوِيد</span>
-          </button>
-
-          <button
-            type="button"
-            id="btn-open-mushaf-offline"
-            className="topbar-btn install-pill-btn"
-            onClick={() => setOfflineModalOpen(true)}
-            title="تحميل القرآن الكريم بصوت القارئ للعمل بدون إنترنت"
-          >
-            <DownloadCloud size={15} />
-            <span className="btn-label-hide-xs">أُوفْلَايْن</span>
+            <Palette size={15} />
+            <span>خِيَارَات</span>
           </button>
         </div>
       </header>
@@ -1576,7 +1500,7 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
         }}
       />
 
-      {/* Authentic Mushaf Edition Picker Modal (Madani / Makki / Shami / Night) */}
+      {/* Unified Mushaf Options & Design Modal (Design, Tajweed, Light/Dark, Zoom, Spread, Search, Offline) */}
       {editionModalOpen && (
         <div
           className="toc-backdrop"
@@ -1584,14 +1508,14 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
           onPointerDown={(e) => e.stopPropagation()}
           role="dialog"
           aria-modal="true"
-          aria-label="اختيار طبعة وتصميم المصحف الشريف"
+          aria-label="خيارات وتصميم المصحف الشريف"
         >
           <div className="toc-sheet reciter-sheet" onClick={(e) => e.stopPropagation()} dir="rtl">
             <header className="toc-header">
               <div className="toc-title-row">
                 <div className="toc-heading-group">
                   <Palette size={19} className="gold-icon" />
-                  <h2>طَبَعَاتُ وَتَصَامِيمُ المُصْحَفِ الشَّرِيفِ</h2>
+                  <h2>خِيَارَاتُ وَتَصْمِيمُ المُصْحَفِ الشَّرِيفِ</h2>
                 </div>
                 <button
                   type="button"
@@ -1602,7 +1526,75 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
                   <X size={18} />
                 </button>
               </div>
-              <div className="reciter-options-bar">
+
+              {/* Grouped Quick Controls Grid */}
+              <div className="reciter-options-bar" style={{ flexWrap: 'wrap', gap: 8 }}>
+                <button
+                  type="button"
+                  id="btn-toggle-mushaf-tone"
+                  className={`reciter-opt-chip ${mushafTone === 'dark' ? 'is-active' : ''}`}
+                  onClick={() => {
+                    soundEngine.playCounterTap();
+                    onToggleMushafTone();
+                  }}
+                >
+                  {mushafTone === 'dark' ? <Moon size={14} /> : <Sun size={14} />}{' '}
+                  {mushafTone === 'dark' ? 'الوضع الليلي الداكن ✓' : 'الوضع النهاري الفاتح'}
+                </button>
+
+                <button
+                  type="button"
+                  id="btn-toggle-tajweed"
+                  className={`reciter-opt-chip ${tajweedColors ? 'is-active' : ''}`}
+                  onClick={() => {
+                    const next = !tajweedColors;
+                    setTajweedColors(next);
+                    localStorage.setItem('mushaf_tajweed_colors_v1', String(next));
+                    soundEngine.playCounterTap();
+                  }}
+                >
+                  <Sparkles size={14} />{' '}
+                  {tajweedColors ? 'تلوين التجويد: مُفَعَّل ✓' : 'تلوين التجويد: مُعَطَّل'}
+                </button>
+
+                <button
+                  type="button"
+                  id="btn-toggle-mushaf-spread"
+                  className="reciter-opt-chip"
+                  onClick={() => {
+                    soundEngine.playCounterTap();
+                    onToggleSpread();
+                  }}
+                >
+                  {isTwoPage ? <FileText size={14} /> : <Columns2 size={14} />}{' '}
+                  {isTwoPage ? 'التبديل لصفحة واحدة' : 'التبديل لصفحتين'}
+                </button>
+
+                <button
+                  type="button"
+                  id="btn-open-mushaf-search"
+                  className="reciter-opt-chip"
+                  onClick={() => {
+                    setEditionModalOpen(false);
+                    setNavTab('search');
+                    setNavOpen(true);
+                  }}
+                >
+                  <Search size={14} /> البحث في القرآن الكريم
+                </button>
+
+                <button
+                  type="button"
+                  id="btn-open-mushaf-offline"
+                  className="reciter-opt-chip"
+                  onClick={() => {
+                    setEditionModalOpen(false);
+                    setOfflineModalOpen(true);
+                  }}
+                >
+                  <DownloadCloud size={14} /> تحميل السور أوفلاين
+                </button>
+
                 <button
                   type="button"
                   className="reciter-opt-chip"
@@ -1611,8 +1603,26 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
                     onOpenAppearance();
                   }}
                 >
-                  إعدادات حركة التقليب وحجم الواجهة العامة ✦
+                  إعدادات حركة التقليب والواجهة ✦
                 </button>
+              </div>
+
+              {/* Quick Elderly Comfort Zoom Presets */}
+              <div className="reciter-options-bar" style={{ flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                <span style={{ fontSize: '0.82rem', fontWeight: 700, opacity: 0.85 }}>حجم خط المصحف:</span>
+                {[1.0, 1.25, 1.5, 1.8, 2.2].map((z) => (
+                  <button
+                    key={z}
+                    type="button"
+                    className={`reciter-opt-chip ${Math.abs(mushafZoom - z) < 0.06 ? 'is-active' : ''}`}
+                    onClick={() => {
+                      soundEngine.playCounterTap();
+                      updateMushafZoom(z);
+                    }}
+                  >
+                    {toArabicDigits(Math.round(z * 100))}٪
+                  </button>
+                ))}
               </div>
             </header>
 
