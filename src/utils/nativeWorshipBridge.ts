@@ -101,6 +101,8 @@ export interface RuqyahWorshipNativePlugin {
   speakNativeTts(options: { text: string; rate?: number; pitch?: number }): Promise<{ started: boolean }>;
   stopNativeTts(): Promise<void>;
   getNativeTtsStatus(): Promise<{ ready: boolean; speaking: boolean; progressFrac: number }>;
+  getAppVersionInfo(): Promise<{ versionName: string; versionCode: number; packageName?: string }>;
+  downloadAndInstallApk(options: { apkUrl: string }): Promise<{ started?: boolean; needsInstallPermission?: boolean }>;
 }
 
 const NativePlugin = registerPlugin<RuqyahWorshipNativePlugin>('RuqyahWorship');
@@ -341,5 +343,26 @@ export const RuqyahWorshipBridge = {
       return { available: false, magneticHeadingDeg: 0, accuracyLevel: 0 };
     }
     return NativePlugin.getCompassReading();
+  },
+
+  async getAppVersionInfo(): Promise<{ versionName: string; versionCode: number }> {
+    if (!Capacitor.isNativePlatform()) {
+      return { versionName: '10.5.0', versionCode: 16 };
+    }
+    try {
+      return await NativePlugin.getAppVersionInfo();
+    } catch {
+      return { versionName: '10.5.0', versionCode: 16 };
+    }
+  },
+
+  async downloadAndInstallApk(
+    apkUrl: string
+  ): Promise<{ started?: boolean; needsInstallPermission?: boolean }> {
+    if (!Capacitor.isNativePlatform()) {
+      window.open(apkUrl, '_blank', 'noopener,noreferrer');
+      return { started: true };
+    }
+    return NativePlugin.downloadAndInstallApk({ apkUrl });
   },
 };

@@ -48,7 +48,7 @@ export const AdhkarVisualCinemaModal: React.FC<AdhkarVisualCinemaModalProps> = (
 }) => {
   const [kind, setKind] = useState<AdhkarCinemaKind>(initialKind);
   const [selectedReciterId, setSelectedReciterId] = useState<string>(() =>
-    initialKind === 'morning' ? 'morning_alafasy_bundled' : 'evening_alafasy_dl'
+    initialKind === 'morning' ? 'morning_alafasy_bundled' : 'evening_alafasy_bundled'
   );
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -85,7 +85,7 @@ export const AdhkarVisualCinemaModal: React.FC<AdhkarVisualCinemaModalProps> = (
     if (isOpen) {
       setKind(initialKind);
       setSelectedReciterId(
-        initialKind === 'morning' ? 'morning_alafasy_bundled' : 'evening_alafasy_dl'
+        initialKind === 'morning' ? 'morning_alafasy_bundled' : 'evening_alafasy_bundled'
       );
       setCurrentSec(0);
       setErrorMsg(null);
@@ -122,7 +122,7 @@ export const AdhkarVisualCinemaModal: React.FC<AdhkarVisualCinemaModalProps> = (
     stopAudio();
     setKind(nextKind);
     setSelectedReciterId(
-      nextKind === 'morning' ? 'morning_alafasy_bundled' : 'evening_alafasy_dl'
+      nextKind === 'morning' ? 'morning_alafasy_bundled' : 'evening_alafasy_bundled'
     );
     setCurrentSec(0);
     setErrorMsg(null);

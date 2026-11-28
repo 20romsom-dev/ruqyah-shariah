@@ -114,6 +114,20 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
   const [manualTz, setManualTz] = useState<string>(() => prayerSettings.location.timezone);
 
   const [permStatus, setPermStatus] = useState<WorshipPermissionStatus | null>(null);
+  const [appVersion, setAppVersion] = useState<{ versionName: string; versionCode: number }>({
+    versionName: '10.5.0',
+    versionCode: 16,
+  });
+  const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
+  const [installingUpdate, setInstallingUpdate] = useState<boolean>(false);
+  const [updateStatusMsg, setUpdateStatusMsg] = useState<string | null>(null);
+  const [remoteUpdateInfo, setRemoteUpdateInfo] = useState<{
+    versionName: string;
+    versionCode: number;
+    apkUrl: string;
+    githubApkUrl?: string;
+    changelogAr?: string[];
+  } | null>(null);
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -127,6 +141,9 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
       setManualTz(prayerSettings.location.timezone);
       RuqyahWorshipBridge.getPermissionsAndCapabilities()
         .then(setPermStatus)
+        .catch(() => {});
+      RuqyahWorshipBridge.getAppVersionInfo()
+        .then(setAppVersion)
         .catch(() => {});
     } else {
       previewAudioRef.current?.pause();
@@ -1864,6 +1881,128 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
                     )}
                   </div>
                 </div>
+              </div>
+
+              {/* IN-APP UPDATES SECTION */}
+              <div className="worship-card-group">
+                <div className="worship-group-head">
+                  <div>
+                    <strong>🔄 تحديثات التطبيق (بدون تعارض أو حذف النسخة القديمة)</strong>
+                    <p className="worship-status-note">
+                      الإصدار المثبّت حالياً: <strong>v{appVersion.versionName}</strong> (بناء{' '}
+                      {toArabicDigits(appVersion.versionCode)}) — مفتاح التوقيع الرقمي موحّد وثابت لمنع أي تعارض عند التحديث فوق النسخة الحالية.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="test-adhan-btns-row">
+                  <button
+                    type="button"
+                    id="btn-check-app-updates"
+                    className="topbar-btn gold-accent-btn"
+                    disabled={checkingUpdate}
+                    onClick={async () => {
+                      setCheckingUpdate(true);
+                      setUpdateStatusMsg('جارٍ فحص توفر تحديث جديد...');
+                      try {
+                        const urls = [
+                          `https://ruqyah-shariah.vercel.app/version.json?t=${Date.now()}`,
+                          `https://raw.githubusercontent.com/20romsom-dev/ruqyah-shariah/main/public/version.json?t=${Date.now()}`,
+                        ];
+                        let data: {
+                          versionName: string;
+                          versionCode: number;
+                          apkUrl: string;
+                          githubApkUrl?: string;
+                          changelogAr?: string[];
+                        } | null = null;
+                        for (const u of urls) {
+                          try {
+                            const r = await fetch(u, { cache: 'no-store' });
+                            if (r.ok) {
+                              data = await r.json();
+                              break;
+                            }
+                          } catch {
+                            // try next mirror
+                          }
+                        }
+                        if (!data) {
+                          setUpdateStatusMsg('تعذّر الاتصال بخادم التحديثات — تأكد من الاتصال بالإنترنت.');
+                          return;
+                        }
+                        setRemoteUpdateInfo(data);
+                        if (data.versionCode > appVersion.versionCode) {
+                          setUpdateStatusMsg(
+                            `يوجد تحديث جديد متاح: v${data.versionName} (بناء ${toArabicDigits(data.versionCode)})! اضغط «تحميل وتثبيت التحديث» للترقية مباشرةً فوق نسختك.`
+                          );
+                        } else {
+                          setUpdateStatusMsg(
+                            `أنت على أحدث إصدار متاح بالفعل (v${appVersion.versionName}).`
+                          );
+                        }
+                      } finally {
+                        setCheckingUpdate(false);
+                      }
+                    }}
+                  >
+                    <Download size={14} />
+                    <span>{checkingUpdate ? 'جارٍ الفحص...' : 'فحص وجود تحديثات الآن'}</span>
+                  </button>
+
+                  {remoteUpdateInfo && remoteUpdateInfo.versionCode > appVersion.versionCode && (
+                    <button
+                      type="button"
+                      id="btn-install-app-update"
+                      className="topbar-btn listening-master-toggle is-enabled"
+                      disabled={installingUpdate}
+                      onClick={async () => {
+                        setInstallingUpdate(true);
+                        setUpdateStatusMsg('جارٍ تحميل ملف التحديث وفتح شاشة التثبيت...');
+                        try {
+                          const res = await RuqyahWorshipBridge.downloadAndInstallApk(
+                            remoteUpdateInfo.apkUrl
+                          );
+                          if (res.needsInstallPermission) {
+                            setUpdateStatusMsg(
+                              'فعّل إذن «السماح بتثبيت التطبيقات من هذا المصدر» ثم اضغط زر التحديث مجدداً.'
+                            );
+                          } else {
+                            setUpdateStatusMsg(
+                              'تم فتح مثبّت أندرويد — اضغط «تحديث / Update» لإتمام الترقية فوق نسختك الحالية.'
+                            );
+                          }
+                        } catch (err) {
+                          setUpdateStatusMsg(
+                            err instanceof Error ? err.message : 'تعذّر تحميل التحديث.'
+                          );
+                        } finally {
+                          setInstallingUpdate(false);
+                        }
+                      }}
+                    >
+                      <Download size={14} />
+                      <span>
+                        {installingUpdate
+                          ? 'جارٍ التحميل...'
+                          : `تحميل وتثبيت v${remoteUpdateInfo.versionName} الآن`}
+                      </span>
+                    </button>
+                  )}
+                </div>
+
+                {updateStatusMsg && <p className="worship-status-note">{updateStatusMsg}</p>}
+
+                {remoteUpdateInfo?.changelogAr && remoteUpdateInfo.changelogAr.length > 0 && (
+                  <div className="worship-status-note" style={{ marginTop: 6 }}>
+                    <strong>ما الجديد في الإصدار v{remoteUpdateInfo.versionName}:</strong>
+                    <ul style={{ margin: '6px 18px 0 0', padding: 0 }}>
+                      {remoteUpdateInfo.changelogAr.map((line, i) => (
+                        <li key={i}>{line}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
             </div>
           )}

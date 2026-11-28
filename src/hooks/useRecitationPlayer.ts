@@ -11,6 +11,7 @@ import {
   type AdvancedTtsMode,
   type TtsSpeechSession,
 } from '../utils/advancedTtsEngine';
+import { resolveMushafAudioPlayableUrl } from '../utils/offlineQuranAudio';
 
 const TTS_MODE_STORAGE_KEY = 'ruqyah_tts_mode_v1';
 const TTS_RATE_STORAGE_KEY = 'ruqyah_tts_rate_v1';
@@ -230,9 +231,10 @@ export function useRecitationPlayer({
       };
 
       const isGhareebOriginal = item.clipStartSec !== undefined && item.clipEndSec !== undefined;
+      const isQuranicItem = item.kind === 'quran_ayah' || item.kind === 'bismillah';
 
-      // If user explicitly chose Device Smart TTS engine (and this is not the raw Ghareeb recording), speak directly via TTS!
-      if (ttsModeRef.current === 'device_tts' && !isGhareebOriginal) {
+      // STRICT RULE: Device TTS is ONLY allowed for non-Quranic Duas/Adhkar, NEVER for any Quranic Ayah or Bismillah!
+      if (ttsModeRef.current === 'device_tts' && !isGhareebOriginal && !isQuranicItem) {
         if (audioRef.current && !audioRef.current.paused) {
           audioRef.current.pause();
         }
@@ -263,9 +265,8 @@ export function useRecitationPlayer({
         }
       }
 
-      const url = resolveItemAudioUrl(item, reciterRef.current.folder);
-
-      if (url && audioRef.current) {
+      const startAudioUrlPlayback = (url: string) => {
+        if (!audioRef.current || !isPlayingRef.current || currentIdxRef.current !== idx) return;
         const audio = audioRef.current;
         const isClip = isGhareebOriginal;
         const clipStart = item.clipStartSec ?? 0;
@@ -326,8 +327,13 @@ export function useRecitationPlayer({
           handleItemFinished();
         };
         audio.onerror = () => {
-          // Offline fallback (e.g., streaming Quran ayah while in Airplane Mode): seamlessly speak via Device TTS!
           setIsLoadingAudio(false);
+          // NEVER use robotic TTS for Holy Quran verses — only Sheikh audio is permitted!
+          if (isQuranicItem) {
+            stopPlayback();
+            return;
+          }
+          // Non-Quranic Dua/Adhkar offline fallback -> Device TTS
           deviceTtsSessionRef.current = speakWithDeviceTts({
             text: item.arabicText,
             rate: playbackRateRef.current,
@@ -346,10 +352,38 @@ export function useRecitationPlayer({
         audio.play().catch(() => {
           setIsLoadingAudio(false);
         });
+      };
+
+      if (isQuranicItem && item.surahNumber && item.ayahNumber && audioRef.current) {
+        setIsLoadingAudio(true);
+        resolveMushafAudioPlayableUrl(
+          reciterRef.current.folder,
+          item.surahNumber,
+          item.ayahNumber
+        )
+          .then((resolvedUrl) => startAudioUrlPlayback(resolvedUrl))
+          .catch(() => {
+            const fallbackUrl = resolveItemAudioUrl(item, reciterRef.current.folder);
+            if (fallbackUrl) startAudioUrlPlayback(fallbackUrl);
+            else stopPlayback();
+          });
         return;
       }
 
-      // Fallback for any dynamic text without bundled MP3 -> speak via Advanced Device TTS
+      const url = resolveItemAudioUrl(item, reciterRef.current.folder);
+
+      if (url && audioRef.current) {
+        startAudioUrlPlayback(url);
+        return;
+      }
+
+      // Strictly block TTS fallback for any Quranic item
+      if (isQuranicItem) {
+        stopPlayback();
+        return;
+      }
+
+      // Fallback for non-Quranic dynamic text without bundled MP3 -> speak via Advanced Device TTS
       setIsLoadingAudio(false);
       deviceTtsSessionRef.current = speakWithDeviceTts({
         text: item.arabicText,

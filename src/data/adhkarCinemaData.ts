@@ -71,16 +71,14 @@ export const ADHKAR_RECITER_OPTIONS: Record<AdhkarCinemaKind, AdhkarReciterOptio
   ],
   evening: [
     {
-      id: 'evening_alafasy_dl',
+      id: 'evening_alafasy_bundled',
       kind: 'evening',
-      nameAr: 'أذكار المساء الكاملة — مشاري العفاسي (متزامنة حرفيًا بالصور والكتابة • تُحفظ أوفلاين)',
+      nameAr: 'أذكار المساء الكاملة — مشاري العفاسي (مُحمّلة أوفلاين بالصور والكتابة المتزامنة)',
       sheikhAr: 'فضيلة الشيخ مشاري راشد العفاسي',
-      isBundled: false,
-      remoteDownloadUrl: 'https://archive.org/download/adkar_up_by_ayoub-islam/athkar_04.mp3',
-      fallbackMirrorUrl:
-        'https://archive.org/download/adkar_sabah_masae_safar/adkar_affassi_lmasae.mp3',
-      fileSizeLabel: '٩.٦ م.ب (يُحمّل مرة واحدة ويعمل أوفلاين للأبد)',
-      durationSec: 1257.18,
+      isBundled: true,
+      bundledAssetUrl: '/audio/adhkar/evening_alafasy.mp3',
+      fileSizeLabel: '٤.٩ م.ب (مُدمج أوفلاين)',
+      durationSec: 1257.22,
       hasExactWordSync: true,
     },
     {

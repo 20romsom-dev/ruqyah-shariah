@@ -287,16 +287,256 @@ export const RANDOM_DHIKR_POOL: RandomDhikrPoolItem[] = [
     badgeAr: 'دُعَاءُ التَّيْسِيرِ',
     textAr: 'اللَّهُمَّ لَا سَهْلَ إِلَّا مَا جَعَلْتَهُ سَهْلاً، وَأَنْتَ تَجْعَلُ الْحَزْنَ إِذَا شِئْتَ سَهْلاً.',
   },
+  // --- Rich Diverse Expansion (Tasbih, Istighfar & Selected Duas) ---
+  {
+    category: 'tasbih',
+    badgeAr: 'غِرَاسُ الجَنَّةِ',
+    textAr: 'سُبْحَانَ اللَّهِ، وَالْحَمْدُ لِلَّهِ، وَلَا إِلَهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ — أَحَبُّ الْكَلَامِ إِلَى اللَّهِ أَرْبَعٌ.',
+  },
+  {
+    category: 'tasbih',
+    badgeAr: 'تَسْبِيحُ المَلَائِكَةِ',
+    textAr: 'سُبُّوحٌ قُدُّوسٌ رَبُّ الْمَلَائِكَةِ وَالرُّوحِ.',
+  },
+  {
+    category: 'tasbih',
+    badgeAr: 'تَعْظِيمُ اللَّهِ',
+    textAr: 'سُبْحَانَ ذِي الْجَبَرُوتِ وَالْمَلَكُوتِ وَالْكِبْرِيَاءِ وَالْعَظَمَةِ.',
+  },
+  {
+    category: 'tasbih',
+    badgeAr: 'الشُّكْرُ وَالحَمْدُ',
+    textAr: 'الْحَمْدُ لِلَّهِ حَمْداً كَثِيراً طَيِّباً مُبَارَكاً فِيهِ، مُبَارَكاً عَلَيْهِ، كَمَا يُحِبُّ رَبُّنَا وَيَرْضَى.',
+  },
+  {
+    category: 'tasbih',
+    badgeAr: 'الحَمْدُ عَلَى كُلِّ حَالٍ',
+    textAr: 'الْحَمْدُ لِلَّهِ الَّذِي بِنِعْمَتِهِ تَتِمُّ الصَّالِحَاتُ، وَالْحَمْدُ لِلَّهِ عَلَى كُلِّ حَالٍ.',
+  },
+  {
+    category: 'tasbih',
+    badgeAr: 'تَوْحِيدٌ وَثَنَاءٌ',
+    textAr: 'لَا إِلَهَ إِلَّا اللَّهُ الْعَظِيمُ الْحَلِيمُ، لَا إِلَهَ إِلَّا اللَّهُ رَبُّ الْعَرْشِ الْعَظِيمِ.',
+  },
+  {
+    category: 'tasbih',
+    badgeAr: 'تَسْبِيحٌ وَبَرَكَةٌ',
+    textAr: 'اللَّهُ أَكْبَرُ كَبِيراً، وَالْحَمْدُ لِلَّهِ كَثِيراً، وَسُبْحَانَ اللَّهِ بُكْرَةً وَأَصِيلاً.',
+  },
+  {
+    category: 'tasbih',
+    badgeAr: 'ذِكْرُ الرِّضَا',
+    textAr: 'رَضِيتُ بِاللَّهِ رَبّاً، وَبِالْإِسْلَامِ دِيناً، وَبِمُحَمَّدٍ ﷺ نَبِيّاً وَرَسُولاً.',
+  },
+  {
+    category: 'tasbih',
+    badgeAr: 'تَسْبِيحُ العَفْوِ',
+    textAr: 'سُبْحَانَكَ اللَّهُمَّ وَبِحَمْدِكَ، أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا أَنْتَ، أَسْتَغْفِرُكَ وَأَتُوبُ إِلَيْكَ.',
+  },
+  {
+    category: 'tasbih',
+    badgeAr: 'التَّوَكُّلُ وَالتَّفْوِيضُ',
+    textAr: 'بِسْمِ اللَّهِ تَوَكَّلْتُ عَلَى اللَّهِ، وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ.',
+  },
+  {
+    category: 'tasbih',
+    badgeAr: 'مِلْءُ المِيزَانِ',
+    textAr: 'الْحَمْدُ لِلَّهِ تَمْلَأُ الْمِيزَانَ، وَسُبْحَانَ اللَّهِ وَالْحَمْدُ لِلَّهِ تَمْلَآَنِ مَا بَيْنَ السَّمَاوَاتِ وَالْأَرْضِ.',
+  },
+  {
+    category: 'tasbih',
+    badgeAr: 'تَسْبِيحُ التَّقْدِيسِ',
+    textAr: 'سُبْحَانَ الْمَلِكِ الْقُدُّوسِ، رَبِّ الْمَلَائِكَةِ وَالرُّوحِ.',
+  },
+  {
+    category: 'istighfar',
+    badgeAr: 'اسْتِغْفَارُ المَغْفِرَةِ وَالرِّزْقِ',
+    textAr: 'أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ وَأَتُوبُ إِلَيْهِ — فَمَنْ لَزِمَ الاسْتِغْفَارَ جَعَلَ اللَّهُ لَهُ مِنْ كُلِّ ضِيقٍ مَخْرَجاً.',
+  },
+  {
+    category: 'istighfar',
+    badgeAr: 'دُعَاءُ المَغْفِرَةِ وَالرَّحْمَةِ',
+    textAr: 'اللَّهُمَّ اغْفِرْ لِي ذَنْبِي كُلَّهُ، دِقَّهُ وَجِلَّهُ، وَأَوَّلَهُ وَآخِرَهُ، وَعَلَانِيَتَهُ وَسِرَّهُ.',
+  },
+  {
+    category: 'istighfar',
+    badgeAr: 'طَلَبُ العَفْوِ',
+    textAr: 'اللَّهُمَّ إِنَّكَ عَفُوٌّ كَرِيمٌ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي.',
+  },
+  {
+    category: 'istighfar',
+    badgeAr: 'اسْتِغْفَارٌ لِلْوَالِدَيْنِ وَالمُؤْمِنِينَ',
+    textAr: 'رَبَّنَا اغْفِرْ لِي وَلِوَالِدَيَّ وَلِلْمُؤْمِنِينَ يَوْمَ يَقُومُ الْحِسَابُ.',
+  },
+  {
+    category: 'istighfar',
+    badgeAr: 'التَّوْبَةُ الصَّادِقَةُ',
+    textAr: 'اللَّهُمَّ اغْفِرْ لِي خَطِيئَتِي وَجَهْلِي وَإِسْرَافِي فِي أَمْرِي وَمَا أَنْتَ أَعْلَمُ بِهِ مِنِّي.',
+  },
+  {
+    category: 'istighfar',
+    badgeAr: 'اسْتِغْفَارٌ جَامِعٌ',
+    textAr: 'اللَّهُمَّ إِنِّي ظَلَمْتُ نَفْسِي ظُلْماً كَثِيراً وَلَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ، فَاغْفِرْ لِي مَغْفِرَةً مِنْ عِنْدِكَ وَارْحَمْنِي.',
+  },
+  {
+    category: 'istighfar',
+    badgeAr: 'رَجَاءُ الرَّحْمَةِ',
+    textAr: 'رَبِّ اغْفِرْ وَارْحَمْ وَأَنْتَ خَيْرُ الرَّاحِمِينَ.',
+  },
+  {
+    category: 'istighfar',
+    badgeAr: 'اسْتِغْفَارٌ لِجَمِيعِ الذُّنُوبِ',
+    textAr: 'أَسْتَغْفِرُ اللَّهَ الَّذِي لَا إِلَهَ إِلَّا هُوَ الْحَيَّ الْقَيُّومَ مِنْ كُلِّ ذَنْبٍ أَذْنَبْتُهُ وَأَتُوبُ إِلَيْهِ.',
+  },
+  {
+    category: 'istighfar',
+    badgeAr: 'مَحْوُ الخَطَايَا',
+    textAr: 'اللَّهُمَّ بَاعِدْ بَيْنِي وَبَيْنَ خَطَايَايَ كَمَا بَاعَدْتَ بَيْنَ الْمَشْرِقِ وَالْمَغْرِبِ.',
+  },
+  {
+    category: 'istighfar',
+    badgeAr: 'سُؤَالُ التَّوْبَةِ وَالهِدَايَةِ',
+    textAr: 'اللَّهُمَّ اغْفِرْ لِي وَارْحَمْنِي وَاهْدِنِي وَعَافِنِي وَارْزُقْنِي.',
+  },
+  {
+    category: 'dua',
+    badgeAr: 'دُعَاءُ كِفَايَةِ الدَّيْنِ وَالهَمِّ',
+    textAr: 'اللَّهُمَّ اكْفِنِي بِحَلَالِكَ عَنْ حَرَامِكَ، وَأَغْنِنِي بِفَضْلِكَ عَمَّنْ سِوَاكَ.',
+  },
+  {
+    category: 'dua',
+    badgeAr: 'دُعَاءُ الحِفْظِ وَالتَّحْصِينِ',
+    textAr: 'بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ.',
+  },
+  {
+    category: 'dua',
+    badgeAr: 'دُعَاءُ زَوَالِ الهَمِّ وَالحَزَنِ',
+    textAr: 'اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَالْعَجْزِ وَالْكَسَلِ، وَالْبُخْلِ وَالْجُبْنِ، وَضَلَعِ الدَّيْنِ وَغَلَبَةِ الرِّجَالِ.',
+  },
+  {
+    category: 'dua',
+    badgeAr: 'دُعَاءُ دَوَامِ النِّعْمَةِ',
+    textAr: 'اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ زَوَالِ نِعْمَتِكَ، وَتَحَوُّلِ عَافِيَتِكَ، وَفُجَاءَةِ نِقْمَتِكَ، وَجَمِيعِ سَخَطِكَ.',
+  },
+  {
+    category: 'dua',
+    badgeAr: 'دُعَاءُ انْشِرَاحِ الصَّدْرِ',
+    textAr: 'رَبِّ اشْرَحْ لِي صَدْرِي، وَيَسِّرْ لِي أَمْرِي، وَاحْلُلْ عُقْدَةً مِنْ لِسَانِي يَفْقَهُوا قَوْلِي.',
+  },
+  {
+    category: 'dua',
+    badgeAr: 'دُعَاءُ القُرْآنِ رَبِيعِ القَلْبِ',
+    textAr: 'اللَّهُمَّ اجْعَلِ الْقُرْآنَ الْعَظِيمَ رَبِيعَ قَلْبِي، وَنُورَ صَدْرِي، وَجَلَاءَ حُزْنِي، وَذَهَابَ هَمِّي.',
+  },
+  {
+    category: 'dua',
+    badgeAr: 'دُعَاءُ صَلَاحِ الدِّينِ وَالدُّنْيَا',
+    textAr: 'اللَّهُمَّ أَصْلِحْ لِي دِينِي الَّذِي هُوَ عِصْمَةُ أَمْرِي، وَأَصْلِحْ لِي دُنْيَايَ الَّتِي فِيهَا مَعَاشِي، وَأَصْلِحْ لِي آخِرَتِي الَّتِي فِيهَا مَعَادِي.',
+  },
+  {
+    category: 'dua',
+    badgeAr: 'دُعَاءُ حُسْنِ الخَاتِمَةِ',
+    textAr: 'اللَّهُمَّ اجْعَلْ خَيْرَ عُمْرِي آخِرَهُ، وَخَيْرَ عَمَلِي خَوَاتِيمَهُ، وَخَيْرَ أَيَّامِي يَوْمَ أَلْقَاكَ.',
+  },
+  {
+    category: 'dua',
+    badgeAr: 'دُعَاءُ جَوَامِعِ الخَيْرِ',
+    textAr: 'اللَّهُمَّ إِنِّي أَسْأَلُكَ مِنَ الْخَيْرِ كُلِّهِ عَاجِلِهِ وَآجِلِهِ مَا عَلِمْتُ مِنْهُ وَمَا لَمْ أَعْلَمْ، وَأَعُوذُ بِكَ مِنَ الشَّرِّ كُلِّهِ.',
+  },
+  {
+    category: 'dua',
+    badgeAr: 'دُعَاءُ الرَّحْمَةِ وَالرَّشَادِ',
+    textAr: 'رَبَّنَا آتِنَا مِنْ لَدُنْكَ رَحْمَةً وَهَيِّئْ لَنَا مِنْ أَمْرِنَا رَشَداً.',
+  },
+  {
+    category: 'dua',
+    badgeAr: 'دُعَاءُ الثَّبَاتِ عَلَى الهُدَى',
+    textAr: 'رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا وَهَبْ لَنَا مِنْ لَدُنْكَ رَحْمَةً إِنَّكَ أَنْتَ الْوَهَّابُ.',
+  },
+  {
+    category: 'dua',
+    badgeAr: 'دُعَاءُ الذُّرِّيَّةِ وَالأَهْلِ',
+    textAr: 'رَبَّنَا هَبْ لَنَا مِنْ أَزْوَاجِنَا وَذُرِّيَّاتِنَا قُرَّةَ أَعْيُنٍ وَاجْعَلْنَا لِلْمُتَّقِينَ إِمَاماً.',
+  },
+  {
+    category: 'dua',
+    badgeAr: 'دُعَاءُ الإِقَامَةِ عَلَى الصَّلَاةِ',
+    textAr: 'رَبِّ اجْعَلْنِي مُقِيمَ الصَّلَاةِ وَمِنْ ذُرِّيَّتِي رَبَّنَا وَتَقَبَّلْ دُعَاءِ.',
+  },
+  {
+    category: 'dua',
+    badgeAr: 'دُعَاءُ العِلْمِ وَالفَهْمِ',
+    textAr: 'رَبِّ زِدْنِي عِلْماً، وَاللَّهُمَّ انْفَعْنِي بِمَا عَلَّمْتَنِي وَعَلِّمْنِي مَا يَنْفَعُنِي.',
+  },
+  {
+    category: 'dua',
+    badgeAr: 'دُعَاءُ النُّورِ وَالسَّكِينَةِ',
+    textAr: 'اللَّهُمَّ اجْعَلْ فِي قَلْبِي نُوراً، وَفِي سَمْعِي نُوراً، وَفِي بَصَرِي نُوراً، وَمِنْ فَوْقِي نُوراً، وَمِنْ تَحْتِي نُوراً.',
+  },
+  {
+    category: 'dua',
+    badgeAr: 'دُعَاءُ حُبِّ اللَّهِ',
+    textAr: 'اللَّهُمَّ إِنِّي أَسْأَلُكَ حُبَّكَ، وَحُبَّ مَنْ يُحِبُّكَ، وَحُبَّ عَمَلٍ يُقَرِّبُنِي إِلَى حُبِّكَ.',
+  },
+  {
+    category: 'dua',
+    badgeAr: 'دُعَاءُ السَّتْرِ وَالأَمَانِ',
+    textAr: 'اللَّهُمَّ اسْتُرْ عَوْرَاتِي وَآمِنْ رَوْعَاتِي، وَاحْفَظْنِي مِنْ بَيْنِ يَدَيَّ وَمِنْ خَلْفِي وَعَنْ يَمِينِي وَعَنْ شِمَالِي وَمِنْ فَوْقِي.',
+  },
+  {
+    category: 'dua',
+    badgeAr: 'دُعَاءُ الجَنَّةِ وَالنَّجَاةِ',
+    textAr: 'اللَّهُمَّ إِنِّي أَسْأَلُكَ الْجَنَّةَ وَمَا قَرَّبَ إِلَيْهَا مِنْ قَوْلٍ أَوْ عَمَلٍ، وَأَعُوذُ بِكَ مِنَ النَّارِ وَمَا قَرَّبَ إِلَيْهَا مِنْ قَوْلٍ أَوْ عَمَلٍ.',
+  },
+  {
+    category: 'dua',
+    badgeAr: 'دُعَاءُ التَّحْصِينِ بِكَلِمَاتِ اللَّهِ',
+    textAr: 'أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ.',
+  },
+  {
+    category: 'dua',
+    badgeAr: 'دُعَاءُ رَجَاءِ رَحْمَةِ اللَّهِ',
+    textAr: 'اللَّهُمَّ رَحْمَتَكَ أَرْجُو فَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ، وَأَصْلِحْ لِي شَأْنِي كُلَّهُ، لَا إِلَهَ إِلَّا أَنْتَ.',
+  },
+  {
+    category: 'dua',
+    badgeAr: 'دُعَاءُ التَّوْفِيقِ وَالسَّدَادِ',
+    textAr: 'اللَّهُمَّ اهْدِنِي وَسَدِّدْنِي، وَأَلْهِمْنِي رُشْدِي، وَأَعِذْنِي مِنْ شَرِّ نَفْسِي.',
+  },
 ];
 
-export function pickRandomDhikrItem(settings: RandomDhikrReminderSettings, seed = Date.now()): RandomDhikrPoolItem {
+function getAllowedDhikrPool(settings: RandomDhikrReminderSettings): RandomDhikrPoolItem[] {
   const allowed = RANDOM_DHIKR_POOL.filter((it) => {
     if (it.category === 'dua' && settings.includeDuas) return true;
     if (it.category === 'tasbih' && settings.includeTasbih) return true;
     if (it.category === 'istighfar' && settings.includeIstighfar) return true;
     return false;
   });
-  const pool = allowed.length > 0 ? allowed : RANDOM_DHIKR_POOL;
+  return allowed.length > 0 ? allowed : RANDOM_DHIKR_POOL;
+}
+
+/**
+ * Produces a Fisher-Yates shuffled copy of the allowed Dhikr pool so scheduled reminders
+ * cycle through all 60+ distinct Tasbihat, Istighfar & Duas with ZERO immediate repetition!
+ */
+export function buildShuffledDhikrRotation(
+  settings: RandomDhikrReminderSettings,
+  seed = Date.now()
+): RandomDhikrPoolItem[] {
+  const arr = [...getAllowedDhikrPool(settings)];
+  let s = Math.abs(Math.floor(seed)) || 1234567;
+  for (let i = arr.length - 1; i > 0; i--) {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    const j = s % (i + 1);
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
+export function pickRandomDhikrItem(settings: RandomDhikrReminderSettings, seed = Date.now()): RandomDhikrPoolItem {
+  const pool = getAllowedDhikrPool(settings);
   const idx = Math.abs(Math.floor(seed * 9301 + 49297)) % pool.length;
   return pool[idx];
 }
@@ -478,13 +718,15 @@ export function buildExtraNativeAlarms(options: {
     }
   }
 
-  // 5. Randomized Duas, Tasbih & Istighfar periodic screen overlay reminders (next 48 slots)
+  // 5. Randomized Duas, Tasbih & Istighfar periodic screen overlay reminders (next 48 slots — zero repetition!)
   if (advanced.randomDhikr.enabled) {
     const { h: sh, m: sm } = parseHHMM(advanced.randomDhikr.windowStartHHMM, 8, 0);
     const { h: eh, m: em } = parseHHMM(advanced.randomDhikr.windowEndHHMM, 22, 30);
     const startMins = sh * 60 + sm;
     const endMins = Math.max(startMins + 30, eh * 60 + em);
     const step = Math.max(5, Math.min(240, Math.round(advanced.randomDhikr.intervalMinutes || 30)));
+    const daySeed = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+    const shuffledPool = buildShuffledDhikrRotation(advanced.randomDhikr, daySeed);
 
     let count = 0;
     for (let d = 0; d <= 3 && count < 48; d++) {
@@ -496,7 +738,7 @@ export function buildExtraNativeAlarms(options: {
         const nearPrayer = upcomingAdhans.some((a) => Math.abs(a.triggerAtMs - tMs) <= 5 * 60_000);
         if (nearPrayer) continue;
 
-        const chosen = pickRandomDhikrItem(advanced.randomDhikr, tMs + count * 31);
+        const chosen = shuffledPool[count % shuffledPool.length];
         list.push({
           id: 5000 + count,
           triggerAtMs: tMs,
