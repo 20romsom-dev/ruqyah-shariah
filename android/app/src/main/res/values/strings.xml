@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">الشفاء والحصن المنيع</string>
-    <string name="title_activity_main">الشفاء والحصن المنيع</string>
+    <string name="app_name">إسلام ناو | Islam Now</string>
+    <string name="title_activity_main">إسلام ناو | Islam Now</string>
     <string name="package_name">com.ruqyahshariah.book</string>
     <string name="custom_url_scheme">com.ruqyahshariah.book</string>
 </resources>

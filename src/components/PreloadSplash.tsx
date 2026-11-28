@@ -5,20 +5,31 @@ interface PreloadSplashProps {
   onComplete: () => void;
 }
 
-const SPARKLES = Array.from({ length: 24 }, (_, i) => {
-  const angle = (i / 24) * Math.PI * 2 + (i % 2 === 0 ? 0.08 : -0.08);
-  const dist = 115 + (i % 4) * 52;
+const SPARKLES = Array.from({ length: 32 }, (_, i) => {
+  const angle = (i / 32) * Math.PI * 2 + (i % 2 === 0 ? 0.09 : -0.09);
+  const dist = 110 + (i % 5) * 46;
   const tx = Math.cos(angle) * dist;
   const ty = Math.sin(angle) * dist;
-  const size = 5 + (i % 4) * 3;
-  const delay = (i % 5) * 25;
+  const size = 4 + (i % 4) * 2.8;
+  const delay = (i % 6) * 35;
   return { id: i, tx, ty, size, delay };
 });
 
+const FLOATING_STARS = Array.from({ length: 18 }, (_, i) => ({
+  id: i,
+  left: `${8 + ((i * 19) % 84)}%`,
+  top: `${10 + ((i * 23) % 76)}%`,
+  size: 2 + (i % 3) * 1.5,
+  delay: `${(i * 0.22).toFixed(2)}s`,
+  duration: `${2.2 + (i % 4) * 0.65}s`,
+}));
+
 /**
- * 6-second Cold-Launch Intro:
- * - 0.0s -> 4.0s: Calm Islamic geometric/crescent/mushaf visual + original instrumental MP3 (`/audio/intro_islamic_ambient.mp3`, NO spoken Bismillah or voiceover).
- * - 4.0s -> 6.0s: Footer phrase «تمت البرمجة بواسطة أكيو ديزاين» animates smoothly from the footer to the center of the screen with a dedicated golden gleam sweep + signature chime (`/audio/accu_badge_chime.mp3`).
+ * 6-second Cold-Launch Intro for «إسلام ناو | Islam Now»:
+ * - 0.0s -> 4.0s: Multi-layer animated Islam Now emblem (orbiting golden rings, pulsing light waves,
+ *   rotating Islamic octagram, floating stars, and AI-crafted Islam Now crest) + ambient intro audio.
+ * - 4.0s -> 6.0s: Footer phrase «تمت البرمجة بواسطة أكيو ديزاين» animates smoothly from the footer
+ *   to the center of the screen with a golden gleam sweep + signature chime.
  * - Honors sound mute (`soundEnabled`) and `prefers-reduced-motion`.
  */
 export const PreloadSplash: React.FC<PreloadSplashProps> = ({ soundEnabled, onComplete }) => {
@@ -67,9 +78,9 @@ export const PreloadSplash: React.FC<PreloadSplashProps> = ({ soundEnabled, onCo
 
     const tMushaf = window.setTimeout(() => {
       setPhase('mushaf_glow');
-    }, 1800);
+    }, 1700);
 
-    // At exactly 4.0s (4000ms): transition to ACCU DESIGN center badge + gleam + distinct sound effect
+    // At 4.0s: transition to ACCU DESIGN center badge + gleam + distinct sound effect
     const tAccu = window.setTimeout(() => {
       setPhase('accu_spotlight');
       if (ambientAudioRef.current) {
@@ -84,7 +95,7 @@ export const PreloadSplash: React.FC<PreloadSplashProps> = ({ soundEnabled, onCo
       }
     }, 4000);
 
-    // At exactly 6.0s (6000ms): open Home Dashboard immediately
+    // At 6.0s: open Home Dashboard immediately
     const tDone = window.setTimeout(() => {
       onComplete();
     }, 6000);
@@ -113,58 +124,45 @@ export const PreloadSplash: React.FC<PreloadSplashProps> = ({ soundEnabled, onCo
       onPointerDown={tryPlayAmbient}
       dir="rtl"
       data-preload-phase={phase}
-      aria-label="شاشة المقدمة والترحيب"
+      aria-label="شاشة المقدمة والترحيب — إسلام ناو Islam Now"
     >
       <div className="preload-ambient-halo" />
+      {!reducedMotion && (
+        <div className="preload-ambient-stars" aria-hidden="true">
+          {FLOATING_STARS.map((st) => (
+            <span
+              key={st.id}
+              className="preload-star-dot"
+              style={{
+                left: st.left,
+                top: st.top,
+                width: `${st.size}px`,
+                height: `${st.size}px`,
+                animationDelay: st.delay,
+                animationDuration: st.duration,
+              }}
+            />
+          ))}
+        </div>
+      )}
 
-      {/* 0s–4s Serene Islamic Visual Core */}
+      {/* 0s–4s Serene Multi-Layer Animated Islam Now Core */}
       <div className={`preload-center-core ${phase === 'accu_spotlight' ? 'is-faded-for-badge' : ''}`}>
-        <div className="preload-morph-emblem">
-          <span className="emblem-octagram oct-a" />
-          <span className="emblem-octagram oct-b" />
+        <div className="preload-morph-emblem islam-now-emblem">
+          <span className="emblem-pulse-wave wave-1" aria-hidden="true" />
+          <span className="emblem-pulse-wave wave-2" aria-hidden="true" />
+          <span className="emblem-orbit-ring ring-outer" aria-hidden="true" />
+          <span className="emblem-orbit-ring ring-inner" aria-hidden="true" />
+          <span className="emblem-octagram oct-a" aria-hidden="true" />
+          <span className="emblem-octagram oct-b" aria-hidden="true" />
 
-          <div className="emblem-icon-layer icon-crescent">
-            <svg viewBox="0 0 80 80" width="66" height="66" aria-hidden="true">
-              <defs>
-                <linearGradient id="goldGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#fff3c4" />
-                  <stop offset="50%" stopColor="#e5b84b" />
-                  <stop offset="100%" stopColor="#b57e1d" />
-                </linearGradient>
-              </defs>
-              <path
-                d="M49 16c-13.8 0-25 11.2-25 25s11.2 25 25 25c5.8 0 11.1-2 15.3-5.3-3.1 1.1-6.4 1.7-9.9 1.7-15.2 0-27.5-12.3-27.5-27.5 0-8.1 3.5-15.4 9.1-20.4C40 15.4 44.4 16 49 16z"
-                fill="url(#goldGrad1)"
-              />
-              <polygon
-                points="54,23 56.4,28.2 62,28.8 57.8,32.6 59,38.1 54,35.3 49,38.1 50.2,32.6 46,28.8 51.6,28.2"
-                fill="#fff5cf"
-              />
-            </svg>
-          </div>
-
-          <div className="emblem-icon-layer icon-mushaf">
-            <svg viewBox="0 0 80 80" width="68" height="68" aria-hidden="true">
-              <defs>
-                <linearGradient id="goldGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#fff7d6" />
-                  <stop offset="55%" stopColor="#e8bc52" />
-                  <stop offset="100%" stopColor="#b37b18" />
-                </linearGradient>
-              </defs>
-              <path
-                d="M40 12 L62 21 V39 C62 53.5 52.5 64 40 69 C27.5 64 18 53.5 18 39 V21 Z"
-                fill="rgba(8,42,31,0.85)"
-                stroke="url(#goldGrad2)"
-                strokeWidth="2.6"
-              />
-              <path
-                d="M25 32 C31 30 36 31 40 34 C44 31 49 30 55 32 V50 C49 48 44 49 40 52 C36 49 31 48 25 50 Z"
-                fill="url(#goldGrad2)"
-              />
-              <line x1="40" y1="34" x2="40" y2="52" stroke="#082a1f" strokeWidth="1.8" />
-              <circle cx="40" cy="23" r="2.8" fill="#fff6d1" />
-            </svg>
+          <div className="islam-now-logo-medallion">
+            <img
+              src="/art/islam-now-logo.webp"
+              alt="شعار إسلام ناو Islam Now"
+              className="islam-now-logo-img"
+            />
+            <span className="islam-now-logo-sheen" aria-hidden="true" />
           </div>
 
           {!reducedMotion && (
@@ -188,14 +186,20 @@ export const PreloadSplash: React.FC<PreloadSplashProps> = ({ soundEnabled, onCo
         </div>
 
         <div className="preload-typography">
-          <span className="preload-ornament-kicker">۞ الرُّقْيَةُ الشَّرْعِيَّةُ وَالمَوَاقِيتُ ۞</span>
-          <h1 className="preload-app-title">الشِّفَاءُ وَالحِصْنُ المَنِيعُ</h1>
+          <span className="preload-ornament-kicker">۞ ISLAM NOW • بِسْمِ اللَّهِ نَبْدَأُ ۞</span>
+          <h1 className="preload-app-title preload-shimmer-title">إِسْلَامُ نَاو</h1>
+          <div className="preload-en-brand-pill">ISLAM NOW</div>
           <p className="preload-app-subtitle">
-            مَوْسُوعَةُ الرُّقْيَةِ الشَّرْعِيَّةِ وَالقُرْآنِ الكَرِيمِ وَمَوَاقِيتِ الصَّلَاةِ
+            المَوْسُوعَةُ الإِسْلَامِيَّةُ الشَّامِلَةُ • المُصْحَفُ وَالرُّقْيَةُ وَالإِذَاعَةُ وَتَفْسِيرُ الأَطْفَالِ
           </p>
           <p className="preload-author-credit">
-            تَمَّ الإِعْدَادُ بِوَاسِطَةِ : البَاحِثَةِ / حَنَان زَعْتَر
+            تَمَّ الإِعْدَادُ بِوَاسِطَةِ : البَاحِثَةِ / حَنِين السَّيِّد
           </p>
+        </div>
+
+        {/* Animated progress ribbon */}
+        <div className="preload-progress-track" aria-hidden="true">
+          <span className="preload-progress-fill" />
         </div>
       </div>
 

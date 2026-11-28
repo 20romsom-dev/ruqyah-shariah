@@ -14,7 +14,6 @@ import {
   Home,
   Compass,
   Settings,
-  Radio,
 } from 'lucide-react';
 import {
   getLibraryBookById,
@@ -39,6 +38,8 @@ import type { MushafSurfaceTone } from './components/MushafPageSurface';
 import { TasbihView } from './components/TasbihView';
 import { PrayerCalendarView } from './components/PrayerCalendarView';
 import { NearbyMosquesView } from './components/NearbyMosquesView';
+import { QuranRadioView } from './components/QuranRadioView';
+import { KidsTafsirBookView } from './components/KidsTafsirBookView';
 import {
   WorshipSettingsModal,
   type WorshipSettingsSectionId,
@@ -101,6 +102,8 @@ export type AppScreenPhase =
   | 'preload'
   | 'home'
   | 'ghareeb_tab'
+  | 'quran_radio'
+  | 'kids_tafsir'
   | 'qibla'
   | 'mushaf'
   | 'tasbih'
@@ -543,7 +546,11 @@ export function App() {
 
   const autoIsTwoPage = viewport.w >= viewport.h * 1.12 && viewport.w >= 560;
   const isTwoPage = modeOverride === 'auto' ? autoIsTwoPage : modeOverride === 'spread';
-  const showBottomNav = appPhase === 'home' || appPhase === 'ghareeb_tab' || appPhase === 'qibla';
+  const showBottomNav =
+    appPhase === 'home' ||
+    appPhase === 'ghareeb_tab' ||
+    appPhase === 'quran_radio' ||
+    appPhase === 'qibla';
 
   const layout = useMemo(() => {
     const compactLandscape = viewport.h < 480 && viewport.w > viewport.h;
@@ -910,6 +917,8 @@ export function App() {
           onOpenTasbih={() => setAppPhase('tasbih')}
           onOpenPrayerCalendar={() => setAppPhase('calendar')}
           onOpenNearbyMosques={() => setAppPhase('mosques')}
+          onOpenQuranRadio={() => setAppPhase('quran_radio')}
+          onOpenKidsTafsir={() => setAppPhase('kids_tafsir')}
           onSelectBook={handleSelectBookFromDashboard}
           onOpenAppearance={() => setAppearanceOpen(true)}
           listeningEnabled={listeningEnabled}
@@ -920,6 +929,16 @@ export function App() {
       {/* 2B. Dedicated «الغريب الموصلي» Synchronized Verbatim Tab */}
       {appPhase === 'ghareeb_tab' && (
         <GhareebMosuliTabView onOpenAsFlipBook={handleOpenGhareebFlipBook} />
+      )}
+
+      {/* 2B-2. Live Holy Quran Radio Tab («إذاعة القرآن الكريم») */}
+      {appPhase === 'quran_radio' && (
+        <QuranRadioView onBack={() => setAppPhase('home')} />
+      )}
+
+      {/* 2B-3. Islamic Kids Channel — Interactive Video Tafsir Book («إسلاميات الأطفال») */}
+      {appPhase === 'kids_tafsir' && (
+        <KidsTafsirBookView onBack={() => setAppPhase('home')} />
       )}
 
       {/* 2C. Dedicated «القبلة» Compass & True-North Bearing Tab */}
@@ -1269,12 +1288,16 @@ export function App() {
 
           <button
             type="button"
-            id="nav-tab-ghareeb"
-            className={`bottom-nav-item ${appPhase === 'ghareeb_tab' ? 'is-active' : ''}`}
-            onClick={() => setAppPhase('ghareeb_tab')}
+            id="nav-tab-quran-radio"
+            className={`bottom-nav-item bottom-nav-radio-featured ${appPhase === 'quran_radio' ? 'is-active' : ''}`}
+            onClick={() => setAppPhase('quran_radio')}
           >
-            <Radio size={18} />
-            <span>الغَرِيبُ المَوْصِلِيُّ</span>
+            <img
+              src="/art/icon-quran-radio.webp"
+              alt="إذاعة القرآن الكريم"
+              className="bottom-nav-ai-icon"
+            />
+            <span>إِذَاعَةُ القُرْآن</span>
           </button>
 
           <button

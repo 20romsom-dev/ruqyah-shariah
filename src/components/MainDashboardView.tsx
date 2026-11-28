@@ -45,6 +45,8 @@ interface MainDashboardViewProps {
   onOpenTasbih: () => void;
   onOpenPrayerCalendar: () => void;
   onOpenNearbyMosques: () => void;
+  onOpenQuranRadio: () => void;
+  onOpenKidsTafsir: () => void;
   onSelectBook: (bookId: LibraryBookId) => void;
   onOpenAppearance: () => void;
   listeningEnabled: boolean;
@@ -65,6 +67,8 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
   onOpenTasbih,
   onOpenPrayerCalendar,
   onOpenNearbyMosques,
+  onOpenQuranRadio,
+  onOpenKidsTafsir,
   onSelectBook,
   onOpenAppearance,
   listeningEnabled,
@@ -97,8 +101,12 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
     <div className="sanctuary-home-menu dashboard-mode" dir="rtl">
       <header className="home-menu-topbar">
         <div className="home-brand-pill">
-          <span className="home-brand-star">۞</span>
-          <span>الشِّفَاءُ وَالحِصْنُ المَنِيعُ</span>
+          <img
+            src="/art/islam-now-logo.webp"
+            alt="إسلام ناو"
+            className="home-brand-logo-mini"
+          />
+          <span>إِسْلَامُ نَاو • ISLAM NOW</span>
         </div>
 
         <div className="home-menu-actions">
@@ -355,6 +363,32 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
           <div className="library-quick-icons-row">
             <button
               type="button"
+              id="btn-quick-icon-quran-radio"
+              className="quick-lib-icon-tile"
+              onClick={() => {
+                soundEngine.playCounterTap();
+                onOpenQuranRadio();
+              }}
+            >
+              <img src="/art/icon-quran-radio.webp" alt="إذاعة القرآن الكريم" />
+              <span>إِذَاعَةُ القُرْآن</span>
+            </button>
+
+            <button
+              type="button"
+              id="btn-quick-icon-kids-tafsir"
+              className="quick-lib-icon-tile"
+              onClick={() => {
+                soundEngine.playPageFlip('next', true);
+                onOpenKidsTafsir();
+              }}
+            >
+              <img src="/art/cover-kids-tafsir.webp" alt="إسلاميات الأطفال" />
+              <span>إِسْلَامِيَّاتُ الأَطْفَال</span>
+            </button>
+
+            <button
+              type="button"
               id="btn-quick-icon-mushaf"
               className="quick-lib-icon-tile"
               onClick={() => {
@@ -424,6 +458,57 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
                 <span>{book.cardTitle}</span>
               </button>
             ))}
+          </div>
+
+          {/* Featured Interactive Spotlight: Kids Tafsir Video Book & Live Quran Radio */}
+          <div className="islam-now-featured-grid">
+            <button
+              type="button"
+              id="btn-dashboard-kids-tafsir"
+              className="islam-now-feature-card is-kids-card"
+              onClick={() => {
+                soundEngine.playPageFlip('next', true);
+                onOpenKidsTafsir();
+              }}
+            >
+              <div className="feature-card-art">
+                <img src="/art/cover-kids-tafsir.webp" alt="إسلاميات الأطفال — تفسير جزء عمّ" />
+              </div>
+              <div className="feature-card-copy">
+                <span className="feature-card-pill">
+                  <Sparkles size={12} /> قناة إسلاميات الأطفال • ١٥ فيديو مدمج
+                </span>
+                <h3>كتاب تفسير جزء عمّ للأطفال</h3>
+                <p>كتاب تفاعلي بتقليب الصفحات وموشن جرافيك — كل صفحة تضم فيديو تفسير السورة ودرسها المبسط.</p>
+                <span className="feature-card-cta">
+                  <BookOpen size={14} /> افتح كتاب التفسير
+                </span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              id="btn-dashboard-quran-radio"
+              className="islam-now-feature-card is-radio-card"
+              onClick={() => {
+                soundEngine.playCounterTap();
+                onOpenQuranRadio();
+              }}
+            >
+              <div className="feature-card-art is-round-art">
+                <img src="/art/icon-quran-radio.webp" alt="إذاعة القرآن الكريم المباشرة" />
+              </div>
+              <div className="feature-card-copy">
+                <span className="feature-card-pill is-live-pill">
+                  ● بث مباشر الآن • القاهرة ومكة
+                </span>
+                <h3>إذاعة القرآن الكريم المباشرة</h3>
+                <p>استمع لإذاعة القرآن الكريم من القاهرة ومكة والشيخ العفاسي وعبد الباسط بتحديث فوري للايف.</p>
+                <span className="feature-card-cta">
+                  <Play size={14} fill="currentColor" /> شغّل الراديو الآن
+                </span>
+              </div>
+            </button>
           </div>
 
           {/* Sacred Holy Quran Full Card */}

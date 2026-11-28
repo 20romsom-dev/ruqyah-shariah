@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.ruqyahshariah.book',
-  appName: 'الشفاء والحصن المنيع',
+  appName: 'إسلام ناو | Islam Now',
   webDir: 'dist',
   backgroundColor: '#071f18',
   android: {

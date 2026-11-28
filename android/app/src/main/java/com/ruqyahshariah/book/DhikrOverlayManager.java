@@ -264,7 +264,7 @@ public class DhikrOverlayManager {
 
             // Subtle footer label with app name
             TextView footerTv = new TextView(ctx);
-            footerTv.setText("الشفاء والحصن المنيع");
+            footerTv.setText("إسلام ناو • Islam Now");
             footerTv.setTextColor(Color.parseColor("#99E6D3A3"));
             footerTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
             footerTv.setGravity(Gravity.CENTER);
