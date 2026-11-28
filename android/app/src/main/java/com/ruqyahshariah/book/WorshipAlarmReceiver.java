@@ -34,17 +34,63 @@ public class WorshipAlarmReceiver extends BroadcastReceiver {
 
         Log.i(TAG, "Alarm received: mode=" + mode + ", playSound=" + playSound + ", showOverlay=" + showOverlay);
 
-        // Acquire short wake lock so CPU (and screen for Adhan/Iqamah) wakes immediately
-        acquireBriefWakeLock(context, "adhan".equals(mode) || "iqamah".equals(mode));
+        boolean shouldWakeScreen =
+            "adhan".equals(mode) ||
+            "iqamah".equals(mode) ||
+            "adhkar_morning".equals(mode) ||
+            "adhkar_evening".equals(mode);
 
-        // Handle silent / overlay-only reminders directly WITHOUT starting a ForegroundService
-        // (avoids ForegroundServiceDidNotStartInTimeException on Android 8-16!)
-        if (("random_dhikr".equals(mode) || "kahf".equals(mode)) && !playSound) {
+        // Acquire short wake lock so CPU (and screen for Adhan/Iqamah/Adhkar) wakes immediately
+        acquireBriefWakeLock(context, shouldWakeScreen);
+
+        // For random Dhikr reminders: when overlay permission is granted, show ONLY the clean floating
+        // text box (with close button ✕) + optional chime sound — NO duplicate heads-up notification overlapping it!
+        if ("random_dhikr".equals(mode)) {
             String titleAr = intent.getStringExtra("titleAr");
             String bodyAr = intent.getStringExtra("bodyAr");
-            if (showOverlay) {
-                DhikrOverlayManager.show(context, titleAr, bodyAr);
+            String audioPath = intent.getStringExtra("audioPath");
+            if (audioPath == null || audioPath.isEmpty()) {
+                audioPath = "public/audio/accu_badge_chime.mp3";
             }
+            if (showOverlay && DhikrOverlayManager.canDrawOverlay(context)) {
+                DhikrOverlayManager.show(context, titleAr, bodyAr);
+                if (playSound) {
+                    DhikrOverlayManager.playShortChime(context, audioPath);
+                }
+                return;
+            }
+            // Fallback if overlay permission not granted: post notification (+ chime if enabled)
+            postReminderNotificationDirect(context, mode, titleAr, bodyAr);
+            if (playSound) {
+                DhikrOverlayManager.playShortChime(context, audioPath);
+            }
+            return;
+        }
+
+        // For Duha reminder: when overlay permission is granted, show the Duha overlay card + play real bird song
+        // cleanly without overlapping heads-up banner!
+        if ("duha".equals(mode) && showOverlay && DhikrOverlayManager.canDrawOverlay(context)) {
+            String titleAr = intent.getStringExtra("titleAr");
+            String bodyAr = intent.getStringExtra("bodyAr");
+            String audioPath = intent.getStringExtra("audioPath");
+            if (audioPath == null || audioPath.isEmpty()) {
+                audioPath = "public/audio/duha_bird_real.mp3";
+            }
+            DhikrOverlayManager.show(
+                context,
+                titleAr != null ? titleAr : "☀️ حَانَ وَقْتُ صَلَاةِ الضُّحَى",
+                bodyAr != null ? bodyAr : "صَلَاةُ الأَوَّابِينَ — ركعتان تُجزئان عن صدقة كل مفصل من جسمك."
+            );
+            if (playSound) {
+                DhikrOverlayManager.playShortChime(context, audioPath);
+            }
+            return;
+        }
+
+        // Handle silent Kahf directly without starting a ForegroundService
+        if ("kahf".equals(mode) && !playSound) {
+            String titleAr = intent.getStringExtra("titleAr");
+            String bodyAr = intent.getStringExtra("bodyAr");
             postReminderNotificationDirect(context, mode, titleAr, bodyAr);
             return;
         }

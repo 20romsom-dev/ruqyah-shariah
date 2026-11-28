@@ -26,11 +26,15 @@ import {
   type AdhkarCinemaKind,
   type AdhkarReciterOption,
 } from '../data/adhkarCinemaData';
+import { RuqyahWorshipBridge } from '../utils/nativeWorshipBridge';
 import { toArabicDigits } from '../utils/arabicNumerals';
 
 interface AdhkarVisualCinemaModalProps {
   isOpen: boolean;
   initialKind?: AdhkarCinemaKind;
+  autoPlay?: boolean;
+  nativeAudioAlreadyPlaying?: boolean;
+  startedAtMs?: number;
   onClose: () => void;
 }
 
@@ -44,6 +48,9 @@ function formatMMSS(sec: number): string {
 export const AdhkarVisualCinemaModal: React.FC<AdhkarVisualCinemaModalProps> = ({
   isOpen,
   initialKind = 'morning',
+  autoPlay = false,
+  nativeAudioAlreadyPlaying = false,
+  startedAtMs,
   onClose,
 }) => {
   const [kind, setKind] = useState<AdhkarCinemaKind>(initialKind);
@@ -60,6 +67,7 @@ export const AdhkarVisualCinemaModal: React.FC<AdhkarVisualCinemaModalProps> = (
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showCueList, setShowCueList] = useState<boolean>(false);
   const [showVoicePicker, setShowVoicePicker] = useState<boolean>(false);
+  const [usingNativeSync, setUsingNativeSync] = useState<boolean>(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -87,14 +95,39 @@ export const AdhkarVisualCinemaModal: React.FC<AdhkarVisualCinemaModalProps> = (
       setSelectedReciterId(
         initialKind === 'morning' ? 'morning_alafasy_bundled' : 'evening_alafasy_bundled'
       );
-      setCurrentSec(0);
+      setDurationSec(initialKind === 'morning' ? 1254.9 : 1257.22);
       setErrorMsg(null);
       refreshOfflineStatus();
+
+      if (nativeAudioAlreadyPlaying) {
+        setUsingNativeSync(true);
+        setIsPlaying(true);
+        const baseMs = startedAtMs || Date.now();
+        const maxDur = initialKind === 'morning' ? 1254.9 : 1257.22;
+        const tickNative = () => {
+          const sec = Math.max(0, (Date.now() - baseMs) / 1000);
+          setCurrentSec(Math.min(sec, maxDur));
+          if (sec < maxDur + 1) {
+            rafRef.current = requestAnimationFrame(tickNative);
+          } else {
+            setIsPlaying(false);
+          }
+        };
+        rafRef.current = requestAnimationFrame(tickNative);
+      } else {
+        setUsingNativeSync(false);
+        setCurrentSec(0);
+        if (autoPlay) {
+          window.setTimeout(() => {
+            startPlaybackAt(0);
+          }, 180);
+        }
+      }
     } else {
       stopAudio();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, initialKind]);
+  }, [isOpen, initialKind, autoPlay, nativeAudioAlreadyPlaying, startedAtMs]);
 
   // Listen to hardware Volume Up / Volume Down global stop signal
   useEffect(() => {
@@ -113,6 +146,11 @@ export const AdhkarVisualCinemaModal: React.FC<AdhkarVisualCinemaModalProps> = (
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current = null;
+    }
+    if (usingNativeSync || nativeAudioAlreadyPlaying) {
+      RuqyahWorshipBridge.stopActiveAudioService().catch(() => {});
+      RuqyahWorshipBridge.clearLaunchTrigger().catch(() => {});
+      setUsingNativeSync(false);
     }
     setIsPlaying(false);
     setIsLoading(false);

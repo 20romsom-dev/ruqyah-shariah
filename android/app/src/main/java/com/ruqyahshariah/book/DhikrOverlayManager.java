@@ -55,6 +55,74 @@ public class DhikrOverlayManager {
         return true;
     }
 
+    public static void playShortChime(Context context, String assetPath) {
+        if (context == null || assetPath == null || assetPath.isEmpty()) return;
+        final Context appCtx = context.getApplicationContext();
+        new Thread(() -> {
+            android.media.MediaPlayer mp = null;
+            try {
+                mp = new android.media.MediaPlayer();
+                android.media.AudioManager am = (android.media.AudioManager) appCtx.getSystemService(Context.AUDIO_SERVICE);
+                int usage = android.media.AudioAttributes.USAGE_NOTIFICATION;
+                if (am != null && am.getStreamVolume(android.media.AudioManager.STREAM_NOTIFICATION) == 0) {
+                    usage = android.media.AudioAttributes.USAGE_MEDIA;
+                }
+                mp.setAudioAttributes(
+                    new android.media.AudioAttributes.Builder()
+                        .setUsage(usage)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                );
+                try {
+                    android.content.res.AssetFileDescriptor afd = appCtx.getAssets().openFd(assetPath);
+                    mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+                    afd.close();
+                } catch (Exception openErr) {
+                    java.io.File tmp = new java.io.File(appCtx.getCacheDir(), "chime_" + Math.abs(assetPath.hashCode()) + ".mp3");
+                    if (!tmp.exists() || tmp.length() == 0) {
+                        try (java.io.InputStream is = appCtx.getAssets().open(assetPath); java.io.FileOutputStream fos = new java.io.FileOutputStream(tmp)) {
+                            byte[] buf = new byte[8192];
+                            int r;
+                            while ((r = is.read(buf)) != -1) fos.write(buf, 0, r);
+                        }
+                    }
+                    mp.setDataSource(tmp.getAbsolutePath());
+                }
+                final android.media.MediaPlayer finalMp = mp;
+                mp.setOnCompletionListener(player -> {
+                    try {
+                        player.release();
+                    } catch (Exception ignored) {
+                    }
+                });
+                mp.setOnErrorListener((player, what, extra) -> {
+                    try {
+                        player.release();
+                    } catch (Exception ignored) {
+                    }
+                    return true;
+                });
+                mp.prepare();
+                mp.start();
+                mainHandler.postDelayed(() -> {
+                    try {
+                        if (finalMp.isPlaying()) finalMp.stop();
+                        finalMp.release();
+                    } catch (Exception ignored) {
+                    }
+                }, 12_000L);
+            } catch (Exception e) {
+                Log.w(TAG, "Failed playing overlay chime: " + assetPath, e);
+                if (mp != null) {
+                    try {
+                        mp.release();
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+        }).start();
+    }
+
     public static void dismiss() {
         mainHandler.post(DhikrOverlayManager::dismissOnMainThread);
     }

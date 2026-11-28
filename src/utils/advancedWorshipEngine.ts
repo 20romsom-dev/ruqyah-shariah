@@ -116,7 +116,7 @@ export const DEFAULT_ADVANCED_WORSHIP_SETTINGS: AdvancedWorshipSettings = {
     includeDuas: true,
     includeTasbih: true,
     includeIstighfar: true,
-    playSoftChime: false,
+    playSoftChime: true,
     showScreenOverlay: true,
   },
   stopAudioOnVolumeKey: true,
@@ -692,11 +692,11 @@ export function buildExtraNativeAlarms(options: {
           id: 4100 + d,
           triggerAtMs: t.getTime(),
           alarmType: 'adhkar_morning',
-          titleAr: 'حَانَ مَوْعِدُ أَذْكَارِ الصَّبَاحِ (بِصَوْتِ العَفَاسِي)',
-          bodyAr: 'افتح العرض المرئي المتزامن لأذكار الصباح بالصوت والصورة والكتابة.',
+          titleAr: '☀️ حَانَ مَوْعِدُ أَذْكَارِ الصَّبَاحِ (بِصَوْتِ العَفَاسِي)',
+          bodyAr: 'تعمل الآن تلقائياً بالصوت والصور والكتابة المتزامنة.',
           playSound: true,
           showOverlay: false,
-          audioPath: 'public/audio/accu_badge_chime.mp3',
+          audioPath: 'public/audio/adhkar/morning_alafasy.mp3',
         });
       }
     }
@@ -708,11 +708,11 @@ export function buildExtraNativeAlarms(options: {
           id: 4110 + d,
           triggerAtMs: t.getTime(),
           alarmType: 'adhkar_evening',
-          titleAr: 'حَانَ مَوْعِدُ أَذْكَارِ المَسَاءِ (بِصَوْتِ العَفَاسِي)',
-          bodyAr: 'افتح العرض المرئي المتزامن لأذكار المساء بالصوت والصورة والكتابة.',
+          titleAr: '🌙 حَانَ مَوْعِدُ أَذْكَارِ المَسَاءِ (بِصَوْتِ العَفَاسِي)',
+          bodyAr: 'تعمل الآن تلقائياً بالصوت والصور والكتابة المتزامنة.',
           playSound: true,
           showOverlay: false,
-          audioPath: 'public/audio/accu_badge_chime.mp3',
+          audioPath: 'public/audio/adhkar/evening_alafasy.mp3',
         });
       }
     }

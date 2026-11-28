@@ -127,6 +127,9 @@ export function App() {
 
   const [adhkarCinemaOpen, setAdhkarCinemaOpen] = useState<boolean>(false);
   const [adhkarCinemaKind, setAdhkarCinemaKind] = useState<AdhkarCinemaKind>('morning');
+  const [adhkarCinemaAutoPlay, setAdhkarCinemaAutoPlay] = useState<boolean>(false);
+  const [adhkarCinemaNativePlaying, setAdhkarCinemaNativePlaying] = useState<boolean>(false);
+  const [adhkarCinemaStartedAtMs, setAdhkarCinemaStartedAtMs] = useState<number | undefined>(undefined);
   const [mushafInitialJumpPage, setMushafInitialJumpPage] = useState<number | null>(null);
 
   const [activeAdhanSession, setActiveAdhanSession] = useState<ActiveAdhanSession | null>(
@@ -274,13 +277,17 @@ export function App() {
         } else if (trig.triggerType === 'adhkar_morning') {
           setAppPhase('home');
           setAdhkarCinemaKind('morning');
+          setAdhkarCinemaAutoPlay(true);
+          setAdhkarCinemaNativePlaying(RuqyahWorshipBridge.isNative());
+          setAdhkarCinemaStartedAtMs(trig.startedAtMs || Date.now());
           setAdhkarCinemaOpen(true);
-          await RuqyahWorshipBridge.clearLaunchTrigger();
         } else if (trig.triggerType === 'adhkar_evening') {
           setAppPhase('home');
           setAdhkarCinemaKind('evening');
+          setAdhkarCinemaAutoPlay(true);
+          setAdhkarCinemaNativePlaying(RuqyahWorshipBridge.isNative());
+          setAdhkarCinemaStartedAtMs(trig.startedAtMs || Date.now());
           setAdhkarCinemaOpen(true);
-          await RuqyahWorshipBridge.clearLaunchTrigger();
         } else if (
           trig.triggerType === 'salawat' ||
           trig.triggerType === 'random_dhikr' ||
@@ -1337,7 +1344,15 @@ export function App() {
       <AdhkarVisualCinemaModal
         isOpen={adhkarCinemaOpen}
         initialKind={adhkarCinemaKind}
-        onClose={() => setAdhkarCinemaOpen(false)}
+        autoPlay={adhkarCinemaAutoPlay}
+        nativeAudioAlreadyPlaying={adhkarCinemaNativePlaying}
+        startedAtMs={adhkarCinemaStartedAtMs}
+        onClose={() => {
+          setAdhkarCinemaOpen(false);
+          setAdhkarCinemaAutoPlay(false);
+          setAdhkarCinemaNativePlaying(false);
+          setAdhkarCinemaStartedAtMs(undefined);
+        }}
       />
 
       {/* 8. Appearance & Themes Modal */}

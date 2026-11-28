@@ -73,12 +73,10 @@ export const AdhanFullScreenOverlay: React.FC<AdhanFullScreenOverlayProps> = ({
       const tickNative = () => {
         if (cancelled) return;
         const sec = Math.max(0, (Date.now() - baseStartMs) / 1000);
-        setElapsedSec(sec);
-        if (sec > totalDurSec + 2) {
-          onDismiss();
-          return;
+        setElapsedSec(Math.min(sec, totalDurSec));
+        if (sec < totalDurSec + 1) {
+          rafId = requestAnimationFrame(tickNative);
         }
-        rafId = requestAnimationFrame(tickNative);
       };
       rafId = requestAnimationFrame(tickNative);
       return () => {
@@ -108,7 +106,10 @@ export const AdhanFullScreenOverlay: React.FC<AdhanFullScreenOverlayProps> = ({
         rafId = requestAnimationFrame(loop);
       };
       a.onended = () => {
-        if (!cancelled) onDismiss();
+        if (!cancelled) {
+          setElapsedSec(totalDurSec);
+          cancelAnimationFrame(rafId);
+        }
       };
       a.play().catch(() => {
         const t0 = performance.now();

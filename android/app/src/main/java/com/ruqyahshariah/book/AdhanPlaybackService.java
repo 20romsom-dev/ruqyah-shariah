@@ -138,6 +138,8 @@ public class AdhanPlaybackService extends Service {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
+        boolean isAdhkarCinema = "adhkar_morning".equals(mode) || "adhkar_evening".equals(mode);
+
         if ("adhan".equals(mode) || "iqamah".equals(mode)) {
             String prayerId = intent.getStringExtra("prayerId");
             String prayerNameAr = intent.getStringExtra("prayerNameAr");
@@ -197,6 +199,61 @@ public class AdhanPlaybackService extends Service {
                 startActivity(openIntent);
             } catch (Exception e) {
                 Log.w(TAG, "Direct startActivity for Adhan/Iqamah fell back to FullScreenIntent notification", e);
+            }
+        } else if (isAdhkarCinema) {
+            boolean isMorning = "adhkar_morning".equals(mode);
+            String titleAr = intent.getStringExtra("titleAr");
+            String bodyAr = intent.getStringExtra("bodyAr");
+            if (titleAr == null || titleAr.isEmpty()) {
+                titleAr = isMorning
+                    ? "☀️ أَذْكَارُ الصَّبَاحِ الكَامِلَةُ (بِصَوْتِ العَفَاسِي)"
+                    : "🌙 أَذْكَارُ المَسَاءِ الكَامِلَةُ (بِصَوْتِ العَفَاسِي)";
+            }
+            if (bodyAr == null || bodyAr.isEmpty()) {
+                bodyAr = "تعمل الآن تلقائياً بالصوت والصور والكتابة المتزامنة — اضغط للعرض أو إيقاف الصوت.";
+            }
+
+            saveActiveTriggerToPrefs(mode, "", "", "", "", "", startedAtMs);
+
+            Intent openIntent = new Intent(this, MainActivity.class);
+            openIntent.setFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK |
+                Intent.FLAG_ACTIVITY_SINGLE_TOP |
+                Intent.FLAG_ACTIVITY_CLEAR_TOP |
+                Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+            );
+            openIntent.putExtra("launchedFromNotification", true);
+            openIntent.putExtra("triggerType", mode);
+            openIntent.putExtra("startedAtMs", startedAtMs);
+
+            PendingIntent fullScreenPi = PendingIntent.getActivity(
+                this,
+                isMorning ? 8211 : 8212,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+
+            Notification notif = new NotificationCompat.Builder(this, CHANNEL_ADHAN)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle(titleAr)
+                .setContentText(bodyAr)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(bodyAr))
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setOngoing(true)
+                .setContentIntent(fullScreenPi)
+                .setFullScreenIntent(fullScreenPi, true)
+                .addAction(android.R.drawable.ic_media_pause, "إيقاف الأذكار", stopPi)
+                .build();
+
+            startForegroundCompat(NOTIF_ID_ADHAN, notif);
+
+            // Launch full-screen Morning/Evening Adhkar Cinema automatically with Sheikh Alafasy auto-playing!
+            try {
+                startActivity(openIntent);
+            } catch (Exception e) {
+                Log.w(TAG, "Direct startActivity for Adhkar Cinema fell back to FullScreenIntent notification", e);
             }
         } else {
             String titleAr = intent.getStringExtra("titleAr");
@@ -260,15 +317,9 @@ public class AdhanPlaybackService extends Service {
 
             // MUST call startForeground immediately
             startForegroundCompat(NOTIF_ID_SALAWAT, builder.build());
-
-            // Display custom floating Islamic overlay box with close button for Dhikr & Duha reminders
-            if (showOverlay && ("random_dhikr".equals(mode) || "duha".equals(mode))) {
-                DhikrOverlayManager.show(this, titleAr, bodyAr);
-            }
         }
 
         if (!playSound) {
-            // Silent mode: foreground already satisfied, post persistent reminder notification and stop cleanly
             postSilentReminderNotification(mode, intent);
             stopCurrentAudioAndService();
             return START_NOT_STICKY;
@@ -282,6 +333,10 @@ public class AdhanPlaybackService extends Service {
             audioPath = "public/audio/salawat_alafasy.mp3";
         } else if ("duha".equals(mode) && (audioPath == null || audioPath.isEmpty())) {
             audioPath = "public/audio/duha_bird_real.mp3";
+        } else if ("adhkar_morning".equals(mode)) {
+            audioPath = "public/audio/adhkar/morning_alafasy.mp3";
+        } else if ("adhkar_evening".equals(mode)) {
+            audioPath = "public/audio/adhkar/evening_alafasy.mp3";
         }
 
         playAudioSource(mode, sourceType, audioPath);
@@ -587,7 +642,7 @@ public class AdhanPlaybackService extends Service {
             if (pm != null && (wakeLock == null || !wakeLock.isHeld())) {
                 wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ruqyah:adhanWakeLock");
                 wakeLock.setReferenceCounted(false);
-                wakeLock.acquire(5 * 60 * 1000L);
+                wakeLock.acquire(25 * 60 * 1000L);
             }
         } catch (Exception ignored) {
         }

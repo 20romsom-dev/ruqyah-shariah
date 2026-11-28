@@ -157,7 +157,13 @@ public class WorshipScheduleStore {
                     intent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
                 );
-                if ("iqamah".equals(alarmType) || "duha".equals(alarmType) || "kahf".equals(alarmType)) {
+                if (
+                    "iqamah".equals(alarmType) ||
+                    "duha".equals(alarmType) ||
+                    "kahf".equals(alarmType) ||
+                    "adhkar_morning".equals(alarmType) ||
+                    "adhkar_evening".equals(alarmType)
+                ) {
                     scheduleAlarmClockSafe(context, am, triggerAt, pi, id);
                 } else {
                     scheduleExactSafe(am, triggerAt, pi);
