@@ -25,6 +25,7 @@ export interface WorshipPermissionStatus {
   exactAlarmGranted: boolean;
   fullScreenIntentGranted: boolean;
   batteryOptimizationIgnored: boolean;
+  overlayPermissionGranted: boolean;
   dndPolicyAccessGranted: boolean;
   compassAvailable: boolean;
   sdkInt: number;
@@ -36,6 +37,7 @@ export interface LaunchTriggerInfo {
     | 'adhan'
     | 'salawat'
     | 'iqamah'
+    | 'duha'
     | 'kahf'
     | 'adhkar_morning'
     | 'adhkar_evening'
@@ -61,6 +63,7 @@ export interface RuqyahWorshipNativePlugin {
   openExactAlarmSettings(): Promise<void>;
   openFullScreenIntentSettings(): Promise<void>;
   openBatteryOptimizationSettings(): Promise<void>;
+  openOverlaySettings(): Promise<void>;
   syncSchedules(options: {
     adhans: ScheduledAdhanAlarmPayload[];
     salawat: ScheduledSalawatAlarmPayload[];
@@ -76,6 +79,14 @@ export interface RuqyahWorshipNativePlugin {
     voiceId: string;
     audioSourceType: 'asset' | 'data_file';
     audioPath: string;
+    delaySeconds?: number;
+  }): Promise<void>;
+  triggerTestSalawatNow(options?: { delaySeconds?: number }): Promise<void>;
+  triggerTestDuhaNow(options?: { delaySeconds?: number }): Promise<void>;
+  triggerTestDhikrOverlayNow(options?: {
+    titleAr?: string;
+    bodyAr?: string;
+    playSound?: boolean;
     delaySeconds?: number;
   }): Promise<void>;
   getLaunchTrigger(): Promise<LaunchTriggerInfo>;
@@ -165,6 +176,7 @@ export const RuqyahWorshipBridge = {
         exactAlarmGranted: true,
         fullScreenIntentGranted: true,
         batteryOptimizationIgnored: true,
+        overlayPermissionGranted: true,
         dndPolicyAccessGranted: true,
         compassAvailable: typeof window !== 'undefined' && 'DeviceOrientationEvent' in window,
         sdkInt: 0,
@@ -203,6 +215,12 @@ export const RuqyahWorshipBridge = {
     }
   },
 
+  async openOverlaySettings(): Promise<void> {
+    if (Capacitor.isNativePlatform()) {
+      await NativePlugin.openOverlaySettings();
+    }
+  },
+
   async syncSchedules(
     adhans: ScheduledAdhanAlarmPayload[],
     salawat: ScheduledSalawatAlarmPayload[],
@@ -236,6 +254,29 @@ export const RuqyahWorshipBridge = {
   }): Promise<void> {
     if (Capacitor.isNativePlatform()) {
       await NativePlugin.triggerTestAdhanNow(options);
+    }
+  },
+
+  async triggerTestSalawatNow(delaySeconds = 5): Promise<void> {
+    if (Capacitor.isNativePlatform()) {
+      await NativePlugin.triggerTestSalawatNow({ delaySeconds });
+    }
+  },
+
+  async triggerTestDuhaNow(delaySeconds = 5): Promise<void> {
+    if (Capacitor.isNativePlatform()) {
+      await NativePlugin.triggerTestDuhaNow({ delaySeconds });
+    }
+  },
+
+  async triggerTestDhikrOverlayNow(options: {
+    titleAr?: string;
+    bodyAr?: string;
+    playSound?: boolean;
+    delaySeconds?: number;
+  }): Promise<void> {
+    if (Capacitor.isNativePlatform()) {
+      await NativePlugin.triggerTestDhikrOverlayNow(options);
     }
   },
 

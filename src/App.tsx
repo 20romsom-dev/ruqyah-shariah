@@ -268,7 +268,11 @@ export function App() {
           setAdhkarCinemaKind('evening');
           setAdhkarCinemaOpen(true);
           await RuqyahWorshipBridge.clearLaunchTrigger();
-        } else if (trig.triggerType === 'salawat' || trig.triggerType === 'random_dhikr') {
+        } else if (
+          trig.triggerType === 'salawat' ||
+          trig.triggerType === 'random_dhikr' ||
+          trig.triggerType === 'duha'
+        ) {
           setAppPhase('home');
           await RuqyahWorshipBridge.clearLaunchTrigger();
         }
@@ -283,22 +287,33 @@ export function App() {
         inspectLaunchIntent();
       }
     };
+    const onNativeLaunch = () => {
+      inspectLaunchIntent();
+    };
     document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('ruqyah-native-launch-trigger', onNativeLaunch);
     return () => {
       cancelled = true;
       document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('ruqyah-native-launch-trigger', onNativeLaunch);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Compute upcoming 48h Adhan timestamps & synchronize native Android AlarmManager schedules
-  const upcomingAdhanPayloads = useMemo<ScheduledAdhanAlarmPayload[]>(() => {
+  // Compute upcoming 7-day Adhan & Sunrise timestamps & synchronize native Android AlarmManager schedules
+  const { upcomingAdhanPayloads, upcomingSunrises } = useMemo<{
+    upcomingAdhanPayloads: ScheduledAdhanAlarmPayload[];
+    upcomingSunrises: number[];
+  }>(() => {
     const now = new Date();
     const nowMs = now.getTime();
     const list: ScheduledAdhanAlarmPayload[] = [];
+    const sunrises: number[] = [];
 
-    for (let dayOff = 0; dayOff <= 2; dayOff++) {
+    for (let dayOff = 0; dayOff < 7; dayOff++) {
       const dayPrayers = computePrayerTimesForDate(prayerSettings, now, dayOff);
+      sunrises.push(dayPrayers.sunrise.getTime());
+
       OBLIGATORY_PRAYERS.forEach((pid, pIdx) => {
         if (!prayerSettings.adhanEnabled[pid]) return;
         const pDate = dayPrayers[pid];
@@ -324,7 +339,7 @@ export function App() {
         });
       });
     }
-    return list;
+    return { upcomingAdhanPayloads: list, upcomingSunrises: sunrises };
   }, [prayerSettings]);
 
   const upcomingAdhanTimestampsMs = useMemo(
@@ -332,14 +347,14 @@ export function App() {
     [upcomingAdhanPayloads]
   );
 
-  // Sync Adhan + Salawat + Iqamah + Friday Al-Kahf + Morning/Evening Adhkar + Random Dhikr alarms with Native Android
+  // Sync Adhan + Salawat + Iqamah + Duha (real bird chirp) + Friday Al-Kahf + Morning/Evening Adhkar + Random Dhikr Overlay alarms with Native Android
   useEffect(() => {
     const salawatSched = salawatSettings.enabled
-      ? computeSalawatSchedule(salawatSettings, upcomingAdhanTimestampsMs, new Date(), 2)
+      ? computeSalawatSchedule(salawatSettings, upcomingAdhanTimestampsMs, new Date(), 3)
       : { upcomingTriggers: [] };
 
     const salawatPayloads: ScheduledSalawatAlarmPayload[] = salawatSched.upcomingTriggers
-      .slice(0, 32)
+      .slice(0, 48)
       .map((dt, idx) => ({
         id: 2000 + idx,
         triggerAtMs: dt.getTime(),
@@ -354,6 +369,7 @@ export function App() {
         prayerId: p.prayerId,
         prayerNameAr: p.prayerNameAr,
       })),
+      upcomingSunrises,
       now: new Date(),
     });
 
@@ -362,7 +378,7 @@ export function App() {
       salawatPayloads,
       extraPayloads
     ).catch(() => {});
-  }, [upcomingAdhanPayloads, upcomingAdhanTimestampsMs, salawatSettings, advancedSettings]);
+  }, [upcomingAdhanPayloads, upcomingAdhanTimestampsMs, upcomingSunrises, salawatSettings, advancedSettings]);
 
   // Foreground real-time watcher for Adhan AND Automatic Iqamah!
   useEffect(() => {

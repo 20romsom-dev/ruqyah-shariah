@@ -226,12 +226,14 @@ public class RuqyahWorshipPlugin extends Plugin implements SensorEventListener {
         }
 
         boolean dndAccess = nm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && nm.isNotificationPolicyAccessGranted();
+        boolean overlayGranted = DhikrOverlayManager.canDrawOverlay(ctx);
         boolean hasCompass = rotationSensor != null || (accelSensor != null && magSensor != null);
 
         ret.put("notificationsGranted", notifGranted);
         ret.put("exactAlarmGranted", exactAlarm);
         ret.put("fullScreenIntentGranted", fullScreenGranted);
         ret.put("batteryOptimizationIgnored", batteryIgnored);
+        ret.put("overlayPermissionGranted", overlayGranted);
         ret.put("dndPolicyAccessGranted", dndAccess);
         ret.put("compassAvailable", hasCompass);
         ret.put("sdkInt", Build.VERSION.SDK_INT);
@@ -406,7 +408,31 @@ public class RuqyahWorshipPlugin extends Plugin implements SensorEventListener {
         Context ctx = getContext();
         if (ctx != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             try {
-                Intent i = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                Intent direct = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                direct.setData(Uri.parse("package:" + ctx.getPackageName()));
+                direct.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(direct);
+            } catch (Exception e) {
+                try {
+                    Intent i = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    ctx.startActivity(i);
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void openOverlaySettings(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                Intent i = new Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + ctx.getPackageName())
+                );
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 ctx.startActivity(i);
             } catch (Exception ignored) {
@@ -448,6 +474,7 @@ public class RuqyahWorshipPlugin extends Plugin implements SensorEventListener {
             stopIntent.setAction(AdhanPlaybackService.ACTION_STOP_AUDIO);
             ctx.startService(stopIntent);
         }
+        DhikrOverlayManager.dismiss();
         stopStaticNativeTts();
         call.resolve();
     }
@@ -473,10 +500,114 @@ public class RuqyahWorshipPlugin extends Plugin implements SensorEventListener {
             intent.putExtra("voiceId", call.getString("voiceId", "alafasy_bundled"));
             intent.putExtra("audioSourceType", call.getString("audioSourceType", "asset"));
             intent.putExtra("audioPath", call.getString("audioPath", "public/audio/adhans/adhan_alafasy.mp3"));
+            intent.putExtra("playSound", true);
 
             PendingIntent pi = PendingIntent.getBroadcast(
                 ctx,
                 9999,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+            WorshipScheduleStore.scheduleAlarmClockSafe(ctx, am, System.currentTimeMillis() + delaySec * 1000L, pi, 9999);
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void triggerTestSalawatNow(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx == null) {
+            call.resolve();
+            return;
+        }
+        int delaySec = call.getInt("delaySeconds", 5);
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am != null) {
+            Intent intent = new Intent(ctx, WorshipAlarmReceiver.class);
+            intent.setAction("com.ruqyahshariah.book.ACTION_SALAWAT_ALARM");
+            intent.putExtra("alarmType", "salawat");
+            intent.putExtra("alarmId", 9998);
+            intent.putExtra("playSound", true);
+            intent.putExtra("audioSourceType", "asset");
+            intent.putExtra("audioPath", "public/audio/salawat_alafasy.mp3");
+
+            PendingIntent pi = PendingIntent.getBroadcast(
+                ctx,
+                9998,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+            WorshipScheduleStore.scheduleAlarmClockSafe(ctx, am, System.currentTimeMillis() + delaySec * 1000L, pi, 9998);
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void triggerTestDuhaNow(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx == null) {
+            call.resolve();
+            return;
+        }
+        int delaySec = call.getInt("delaySeconds", 5);
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am != null) {
+            Intent intent = new Intent(ctx, WorshipAlarmReceiver.class);
+            intent.setAction("com.ruqyahshariah.book.ACTION_EXTRA_WORSHIP_ALARM");
+            intent.putExtra("alarmType", "duha");
+            intent.putExtra("alarmId", 9997);
+            intent.putExtra("titleAr", "☀️ حَانَ وَقْتُ صَلَاةِ الضُّحَى");
+            intent.putExtra("bodyAr", "صَلَاةُ الأَوَّابِينَ — ركعتان تُجزئان عن صدقة كل مفصل من جسمك.");
+            intent.putExtra("playSound", true);
+            intent.putExtra("showOverlay", true);
+            intent.putExtra("audioSourceType", "asset");
+            intent.putExtra("audioPath", "public/audio/duha_bird_real.mp3");
+
+            PendingIntent pi = PendingIntent.getBroadcast(
+                ctx,
+                9997,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+            WorshipScheduleStore.scheduleAlarmClockSafe(ctx, am, System.currentTimeMillis() + delaySec * 1000L, pi, 9997);
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void triggerTestDhikrOverlayNow(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx == null) {
+            call.resolve();
+            return;
+        }
+        int delaySec = call.getInt("delaySeconds", 3);
+        String titleAr = call.getString("titleAr", "۞ تَسْبِيحٌ وَتَحْمِيدٌ");
+        String bodyAr = call.getString("bodyAr", "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ.");
+        boolean playSound = call.getBoolean("playSound", false);
+
+        if (delaySec <= 0) {
+            DhikrOverlayManager.show(ctx, titleAr, bodyAr);
+            call.resolve();
+            return;
+        }
+
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am != null) {
+            Intent intent = new Intent(ctx, WorshipAlarmReceiver.class);
+            intent.setAction("com.ruqyahshariah.book.ACTION_EXTRA_WORSHIP_ALARM");
+            intent.putExtra("alarmType", "random_dhikr");
+            intent.putExtra("alarmId", 9996);
+            intent.putExtra("titleAr", titleAr);
+            intent.putExtra("bodyAr", bodyAr);
+            intent.putExtra("playSound", playSound);
+            intent.putExtra("showOverlay", true);
+            intent.putExtra("audioSourceType", "asset");
+            intent.putExtra("audioPath", "public/audio/accu_badge_chime.mp3");
+
+            PendingIntent pi = PendingIntent.getBroadcast(
+                ctx,
+                9996,
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );

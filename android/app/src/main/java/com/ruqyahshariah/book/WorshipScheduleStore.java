@@ -6,15 +6,18 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.util.Log;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Persists scheduled Adhan, Salawat, Iqamah, Friday Al-Kahf, Morning/Evening Adhkar,
- * and Randomized Dhikr alarms in SharedPreferences, cancels previously registered
- * PendingIntents cleanly on reschedule, and restores future alarms on reboot/time change.
+ * Persists scheduled Adhan, Salawat, Iqamah, Duha (real bird chirp), Friday Al-Kahf,
+ * Morning/Evening Adhkar, and Randomized Dhikr Overlay alarms in SharedPreferences,
+ * cancels previously registered PendingIntents cleanly on reschedule, and restores future
+ * alarms on reboot, app update, exact-alarm permission change, or time/timezone change.
  */
 public class WorshipScheduleStore {
+    private static final String TAG = "WorshipScheduleStore";
     public static final String PREFS_NAME = "ruqyah_worship_native_prefs";
     public static final String KEY_STOP_ON_VOLUME = "stop_audio_on_volume_key";
     private static final String KEY_ADHANS_JSON = "scheduled_adhans_json";
@@ -70,6 +73,7 @@ public class WorshipScheduleStore {
                 intent.putExtra("voiceId", o.optString("voiceId", "alafasy_bundled"));
                 intent.putExtra("audioSourceType", o.optString("audioSourceType", "asset"));
                 intent.putExtra("audioPath", o.optString("audioPath", "public/audio/adhans/adhan_alafasy.mp3"));
+                intent.putExtra("playSound", true);
 
                 PendingIntent pi = PendingIntent.getBroadcast(
                     context,
@@ -77,7 +81,8 @@ public class WorshipScheduleStore {
                     intent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
                 );
-                scheduleExactSafe(am, triggerAt, pi);
+                // Adhan MUST use setAlarmClock to bypass Doze throttling and grant full FGS/Activity exemptions
+                scheduleAlarmClockSafe(context, am, triggerAt, pi, id);
                 regIds.put(id);
                 adhanCount++;
             }
@@ -103,6 +108,7 @@ public class WorshipScheduleStore {
                 intent.setAction("com.ruqyahshariah.book.ACTION_SALAWAT_ALARM");
                 intent.putExtra("alarmType", "salawat");
                 intent.putExtra("alarmId", id);
+                intent.putExtra("playSound", true);
                 intent.putExtra("audioSourceType", o.optString("audioSourceType", "asset"));
                 intent.putExtra("audioPath", o.optString("audioPath", "public/audio/salawat_alafasy.mp3"));
 
@@ -112,7 +118,8 @@ public class WorshipScheduleStore {
                     intent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
                 );
-                scheduleExactSafe(am, triggerAt, pi);
+                // Use AlarmClock for Salawat as well so Deep Doze / OEM battery killers never silence it
+                scheduleAlarmClockSafe(context, am, triggerAt, pi, id);
                 regIds.put(id);
                 salawatCount++;
             }
@@ -124,15 +131,23 @@ public class WorshipScheduleStore {
                 if (triggerAt <= nowMs + 1000) continue;
 
                 int id = o.getInt("id");
+                String alarmType = o.optString("alarmType", "random_dhikr");
+                boolean playSound = o.optBoolean("playSound", false);
+                boolean showOverlay = o.optBoolean(
+                    "showOverlay",
+                    "random_dhikr".equals(alarmType) || "duha".equals(alarmType)
+                );
+
                 Intent intent = new Intent(context, WorshipAlarmReceiver.class);
                 intent.setAction("com.ruqyahshariah.book.ACTION_EXTRA_WORSHIP_ALARM");
-                intent.putExtra("alarmType", o.optString("alarmType", "random_dhikr"));
+                intent.putExtra("alarmType", alarmType);
                 intent.putExtra("alarmId", id);
                 intent.putExtra("titleAr", o.optString("titleAr", "تذكير بالذكر والدعاء"));
                 intent.putExtra("bodyAr", o.optString("bodyAr", ""));
                 intent.putExtra("prayerId", o.optString("prayerId", ""));
                 intent.putExtra("prayerNameAr", o.optString("prayerNameAr", ""));
-                intent.putExtra("playSound", o.optBoolean("playSound", false));
+                intent.putExtra("playSound", playSound);
+                intent.putExtra("showOverlay", showOverlay);
                 intent.putExtra("audioSourceType", "asset");
                 intent.putExtra("audioPath", o.optString("audioPath", ""));
 
@@ -142,14 +157,23 @@ public class WorshipScheduleStore {
                     intent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
                 );
-                scheduleExactSafe(am, triggerAt, pi);
+                if ("iqamah".equals(alarmType) || "duha".equals(alarmType) || "kahf".equals(alarmType)) {
+                    scheduleAlarmClockSafe(context, am, triggerAt, pi, id);
+                } else {
+                    scheduleExactSafe(am, triggerAt, pi);
+                }
                 regIds.put(id);
                 extrasCount++;
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            Log.e(TAG, "Error scheduling future worship alarms", e);
         }
 
         prefs.edit().putString(KEY_REGISTERED_IDS, regIds.toString()).apply();
+        Log.i(
+            TAG,
+            "Scheduled native alarms -> adhans=" + adhanCount + ", salawat=" + salawatCount + ", extras=" + extrasCount
+        );
         return new int[] { adhanCount, salawatCount, extrasCount };
     }
 
@@ -181,9 +205,47 @@ public class WorshipScheduleStore {
                     }
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            Log.e(TAG, "Error canceling registered alarms", e);
         }
         prefs.edit().putString(KEY_REGISTERED_IDS, "[]").apply();
+    }
+
+    /**
+     * Schedules an alarm using AlarmManager.setAlarmClock() when permitted, which bypasses
+     * Doze throttling and grants Android 12-16 background ForegroundService + Activity exemptions.
+     */
+    public static void scheduleAlarmClockSafe(
+        Context context,
+        AlarmManager am,
+        long triggerAtMs,
+        PendingIntent operationPi,
+        int requestCode
+    ) {
+        try {
+            boolean canExact = true;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                canExact = am.canScheduleExactAlarms();
+            }
+            if (canExact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                Intent showIntent = new Intent(context, MainActivity.class);
+                showIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                PendingIntent showPi = PendingIntent.getActivity(
+                    context,
+                    30000 + (requestCode % 5000),
+                    showIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                );
+                AlarmManager.AlarmClockInfo info = new AlarmManager.AlarmClockInfo(triggerAtMs, showPi);
+                am.setAlarmClock(info, operationPi);
+                return;
+            }
+        } catch (SecurityException se) {
+            Log.w(TAG, "setAlarmClock denied, falling back to scheduleExactSafe", se);
+        } catch (Exception e) {
+            Log.w(TAG, "setAlarmClock failed, falling back to scheduleExactSafe", e);
+        }
+        scheduleExactSafe(am, triggerAtMs, operationPi);
     }
 
     public static void scheduleExactSafe(AlarmManager am, long triggerAtMs, PendingIntent pi) {

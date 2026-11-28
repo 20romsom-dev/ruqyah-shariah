@@ -67,7 +67,7 @@ export function computeSalawatSchedule(
   settings: SalawatReminderSettings,
   adhanTimestampsMs: number[],
   now: Date = new Date(),
-  horizonDays = 2
+  horizonDays = 3
 ): {
   nextOccurrence: Date | null;
   todaySlots: Date[];
@@ -130,7 +130,7 @@ export function computeSalawatSchedule(
   return {
     nextOccurrence: upcomingTriggers[0] || null,
     todaySlots,
-    upcomingTriggers: upcomingTriggers.slice(0, 36),
+    upcomingTriggers: upcomingTriggers.slice(0, 48),
     skippedForAdhanConflict,
   };
 }

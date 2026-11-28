@@ -33,6 +33,16 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         applyLockScreenFlags();
+        if (intent != null && intent.getBooleanExtra("launchedFromNotification", false)) {
+            if (this.bridge != null && this.bridge.getWebView() != null) {
+                this.bridge.getWebView().post(() ->
+                    this.bridge.getWebView().evaluateJavascript(
+                        "window.dispatchEvent(new CustomEvent('ruqyah-native-launch-trigger'));",
+                        null
+                    )
+                );
+            }
+        }
     }
 
     @Override

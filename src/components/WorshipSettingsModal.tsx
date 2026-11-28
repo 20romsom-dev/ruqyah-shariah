@@ -49,6 +49,7 @@ import {
 } from '../utils/salawatEngine';
 import {
   IQAMAH_PRESET_IMAGES,
+  DUHA_BIRD_AUDIO_URL,
   pickRandomDhikrItem,
   type AdvancedWorshipSettings,
 } from '../utils/advancedWorshipEngine';
@@ -133,6 +134,23 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
     }
   }, [isOpen, initialSection, prayerSettings.location]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const refreshPerms = () => {
+      if (document.visibilityState === 'visible') {
+        RuqyahWorshipBridge.getPermissionsAndCapabilities()
+          .then(setPermStatus)
+          .catch(() => {});
+      }
+    };
+    document.addEventListener('visibilitychange', refreshPerms);
+    window.addEventListener('focus', refreshPerms);
+    return () => {
+      document.removeEventListener('visibilitychange', refreshPerms);
+      window.removeEventListener('focus', refreshPerms);
+    };
+  }, [isOpen]);
+
   // Listen to hardware Volume Up / Volume Down global stop signal
   useEffect(() => {
     const onStopAll = () => {
@@ -181,6 +199,20 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
     previewAudioRef.current = a;
     setPreviewPlayingId('salawat_preview');
     a.onended = () => setPreviewPlayingId(null);
+    a.play().catch(() => setPreviewPlayingId(null));
+  };
+
+  const handlePreviewDuhaBird = () => {
+    if (previewPlayingId === 'duha_bird_preview') {
+      stopPreview();
+      return;
+    }
+    stopPreview();
+    const a = new Audio(DUHA_BIRD_AUDIO_URL);
+    previewAudioRef.current = a;
+    setPreviewPlayingId('duha_bird_preview');
+    a.onended = () => setPreviewPlayingId(null);
+    a.onerror = () => setPreviewPlayingId(null);
     a.play().catch(() => setPreviewPlayingId(null));
   };
 
@@ -1181,13 +1213,172 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
                 </div>
               </div>
 
-              {/* E. Randomized Periodic Duas, Tasbih & Istighfar Reminders */}
+              {/* E. Duha Prayer Reminder with Real Natural Bird Song */}
               <div className="worship-card-group">
                 <div className="worship-group-head">
                   <div>
-                    <strong>٥. تذكيرات عشوائية بالأدعية والتسبيح والاستغفار كل وقت معين</strong>
+                    <strong>٥. تذكير وقت صلاة الضحى (بصوت عصفور طبيعي حقيقي أوفلاين)</strong>
                     <p className="worship-status-note">
-                      يختار التطبيق تلقائياً وبشكل متجدد دعاءً نبوياً أو تسبيحاً أو استغفاراً خلال ساعات يومك:
+                      إشعار وتنبيه يومي لدخول وقت صلاة الضحى بصوت تغريد عصفور طبيعي حقيقي (تسجيل طبيعي غير مولّد) يعمل في الخلفية حتى عند إغلاق التطبيق:
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    id="btn-toggle-duha-reminder"
+                    className={`topbar-btn listening-master-toggle ${
+                      advancedSettings.duha.enabled ? 'is-enabled' : 'is-disabled'
+                    }`}
+                    onClick={() =>
+                      onUpdateAdvancedSettings({
+                        ...advancedSettings,
+                        duha: {
+                          ...advancedSettings.duha,
+                          enabled: !advancedSettings.duha.enabled,
+                        },
+                      })
+                    }
+                  >
+                    <Sun size={14} />
+                    <span>{advancedSettings.duha.enabled ? 'مُفَعَّل' : 'مُعَطَّل'}</span>
+                  </button>
+                </div>
+
+                <div className="worship-radio-pills">
+                  <button
+                    type="button"
+                    className={`worship-pill-choice ${
+                      advancedSettings.duha.mode === 'after_sunrise' ? 'is-selected' : ''
+                    }`}
+                    onClick={() =>
+                      onUpdateAdvancedSettings({
+                        ...advancedSettings,
+                        duha: { ...advancedSettings.duha, mode: 'after_sunrise' },
+                      })
+                    }
+                  >
+                    تلقائي بعد الشروق بدقائق
+                  </button>
+                  <button
+                    type="button"
+                    className={`worship-pill-choice ${
+                      advancedSettings.duha.mode === 'fixed_time' ? 'is-selected' : ''
+                    }`}
+                    onClick={() =>
+                      onUpdateAdvancedSettings({
+                        ...advancedSettings,
+                        duha: { ...advancedSettings.duha, mode: 'fixed_time' },
+                      })
+                    }
+                  >
+                    وقت ثابت يومياً
+                  </button>
+                </div>
+
+                <div className="manual-coords-grid">
+                  {advancedSettings.duha.mode === 'after_sunrise' ? (
+                    <div>
+                      <label className="worship-field-label">
+                        المدة بعد شروق الشمس (بالدقائق — الافتراضي ٢٠ دقيقة):
+                      </label>
+                      <input
+                        type="number"
+                        min={15}
+                        max={180}
+                        id="input-duha-after-sunrise"
+                        className="worship-text-input"
+                        value={advancedSettings.duha.minutesAfterSunrise}
+                        onChange={(e) =>
+                          onUpdateAdvancedSettings({
+                            ...advancedSettings,
+                            duha: {
+                              ...advancedSettings.duha,
+                              minutesAfterSunrise: Math.max(
+                                15,
+                                Math.min(180, Number(e.target.value) || 20)
+                              ),
+                            },
+                          })
+                        }
+                      />
+                    </div>
+                  ) : (
+                    <div>
+                      <label className="worship-field-label">الوقت الثابت لتذكير الضحى:</label>
+                      <input
+                        type="time"
+                        id="input-duha-fixed-time"
+                        className="worship-text-input"
+                        value={advancedSettings.duha.fixedTimeHHMM}
+                        onChange={(e) =>
+                          onUpdateAdvancedSettings({
+                            ...advancedSettings,
+                            duha: { ...advancedSettings.duha, fixedTimeHHMM: e.target.value },
+                          })
+                        }
+                      />
+                    </div>
+                  )}
+
+                  <div className="kahf-options-col">
+                    <label className="worship-checkbox-row">
+                      <input
+                        type="checkbox"
+                        checked={advancedSettings.duha.showOverlay}
+                        onChange={(e) =>
+                          onUpdateAdvancedSettings({
+                            ...advancedSettings,
+                            duha: { ...advancedSettings.duha, showOverlay: e.target.checked },
+                          })
+                        }
+                      />
+                      <span>إظهار مربع تذكير الضحى أوفرلاي على الشاشة مع زر إغلاق</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div className="test-adhan-btns-row">
+                  <button
+                    type="button"
+                    id="btn-preview-duha-bird"
+                    className="topbar-btn gold-accent-btn"
+                    onClick={handlePreviewDuhaBird}
+                  >
+                    {previewPlayingId === 'duha_bird_preview' ? (
+                      <Square size={14} />
+                    ) : (
+                      <Play size={14} />
+                    )}
+                    <span>
+                      {previewPlayingId === 'duha_bird_preview'
+                        ? 'إيقاف صوت العصفور'
+                        : 'سماع نغمة العصفور الحقيقية (للضحى)'}
+                    </span>
+                  </button>
+
+                  {RuqyahWorshipBridge.isNative() && (
+                    <button
+                      type="button"
+                      id="btn-test-duha-bg-5s"
+                      className="topbar-btn"
+                      onClick={async () => {
+                        await RuqyahWorshipBridge.requestNotificationPermission();
+                        await RuqyahWorshipBridge.triggerTestDuhaNow(5);
+                        onClose();
+                      }}
+                    >
+                      اختبار تذكير الضحى بالخلفية بعد ٥ ثوانٍ
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* F. Randomized Periodic Duas, Tasbih & Istighfar Screen Overlay Reminders */}
+              <div className="worship-card-group">
+                <div className="worship-group-head">
+                  <div>
+                    <strong>٦. تذكيرات التسبيحات والاستغفار والأدعية المختارة (أوفرلاي على الشاشة مع زر قفل)</strong>
+                    <p className="worship-status-note">
+                      يُظهر التطبيق مربعاً/مستطيلاً نصياً مصمماً خصيصاً فوق الشاشة مع زر قفل (✕) بالتسبيح والاستغفار والأدعية المختارة كل مدة تحددها، حتى والتطبيق مغلق:
                     </p>
                   </div>
                   <button
@@ -1213,27 +1404,91 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
 
                 <div className="manual-coords-grid">
                   <div>
-                    <label className="worship-field-label">معدل التكرار العشوائي:</label>
+                    <label className="worship-field-label">المدة بين كل تذكير أوفرلاي (بالدقائق):</label>
                     <select
                       className="worship-select-input"
+                      value={
+                        [5, 10, 15, 30, 45, 60, 120].includes(
+                          advancedSettings.randomDhikr.intervalMinutes
+                        )
+                          ? advancedSettings.randomDhikr.intervalMinutes
+                          : 30
+                      }
+                      onChange={(e) =>
+                        onUpdateAdvancedSettings({
+                          ...advancedSettings,
+                          randomDhikr: {
+                            ...advancedSettings.randomDhikr,
+                            intervalMinutes: Number(e.target.value),
+                          },
+                        })
+                      }
+                    >
+                      <option value={5}>كل ٥ دقائق</option>
+                      <option value={10}>كل ١٠ دقائق</option>
+                      <option value={15}>كل ١٥ دقيقة</option>
+                      <option value={30}>كل ٣٠ دقيقة</option>
+                      <option value={45}>كل ٤٥ دقيقة</option>
+                      <option value={60}>كل ساعة (٦٠ دقيقة)</option>
+                      <option value={120}>كل ساعتين (١٢٠ دقيقة)</option>
+                    </select>
+
+                    <label className="worship-field-label" style={{ marginTop: 8 }}>
+                      أو أدخل مدة مخصصة بالدقائق (٥ إلى ٢٤٠ دقيقة):
+                    </label>
+                    <input
+                      type="number"
+                      min={5}
+                      max={240}
+                      className="worship-text-input"
                       value={advancedSettings.randomDhikr.intervalMinutes}
                       onChange={(e) =>
                         onUpdateAdvancedSettings({
                           ...advancedSettings,
                           randomDhikr: {
                             ...advancedSettings.randomDhikr,
-                            intervalMinutes: Number(e.target.value) as 15 | 30 | 60 | 120,
+                            intervalMinutes: Math.max(
+                              5,
+                              Math.min(240, Number(e.target.value) || 30)
+                            ),
                           },
                         })
                       }
-                    >
-                      <option value={15}>كل ١٥ دقيقة</option>
-                      <option value={30}>كل ٣٠ دقيقة</option>
-                      <option value={60}>كل ساعة (٦٠ دقيقة)</option>
-                      <option value={120}>كل ساعتين (١٢٠ دقيقة)</option>
-                    </select>
+                    />
                   </div>
                   <div className="kahf-options-col">
+                    <label className="worship-checkbox-row">
+                      <input
+                        type="checkbox"
+                        checked={advancedSettings.randomDhikr.showScreenOverlay}
+                        onChange={(e) =>
+                          onUpdateAdvancedSettings({
+                            ...advancedSettings,
+                            randomDhikr: {
+                              ...advancedSettings.randomDhikr,
+                              showScreenOverlay: e.target.checked,
+                            },
+                          })
+                        }
+                      />
+                      <span>إظهار كمربع/مستطيل أوفرلاي فوق الشاشة مع زر إغلاق (✕)</span>
+                    </label>
+                    <label className="worship-checkbox-row">
+                      <input
+                        type="checkbox"
+                        checked={advancedSettings.randomDhikr.playSoftChime}
+                        onChange={(e) =>
+                          onUpdateAdvancedSettings({
+                            ...advancedSettings,
+                            randomDhikr: {
+                              ...advancedSettings.randomDhikr,
+                              playSoftChime: e.target.checked,
+                            },
+                          })
+                        }
+                      />
+                      <span>تشغيل نغمة تنبيه خفيفة عند ظهور التذكير</span>
+                    </label>
                     <label className="worship-checkbox-row">
                       <input
                         type="checkbox"
@@ -1248,7 +1503,7 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
                           })
                         }
                       />
-                      <span>تضمين الأدعية النبوية الجامعة</span>
+                      <span>تضمين الأدعية النبوية المختارة</span>
                     </label>
                     <label className="worship-checkbox-row">
                       <input
@@ -1285,17 +1540,42 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  id="btn-test-random-dhikr"
-                  className="topbar-btn"
-                  onClick={() => {
-                    const sample = pickRandomDhikrItem(advancedSettings.randomDhikr, Date.now());
-                    setRandomPreviewText(`${sample.badgeAr}: «${sample.textAr}»`);
-                  }}
-                >
-                  <Sparkles size={14} /> تجربة ظهور تذكير عشوائي الآن
-                </button>
+                <div className="test-adhan-btns-row">
+                  <button
+                    type="button"
+                    id="btn-test-random-dhikr"
+                    className="topbar-btn"
+                    onClick={() => {
+                      const sample = pickRandomDhikrItem(advancedSettings.randomDhikr, Date.now());
+                      setRandomPreviewText(`${sample.badgeAr}: «${sample.textAr}»`);
+                    }}
+                  >
+                    <Sparkles size={14} /> معاينة نص ذكر عشوائي
+                  </button>
+
+                  {RuqyahWorshipBridge.isNative() && (
+                    <button
+                      type="button"
+                      id="btn-test-dhikr-overlay-3s"
+                      className="topbar-btn gold-accent-btn"
+                      onClick={async () => {
+                        const sample = pickRandomDhikrItem(
+                          advancedSettings.randomDhikr,
+                          Date.now()
+                        );
+                        await RuqyahWorshipBridge.triggerTestDhikrOverlayNow({
+                          titleAr: `۞ ${sample.badgeAr}`,
+                          bodyAr: sample.textAr,
+                          playSound: advancedSettings.randomDhikr.playSoftChime,
+                          delaySeconds: 3,
+                        });
+                        onClose();
+                      }}
+                    >
+                      <Sparkles size={14} /> اختبار ظهور الأوفرلاي على الشاشة بعد ٣ ثوانٍ
+                    </button>
+                  )}
+                </div>
                 {randomPreviewText && <p className="worship-status-note">{randomPreviewText}</p>}
               </div>
             </div>
@@ -1449,6 +1729,21 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
                         : 'معاينة صوت التذكير المدمج'}
                     </span>
                   </button>
+
+                  {RuqyahWorshipBridge.isNative() && (
+                    <button
+                      type="button"
+                      id="btn-test-salawat-bg-5s"
+                      className="topbar-btn"
+                      onClick={async () => {
+                        await RuqyahWorshipBridge.requestNotificationPermission();
+                        await RuqyahWorshipBridge.triggerTestSalawatNow(5);
+                        onClose();
+                      }}
+                    >
+                      اختبار الصلاة على النبي ﷺ في الخلفية بعد ٥ ثوانٍ
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -1532,6 +1827,23 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
                         onClick={() => RuqyahWorshipBridge.openFullScreenIntentSettings()}
                       >
                         فتح الإعداد
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="perm-row">
+                    <span>الظهور فوق التطبيقات الأخرى (للأوفرلاي وشاشة الأذان الإجبارية):</span>
+                    <strong>
+                      {permStatus?.overlayPermissionGranted ? 'مسموح ✓' : 'يحتاج تفعيل مهم'}
+                    </strong>
+                    {RuqyahWorshipBridge.isNative() && !permStatus?.overlayPermissionGranted && (
+                      <button
+                        type="button"
+                        id="btn-open-overlay-permission"
+                        className="topbar-btn gold-accent-btn"
+                        onClick={() => RuqyahWorshipBridge.openOverlaySettings()}
+                      >
+                        تفعيل الأوفرلاي
                       </button>
                     )}
                   </div>

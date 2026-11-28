@@ -14,6 +14,7 @@ import android.content.pm.ServiceInfo;
 import android.content.res.AssetFileDescriptor;
 import android.database.ContentObserver;
 import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.os.Build;
@@ -22,18 +23,28 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.util.Log;
 import androidx.core.app.NotificationCompat;
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 
 /**
- * Foreground MediaPlayback Service that plays Adhan, Iqamah («قد قامت الصلاة» by Alafasy),
- * Salawat, Friday Al-Kahf Alarm, Morning/Evening Adhkar Chime, or Randomized Dhikr notifications
- * reliably in background or lockscreen, AND stops immediately if the user presses hardware
- * Volume Up / Volume Down when `stop_audio_on_volume_key` is enabled!
+ * Foreground MediaPlayback Service that plays:
+ * - Adhan (with selected voice + mandatory full-screen video/images Activity launch)
+ * - Iqamah («قد قامت الصلاة» by Alafasy)
+ * - Salawat on the Prophet ﷺ in background
+ * - Duha Prayer Reminder with real natural bird song audio + floating overlay card
+ * - Friday Al-Kahf, Morning/Evening Adhkar, and Randomized Dhikr Overlay reminders
+ *
+ * Works reliably in background, when app is closed, and on lock screen.
+ * Stops immediately if hardware Volume Up/Down is pressed (when enabled).
  */
 public class AdhanPlaybackService extends Service {
-    public static final String CHANNEL_ADHAN = "ruqyah_adhan_high_channel_v1";
-    public static final String CHANNEL_SALAWAT = "ruqyah_salawat_channel_v1";
+    private static final String TAG = "AdhanPlaybackService";
+
+    public static final String CHANNEL_ADHAN = "ruqyah_adhan_high_channel_v2";
+    public static final String CHANNEL_SALAWAT = "ruqyah_salawat_channel_v2";
     public static final String ACTION_STOP_AUDIO = "com.ruqyahshariah.book.ACTION_STOP_AUDIO";
 
     private static final int NOTIF_ID_ADHAN = 7001;
@@ -42,6 +53,7 @@ public class AdhanPlaybackService extends Service {
 
     private MediaPlayer mediaPlayer;
     private PowerManager.WakeLock wakeLock;
+    private AudioFocusRequest activeAudioFocusRequest;
     private String currentPlayingMode = "none";
     private long playbackStartedWallMs = 0L;
     private int initialAlarmVol = -1;
@@ -67,14 +79,15 @@ public class AdhanPlaybackService extends Service {
             adhanCh.setDescription("تنبيهات دخول وقت الصلاة والإقامة وسورة الكهف");
             adhanCh.setSound(null, null);
             adhanCh.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            adhanCh.setBypassDnd(true);
             nm.createNotificationChannel(adhanCh);
 
             NotificationChannel salawatCh = new NotificationChannel(
                 CHANNEL_SALAWAT,
-                "تذكيرات الذكر والصلاة على النبي ﷺ والأذكار",
+                "تذكيرات الذكر والصلاة على النبي ﷺ والضحى",
                 NotificationManager.IMPORTANCE_HIGH
             );
-            salawatCh.setDescription("التذكيرات الدورية بالأدعية والتسبيح والاستغفار وأذكار الصباح والمساء");
+            salawatCh.setDescription("التذكيرات الدورية بالأدعية والتسبيح والاستغفار وصلاة الضحى والصلاة على النبي ﷺ");
             salawatCh.setSound(null, null);
             salawatCh.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             nm.createNotificationChannel(salawatCh);
@@ -91,25 +104,21 @@ public class AdhanPlaybackService extends Service {
         }
 
         String mode = intent.getStringExtra("alarmType");
-        if (mode == null) mode = "adhan";
+        if (mode == null || mode.isEmpty()) mode = "adhan";
+        boolean playSound = intent.getBooleanExtra("playSound", true);
+        boolean showOverlay = intent.getBooleanExtra(
+            "showOverlay",
+            "random_dhikr".equals(mode) || "duha".equals(mode)
+        );
 
-        // Strict Adhan/Iqamah priority: if Adhan or Iqamah is playing, ignore minor reminders
+        // Strict Adhan/Iqamah priority: if Adhan or Iqamah is currently playing, ignore minor reminders
         if (
             !("adhan".equals(mode) || "iqamah".equals(mode)) &&
             ("adhan".equals(currentPlayingMode) || "iqamah".equals(currentPlayingMode)) &&
             mediaPlayer != null &&
             mediaPlayer.isPlaying()
         ) {
-            return START_NOT_STICKY;
-        }
-
-        // Silent text-only notification (e.g. randomized Dhikr without chime or midway between Adhan & Iqamah)
-        boolean playSound = intent.getBooleanExtra("playSound", true);
-        if (("random_dhikr".equals(mode) || "kahf".equals(mode)) && !playSound) {
-            postSilentReminderNotification(mode, intent);
-            if (mediaPlayer == null || !mediaPlayer.isPlaying()) {
-                stopSelf();
-            }
+            // Note: foreground notification is already active for Adhan/Iqamah, safe to return
             return START_NOT_STICKY;
         }
 
@@ -145,7 +154,12 @@ public class AdhanPlaybackService extends Service {
             saveActiveTriggerToPrefs(mode, prayerId, prayerNameAr, cityNameAr, timeFormatted, voiceId, startedAtMs);
 
             Intent openIntent = new Intent(this, MainActivity.class);
-            openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+            openIntent.setFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK |
+                Intent.FLAG_ACTIVITY_SINGLE_TOP |
+                Intent.FLAG_ACTIVITY_CLEAR_TOP |
+                Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+            );
             openIntent.putExtra("launchedFromNotification", true);
             openIntent.putExtra("triggerType", mode);
             openIntent.putExtra("prayerId", prayerId);
@@ -175,21 +189,49 @@ public class AdhanPlaybackService extends Service {
                 .addAction(android.R.drawable.ic_media_pause, "إيقاف الصوت", stopPi)
                 .build();
 
+            // MUST call startForeground immediately before anything else
             startForegroundCompat(NOTIF_ID_ADHAN, notif);
+
+            // Mandatory full-screen Adhan video/images screen launch even when screen is ON / user is in another app
+            try {
+                startActivity(openIntent);
+            } catch (Exception e) {
+                Log.w(TAG, "Direct startActivity for Adhan/Iqamah fell back to FullScreenIntent notification", e);
+            }
         } else {
             String titleAr = intent.getStringExtra("titleAr");
             String bodyAr = intent.getStringExtra("bodyAr");
-            if (titleAr == null || titleAr.isEmpty()) {
-                titleAr = "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ ﷺ";
-            }
-            if (bodyAr == null || bodyAr.isEmpty()) {
-                bodyAr = "تذكير بالصلاة والسلام على رسول الله ﷺ";
+            if ("duha".equals(mode)) {
+                if (titleAr == null || titleAr.isEmpty()) {
+                    titleAr = "☀️ حَانَ وَقْتُ صَلَاةِ الضُّحَى";
+                }
+                if (bodyAr == null || bodyAr.isEmpty()) {
+                    bodyAr = "صَلَاةُ الأَوَّابِينَ — ركعتان تُجزئان عن صدقة كل مفصل من جسمك.";
+                }
+            } else if ("salawat".equals(mode)) {
+                if (titleAr == null || titleAr.isEmpty()) {
+                    titleAr = "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ ﷺ";
+                }
+                if (bodyAr == null || bodyAr.isEmpty()) {
+                    bodyAr = "تذكير بالصلاة والسلام على رسول الله ﷺ";
+                }
+            } else {
+                if (titleAr == null || titleAr.isEmpty()) {
+                    titleAr = "۞ تَذْكِيرٌ بِالذِّكْرِ وَالدُّعَاءِ";
+                }
+                if (bodyAr == null || bodyAr.isEmpty()) {
+                    bodyAr = "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ";
+                }
             }
 
             saveActiveTriggerToPrefs(mode, "", "", "", "", "", startedAtMs);
 
             Intent openIntent = new Intent(this, MainActivity.class);
-            openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+            openIntent.setFlags(
+                Intent.FLAG_ACTIVITY_SINGLE_TOP |
+                Intent.FLAG_ACTIVITY_CLEAR_TOP |
+                Intent.FLAG_ACTIVITY_NEW_TASK
+            );
             openIntent.putExtra("launchedFromNotification", true);
             openIntent.putExtra("triggerType", mode);
 
@@ -216,16 +258,34 @@ public class AdhanPlaybackService extends Service {
                 builder.setFullScreenIntent(contentPi, true);
             }
 
+            // MUST call startForeground immediately
             startForegroundCompat(NOTIF_ID_SALAWAT, builder.build());
+
+            // Display custom floating Islamic overlay box with close button for Dhikr & Duha reminders
+            if (showOverlay && ("random_dhikr".equals(mode) || "duha".equals(mode))) {
+                DhikrOverlayManager.show(this, titleAr, bodyAr);
+            }
+        }
+
+        if (!playSound) {
+            // Silent mode: foreground already satisfied, post persistent reminder notification and stop cleanly
+            postSilentReminderNotification(mode, intent);
+            stopCurrentAudioAndService();
+            return START_NOT_STICKY;
         }
 
         String sourceType = intent.getStringExtra("audioSourceType");
         String audioPath = intent.getStringExtra("audioPath");
         if ("iqamah".equals(mode) && (audioPath == null || audioPath.isEmpty())) {
             audioPath = "public/audio/iqamah_alafasy.mp3";
+        } else if ("salawat".equals(mode) && (audioPath == null || audioPath.isEmpty())) {
+            audioPath = "public/audio/salawat_alafasy.mp3";
+        } else if ("duha".equals(mode) && (audioPath == null || audioPath.isEmpty())) {
+            audioPath = "public/audio/duha_bird_real.mp3";
         }
+
+        playAudioSource(mode, sourceType, audioPath);
         registerVolumeButtonStopWatcher();
-        playAudioSource(sourceType, audioPath);
 
         return START_NOT_STICKY;
     }
@@ -251,6 +311,7 @@ public class AdhanPlaybackService extends Service {
             .setContentText(bodyAr != null ? bodyAr : "")
             .setStyle(new NotificationCompat.BigTextStyle().bigText(bodyAr != null ? bodyAr : ""))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setContentIntent(contentPi)
             .build();
@@ -277,7 +338,7 @@ public class AdhanPlaybackService extends Service {
             public void onChange(boolean selfChange) {
                 super.onChange(selfChange);
                 if (!isStopOnVolumeEnabled()) return;
-                if (System.currentTimeMillis() - playbackStartedWallMs < 450) return;
+                if (System.currentTimeMillis() - playbackStartedWallMs < 1500) return;
                 AudioManager audioMgr = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
                 if (audioMgr != null) {
                     int curAlarm = audioMgr.getStreamVolume(AudioManager.STREAM_ALARM);
@@ -296,9 +357,17 @@ public class AdhanPlaybackService extends Service {
         volumeBroadcastReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                if (!isStopOnVolumeEnabled()) return;
-                if (System.currentTimeMillis() - playbackStartedWallMs < 450) return;
-                stopCurrentAudioAndService();
+                if (!isStopOnVolumeEnabled() || intent == null) return;
+                if (System.currentTimeMillis() - playbackStartedWallMs < 1500) return;
+                int streamType = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1);
+                int newVol = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_VALUE", -1);
+                int prevVol = intent.getIntExtra("android.media.EXTRA_PREV_VOLUME_STREAM_VALUE", -1);
+                if (
+                    (streamType == AudioManager.STREAM_ALARM || streamType == AudioManager.STREAM_MUSIC) &&
+                    newVol != prevVol
+                ) {
+                    stopCurrentAudioAndService();
+                }
             }
         };
         try {
@@ -337,15 +406,104 @@ public class AdhanPlaybackService extends Service {
         }
     }
 
-    private void playAudioSource(String sourceType, String audioPath) {
+    private AudioAttributes buildAudioAttributesForMode(String mode) {
+        boolean isPrimaryAlarm = "adhan".equals(mode) || "iqamah".equals(mode) || "kahf".equals(mode);
+        int usage = isPrimaryAlarm ? AudioAttributes.USAGE_ALARM : AudioAttributes.USAGE_MEDIA;
+
+        AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        if (am != null) {
+            int alarmVol = am.getStreamVolume(AudioManager.STREAM_ALARM);
+            int musicVol = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+            if (isPrimaryAlarm && alarmVol == 0 && musicVol > 0) {
+                usage = AudioAttributes.USAGE_MEDIA;
+            } else if (!isPrimaryAlarm && musicVol == 0 && alarmVol > 0) {
+                usage = AudioAttributes.USAGE_ALARM;
+            }
+        }
+
+        return new AudioAttributes.Builder()
+            .setUsage(usage)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build();
+    }
+
+    private void requestAudioFocusCompat(String mode, AudioAttributes attrs) {
         try {
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return;
+            boolean isPrimaryAlarm = "adhan".equals(mode) || "iqamah".equals(mode);
+            int focusGain = isPrimaryAlarm
+                ? AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
+                : AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK;
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                activeAudioFocusRequest = new AudioFocusRequest.Builder(focusGain)
+                    .setAudioAttributes(attrs)
+                    .setAcceptsDelayedFocusGain(false)
+                    .build();
+                am.requestAudioFocus(activeAudioFocusRequest);
+            } else {
+                int stream = (attrs.getUsage() == AudioAttributes.USAGE_ALARM)
+                    ? AudioManager.STREAM_ALARM
+                    : AudioManager.STREAM_MUSIC;
+                am.requestAudioFocus(null, stream, focusGain);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "AudioFocus request warning", e);
+        }
+    }
+
+    private void abandonAudioFocusCompat() {
+        try {
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && activeAudioFocusRequest != null) {
+                am.abandonAudioFocusRequest(activeAudioFocusRequest);
+                activeAudioFocusRequest = null;
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private boolean setMediaPlayerAssetSource(MediaPlayer mp, String assetPath) {
+        if (assetPath == null || assetPath.isEmpty()) return false;
+        try {
+            AssetFileDescriptor afd = getAssets().openFd(assetPath);
+            mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+            afd.close();
+            return true;
+        } catch (Exception openFdErr) {
+            // Fallback if asset is compressed inside APK: extract to cache and play from file
+            try {
+                File tmp = new File(getCacheDir(), "ruqyah_audio_" + Math.abs(assetPath.hashCode()) + ".mp3");
+                if (!tmp.exists() || tmp.length() == 0) {
+                    try (InputStream is = getAssets().open(assetPath); FileOutputStream fos = new FileOutputStream(tmp)) {
+                        byte[] buf = new byte[8192];
+                        int r;
+                        while ((r = is.read(buf)) != -1) {
+                            fos.write(buf, 0, r);
+                        }
+                    }
+                }
+                if (tmp.exists() && tmp.length() > 0) {
+                    mp.setDataSource(tmp.getAbsolutePath());
+                    return true;
+                }
+            } catch (Exception copyErr) {
+                Log.e(TAG, "Failed loading asset audio: " + assetPath, copyErr);
+            }
+        }
+        return false;
+    }
+
+    private void playAudioSource(String mode, String sourceType, String audioPath) {
+        try {
+            AudioAttributes attrs = buildAudioAttributesForMode(mode);
+            requestAudioFocusCompat(mode, attrs);
+
             mediaPlayer = new MediaPlayer();
-            mediaPlayer.setAudioAttributes(
-                new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build()
-            );
+            mediaPlayer.setWakeMode(getApplicationContext(), PowerManager.PARTIAL_WAKE_LOCK);
+            mediaPlayer.setAudioAttributes(attrs);
 
             boolean loaded = false;
             if ("data_file".equals(sourceType) && audioPath != null) {
@@ -356,30 +514,39 @@ public class AdhanPlaybackService extends Service {
                 }
             }
             if (!loaded) {
-                String fallbackAsset = (audioPath != null && !audioPath.isEmpty())
+                String primaryAsset = (audioPath != null && !audioPath.isEmpty())
                     ? audioPath
                     : "public/audio/adhans/adhan_alafasy.mp3";
-                try {
-                    AssetFileDescriptor afd = getAssets().openFd(fallbackAsset);
-                    mediaPlayer.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
-                    afd.close();
-                    loaded = true;
-                } catch (Exception e) {
-                    AssetFileDescriptor afd2 = getAssets().openFd("public/audio/adhans/adhan_alafasy.mp3");
-                    mediaPlayer.setDataSource(afd2.getFileDescriptor(), afd2.getStartOffset(), afd2.getLength());
-                    afd2.close();
-                    loaded = true;
+                loaded = setMediaPlayerAssetSource(mediaPlayer, primaryAsset);
+                if (!loaded) {
+                    String defaultFallback = "salawat".equals(mode)
+                        ? "public/audio/salawat_alafasy.mp3"
+                        : "duha".equals(mode)
+                        ? "public/audio/duha_bird_real.mp3"
+                        : "public/audio/adhans/adhan_alafasy.mp3";
+                    loaded = setMediaPlayerAssetSource(mediaPlayer, defaultFallback);
                 }
             }
 
+            if (!loaded) {
+                Log.e(TAG, "No playable audio source resolved for mode=" + mode + ", path=" + audioPath);
+                stopCurrentAudioAndService();
+                return;
+            }
+
+            mediaPlayer.setVolume(1.0f, 1.0f);
             mediaPlayer.setOnCompletionListener(mp -> stopCurrentAudioAndService());
             mediaPlayer.setOnErrorListener((mp, what, extra) -> {
+                Log.e(TAG, "MediaPlayer error what=" + what + ", extra=" + extra);
                 stopCurrentAudioAndService();
                 return true;
             });
             mediaPlayer.prepare();
+            playbackStartedWallMs = System.currentTimeMillis();
             mediaPlayer.start();
+            Log.i(TAG, "Started background audio playback: mode=" + mode + ", path=" + audioPath);
         } catch (Exception e) {
+            Log.e(TAG, "Exception starting audio playback for mode=" + mode, e);
             stopCurrentAudioAndService();
         }
     }
@@ -419,7 +586,8 @@ public class AdhanPlaybackService extends Service {
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
             if (pm != null && (wakeLock == null || !wakeLock.isHeld())) {
                 wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ruqyah:adhanWakeLock");
-                wakeLock.acquire(4 * 60 * 1000L);
+                wakeLock.setReferenceCounted(false);
+                wakeLock.acquire(5 * 60 * 1000L);
             }
         } catch (Exception ignored) {
         }
@@ -437,6 +605,7 @@ public class AdhanPlaybackService extends Service {
             }
             mediaPlayer = null;
         }
+        abandonAudioFocusCompat();
     }
 
     private void stopCurrentAudioAndService() {
@@ -450,7 +619,11 @@ public class AdhanPlaybackService extends Service {
             } catch (Exception ignored) {
             }
         }
-        stopForeground(true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE);
+        } else {
+            stopForeground(true);
+        }
         stopSelf();
     }
 
