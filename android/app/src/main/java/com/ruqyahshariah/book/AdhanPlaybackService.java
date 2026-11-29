@@ -52,6 +52,8 @@ public class AdhanPlaybackService extends Service {
     private static final int NOTIF_ID_SALAWAT = 7002;
     private static final int NOTIF_ID_EXTRA_SILENT = 7009;
 
+    public static volatile boolean isAdhanOrIqamahPlaying = false;
+
     private MediaPlayer mediaPlayer;
     private PowerManager.WakeLock wakeLock;
     private AudioFocusRequest activeAudioFocusRequest;
@@ -376,7 +378,12 @@ public class AdhanPlaybackService extends Service {
         }
 
         playAudioSource(mode, sourceType, audioPath);
-        registerVolumeButtonStopWatcher();
+        isAdhanOrIqamahPlaying = ("adhan".equals(mode) || "iqamah".equals(mode));
+        if (isAdhanOrIqamahPlaying) {
+            registerVolumeButtonStopWatcher();
+        } else {
+            unregisterVolumeButtonStopWatcher();
+        }
 
         return START_NOT_STICKY;
     }
@@ -703,6 +710,7 @@ public class AdhanPlaybackService extends Service {
 
     private void stopCurrentAudioAndService() {
         currentPlayingMode = "none";
+        isAdhanOrIqamahPlaying = false;
         unregisterVolumeButtonStopWatcher();
         stopMediaPlayerOnly();
         clearActiveTriggerPrefs();
@@ -722,6 +730,7 @@ public class AdhanPlaybackService extends Service {
 
     @Override
     public void onDestroy() {
+        isAdhanOrIqamahPlaying = false;
         unregisterVolumeButtonStopWatcher();
         stopMediaPlayerOnly();
         if (wakeLock != null && wakeLock.isHeld()) {

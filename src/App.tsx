@@ -544,11 +544,16 @@ export function App() {
     const openRadioHandler = () => {
       setAppPhase('quran_radio');
     };
+    const stopAdhanOnlyHandler = () => {
+      setActiveAdhanSession((cur) => (cur ? null : cur));
+    };
     window.addEventListener('beforeinstallprompt', handler);
     window.addEventListener('islamnow-open-quran-radio', openRadioHandler);
+    window.addEventListener('ruqyah-stop-adhan-only', stopAdhanOnlyHandler);
     return () => {
       window.removeEventListener('beforeinstallprompt', handler);
       window.removeEventListener('islamnow-open-quran-radio', openRadioHandler);
+      window.removeEventListener('ruqyah-stop-adhan-only', stopAdhanOnlyHandler);
     };
   }, []);
 
@@ -758,9 +763,33 @@ export function App() {
     onEnsurePageVisible: ensurePageVisibleForAudio,
   });
 
+  const resetAdhkarCountersIfApplicable = useCallback(
+    (bookIdToCheck: LibraryBookId) => {
+      if (
+        bookIdToCheck === 'adhkar-morning' ||
+        bookIdToCheck === 'adhkar-evening' ||
+        bookIdToCheck === 'adhkar-prayer' ||
+        bookIdToCheck === 'adhkar-sleep'
+      ) {
+        const book = getLibraryBookById(bookIdToCheck);
+        setCounters((prev) => {
+          const next = { ...prev };
+          for (const b of book.blocks) {
+            if ('counter' in b && b.counter) {
+              delete next[b.counter.id];
+            }
+          }
+          return next;
+        });
+      }
+    },
+    []
+  );
+
   const handleSelectBookFromDashboard = useCallback(
     (bookId: LibraryBookId) => {
       player.stopPlayback();
+      resetAdhkarCountersIfApplicable(selectedBookId);
       if (bookId === 'ghareeb-mosuli') {
         setAppPhase('ghareeb_tab');
         return;
@@ -770,23 +799,25 @@ export function App() {
       setPosition(0);
       setAppPhase('reader');
     },
-    [player]
+    [player, resetAdhkarCountersIfApplicable, selectedBookId]
   );
 
   const handleOpenGhareebFlipBook = useCallback(() => {
     player.stopPlayback();
+    resetAdhkarCountersIfApplicable(selectedBookId);
     setSelectedBookId('ghareeb-mosuli');
     setAnchorBlockId(null);
     setPosition(0);
     setAppPhase('reader');
-  }, [player]);
+  }, [player, resetAdhkarCountersIfApplicable, selectedBookId]);
 
   const handleReturnToHomeDashboard = useCallback(() => {
     player.stopPlayback();
+    resetAdhkarCountersIfApplicable(selectedBookId);
     soundEngine.playCounterTap();
     setTocOpen(false);
     setAppPhase('home');
-  }, [player]);
+  }, [player, resetAdhkarCountersIfApplicable, selectedBookId]);
 
   const handleJumpToPage = useCallback(
     (pageNumber1Based: number) => {

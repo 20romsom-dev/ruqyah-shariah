@@ -17,18 +17,22 @@ import android.media.MediaMetadata;
 import android.media.MediaPlayer;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
+import android.net.wifi.WifiManager;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.util.Log;
 import java.io.InputStream;
 
 /**
  * Spotify / Deezer-style Foreground MediaPlayback Service for Live Holy Quran Radio.
- * - Plays live streams in background and on lock screen with WakeLock + AudioFocus.
- * - Displays rich Android MediaStyle notification with AI-generated artwork background,
- *   station name, and Previous / Play-Pause / Next / Close controls on lock screen & shade.
- * - Reloads fresh live stream URL (?live=timestamp) on every Play so it always jumps to LIVE.
+ * - Uses WakeLock + WifiLock + automatic live-stream reconnect so Cairo Quran Radio
+ *   and all live Icecast/Radiojar streams keep playing continuously without dropping.
+ * - Handles transient audio focus (ducks on notifications instead of stopping).
+ * - Displays rich Android MediaStyle notification with artwork background, station name,
+ *   and Previous / Play-Pause / Next / Close controls on lock screen & notification shade.
  */
 public class QuranRadioService extends Service {
     private static final String TAG = "QuranRadioService";
@@ -118,17 +122,22 @@ public class QuranRadioService extends Service {
         ),
     };
 
-    // Static live state so Plugin / UI can query immediately
     public static volatile int sCurrentIndex = 0;
     public static volatile String sCurrentStatus = "idle"; // idle | connecting | playing | error
     public static volatile boolean sIsRunning = false;
 
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private Runnable pendingReconnect;
+
     private MediaPlayer mediaPlayer;
     private MediaSession mediaSession;
     private PowerManager.WakeLock wakeLock;
+    private WifiManager.WifiLock wifiLock;
     private AudioFocusRequest focusRequest;
     private Bitmap radioArtwork;
+    private boolean userWantsPlaying = false;
     private boolean usedFallback = false;
+    private int consecutiveRetries = 0;
     private int currentIndex = 0;
     private String status = "idle";
 
@@ -199,6 +208,7 @@ public class QuranRadioService extends Service {
         mediaSession.setCallback(new MediaSession.Callback() {
             @Override
             public void onPlay() {
+                consecutiveRetries = 0;
                 startStation(currentIndex, false);
             }
 
@@ -214,12 +224,14 @@ public class QuranRadioService extends Service {
 
             @Override
             public void onSkipToNext() {
+                consecutiveRetries = 0;
                 int next = (currentIndex + 1) % STATIONS.length;
                 startStation(next, false);
             }
 
             @Override
             public void onSkipToPrevious() {
+                consecutiveRetries = 0;
                 int prev = (currentIndex - 1 + STATIONS.length) % STATIONS.length;
                 startStation(prev, false);
             }
@@ -243,6 +255,7 @@ public class QuranRadioService extends Service {
                 if (stId != null && !stId.isEmpty()) {
                     currentIndex = findStationIndex(stId);
                 }
+                consecutiveRetries = 0;
                 startStation(currentIndex, false);
                 break;
             }
@@ -254,16 +267,19 @@ public class QuranRadioService extends Service {
                 if ("playing".equals(status) || "connecting".equals(status)) {
                     pauseKeepNotification();
                 } else {
+                    consecutiveRetries = 0;
                     startStation(currentIndex, false);
                 }
                 break;
             }
             case ACTION_NEXT: {
+                consecutiveRetries = 0;
                 int next = (currentIndex + 1) % STATIONS.length;
                 startStation(next, false);
                 break;
             }
             case ACTION_PREV: {
+                consecutiveRetries = 0;
                 int prev = (currentIndex - 1 + STATIONS.length) % STATIONS.length;
                 startStation(prev, false);
                 break;
@@ -277,7 +293,40 @@ public class QuranRadioService extends Service {
         return START_NOT_STICKY;
     }
 
+    private void cancelPendingReconnect() {
+        if (pendingReconnect != null) {
+            mainHandler.removeCallbacks(pendingReconnect);
+            pendingReconnect = null;
+        }
+    }
+
+    private void scheduleAutoReconnect(Station st, long delayMs) {
+        cancelPendingReconnect();
+        if (!userWantsPlaying) return;
+        pendingReconnect = () -> {
+            if (!userWantsPlaying) return;
+            consecutiveRetries++;
+            if (consecutiveRetries <= 4) {
+                Log.i(TAG, "Auto-reconnecting live radio (" + st.id + "), attempt #" + consecutiveRetries);
+                startStation(currentIndex, false);
+            } else if (!usedFallback && st.fallbackUrl != null) {
+                Log.i(TAG, "Switching to fallback stream for " + st.id);
+                consecutiveRetries = 0;
+                startStation(currentIndex, true);
+            } else {
+                releasePlayerOnly();
+                status = "error";
+                sCurrentStatus = status;
+                updateSessionAndNotification(false);
+                notifyWebViewState();
+            }
+        };
+        mainHandler.postDelayed(pendingReconnect, delayMs);
+    }
+
     private void startStation(int idx, boolean useFallback) {
+        cancelPendingReconnect();
+        userWantsPlaying = true;
         currentIndex = ((idx % STATIONS.length) + STATIONS.length) % STATIONS.length;
         usedFallback = useFallback;
         Station st = STATIONS[currentIndex];
@@ -286,7 +335,7 @@ public class QuranRadioService extends Service {
         String liveUrl = baseUrl + sep + "live=" + System.currentTimeMillis();
 
         releasePlayerOnly();
-        acquireWakeLock();
+        acquireLocks();
         requestAudioFocus();
 
         status = "connecting";
@@ -308,46 +357,59 @@ public class QuranRadioService extends Service {
             );
             mediaPlayer.setDataSource(liveUrl);
             mediaPlayer.setOnPreparedListener(mp -> {
+                if (!userWantsPlaying) {
+                    releasePlayerOnly();
+                    return;
+                }
                 try {
+                    mp.setVolume(1.0f, 1.0f);
                     mp.start();
+                    consecutiveRetries = 0;
                     status = "playing";
                     sCurrentStatus = status;
                     updateSessionAndNotification(true);
                     notifyWebViewState();
                 } catch (Exception e) {
                     Log.e(TAG, "Error starting radio MediaPlayer", e);
-                    handleStreamError(st);
+                    scheduleAutoReconnect(st, 1500);
+                }
+            });
+            // Live HTTP streams (especially Radiojar / Icecast) occasionally emit an EOF chunk boundary:
+            // auto-reconnect seamlessly so Cairo Quran Radio never stops unexpectedly!
+            mediaPlayer.setOnCompletionListener(mp -> {
+                Log.w(TAG, "Live radio stream hit EOF/completion for " + st.id + " — auto-reconnecting");
+                if (userWantsPlaying) {
+                    status = "connecting";
+                    sCurrentStatus = status;
+                    updateSessionAndNotification(true);
+                    notifyWebViewState();
+                    scheduleAutoReconnect(st, 1200);
                 }
             });
             mediaPlayer.setOnErrorListener((mp, what, extra) -> {
-                Log.w(TAG, "Radio stream error what=" + what + ", extra=" + extra);
-                handleStreamError(st);
+                Log.w(TAG, "Radio stream error what=" + what + ", extra=" + extra + " for " + st.id);
+                if (userWantsPlaying) {
+                    status = "connecting";
+                    sCurrentStatus = status;
+                    updateSessionAndNotification(true);
+                    notifyWebViewState();
+                    scheduleAutoReconnect(st, 1800);
+                }
                 return true;
             });
             mediaPlayer.prepareAsync();
         } catch (Exception e) {
             Log.e(TAG, "Failed preparing radio stream", e);
-            handleStreamError(st);
+            scheduleAutoReconnect(st, 1800);
         }
-    }
-
-    private void handleStreamError(Station st) {
-        if (!usedFallback && st.fallbackUrl != null) {
-            startStation(currentIndex, true);
-            return;
-        }
-        releasePlayerOnly();
-        status = "error";
-        sCurrentStatus = status;
-        updateSessionAndNotification(false);
-        notifyWebViewState();
     }
 
     private void pauseKeepNotification() {
-        // Release stream completely so resuming ALWAYS reloads fresh LIVE audio
+        userWantsPlaying = false;
+        cancelPendingReconnect();
         releasePlayerOnly();
         abandonAudioFocus();
-        releaseWakeLock();
+        releaseLocks();
         status = "idle";
         sCurrentStatus = status;
         sIsRunning = true;
@@ -356,9 +418,11 @@ public class QuranRadioService extends Service {
     }
 
     private void stopAndDismiss() {
+        userWantsPlaying = false;
+        cancelPendingReconnect();
         releasePlayerOnly();
         abandonAudioFocus();
-        releaseWakeLock();
+        releaseLocks();
         status = "idle";
         sCurrentStatus = "idle";
         sIsRunning = false;
@@ -508,6 +572,28 @@ public class QuranRadioService extends Service {
         try {
             AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
             if (am == null) return;
+            AudioManager.OnAudioFocusChangeListener listener = focusChange -> {
+                if (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
+                    if (mediaPlayer != null) {
+                        try {
+                            mediaPlayer.setVolume(0.25f, 0.25f);
+                        } catch (Exception ignored) {
+                        }
+                    }
+                } else if (focusChange == AudioManager.AUDIOFOCUS_GAIN) {
+                    if (mediaPlayer != null) {
+                        try {
+                            mediaPlayer.setVolume(1.0f, 1.0f);
+                            if (userWantsPlaying && !mediaPlayer.isPlaying()) {
+                                mediaPlayer.start();
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    }
+                } else if (focusChange == AudioManager.AUDIOFOCUS_LOSS) {
+                    pauseKeepNotification();
+                }
+            };
             AudioAttributes attrs = new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
@@ -515,15 +601,11 @@ public class QuranRadioService extends Service {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                     .setAudioAttributes(attrs)
-                    .setOnAudioFocusChangeListener(focusChange -> {
-                        if (focusChange == AudioManager.AUDIOFOCUS_LOSS) {
-                            pauseKeepNotification();
-                        }
-                    })
+                    .setOnAudioFocusChangeListener(listener)
                     .build();
                 am.requestAudioFocus(focusRequest);
             } else {
-                am.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
+                am.requestAudioFocus(listener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
             }
         } catch (Exception ignored) {
         }
@@ -540,22 +622,41 @@ public class QuranRadioService extends Service {
         }
     }
 
-    private void acquireWakeLock() {
+    @SuppressWarnings("deprecation")
+    private void acquireLocks() {
         try {
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
             if (pm != null && (wakeLock == null || !wakeLock.isHeld())) {
                 wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "islamnow:quranRadioWake");
                 wakeLock.setReferenceCounted(false);
-                wakeLock.acquire(4 * 60 * 60 * 1000L);
+                wakeLock.acquire(8 * 60 * 60 * 1000L);
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wm != null && (wifiLock == null || !wifiLock.isHeld())) {
+                int mode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                    ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                    : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
+                wifiLock = wm.createWifiLock(mode, "islamnow:quranRadioWifi");
+                wifiLock.setReferenceCounted(false);
+                wifiLock.acquire();
             }
         } catch (Exception ignored) {
         }
     }
 
-    private void releaseWakeLock() {
+    private void releaseLocks() {
         if (wakeLock != null && wakeLock.isHeld()) {
             try {
                 wakeLock.release();
+            } catch (Exception ignored) {
+            }
+        }
+        if (wifiLock != null && wifiLock.isHeld()) {
+            try {
+                wifiLock.release();
             } catch (Exception ignored) {
             }
         }
@@ -577,9 +678,11 @@ public class QuranRadioService extends Service {
 
     @Override
     public void onDestroy() {
+        userWantsPlaying = false;
+        cancelPendingReconnect();
         releasePlayerOnly();
         abandonAudioFocus();
-        releaseWakeLock();
+        releaseLocks();
         sIsRunning = false;
         sCurrentStatus = "idle";
         if (mediaSession != null) {

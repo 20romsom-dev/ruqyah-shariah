@@ -64,25 +64,32 @@ public class MainActivity extends BridgeActivity {
                     Context.MODE_PRIVATE
                 );
                 boolean stopOnVol = prefs.getBoolean(WorshipScheduleStore.KEY_STOP_ON_VOLUME, true);
-                if (stopOnVol) {
-                    // 1. Stop any background/foreground Adhan, Iqamah, or Alarm service audio
+                if (stopOnVol && AdhanPlaybackService.isAdhanOrIqamahPlaying) {
+                    // Only stop Adhan/Iqamah — let Volume Up/Down work normally for Radio, Mushaf, Videos, etc.!
                     try {
                         Intent stopSvc = new Intent(this, AdhanPlaybackService.class);
                         stopSvc.setAction(AdhanPlaybackService.ACTION_STOP_AUDIO);
                         startService(stopSvc);
                     } catch (Exception ignored) {
                     }
-                    // 2. Stop Native Android TextToSpeech if currently speaking
-                    RuqyahWorshipPlugin.stopStaticNativeTts();
-                    // 3. Dispatch instant global stop event to WebView (stops Mushaf, Adhkar Cinema, Ghareeb Mosuli, Ruqyah TTS, Adhan/Iqamah overlay)
                     if (this.bridge != null && this.bridge.getWebView() != null) {
                         this.bridge.getWebView().post(() ->
                             this.bridge.getWebView().evaluateJavascript(
-                                "window.dispatchEvent(new CustomEvent('ruqyah-stop-all-audio'));",
+                                "window.dispatchEvent(new CustomEvent('ruqyah-stop-adhan-only'));",
                                 null
                             )
                         );
                     }
+                    return true;
+                }
+                // Even if Adhan is playing inside WebView overlay only (e.g. manual test), let WebView check ONLY Adhan
+                if (stopOnVol && this.bridge != null && this.bridge.getWebView() != null) {
+                    this.bridge.getWebView().post(() ->
+                        this.bridge.getWebView().evaluateJavascript(
+                            "window.dispatchEvent(new CustomEvent('ruqyah-stop-adhan-only'));",
+                            null
+                        )
+                    );
                 }
             }
         }
