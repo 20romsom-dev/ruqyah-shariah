@@ -815,22 +815,22 @@ public class RuqyahWorshipPlugin extends Plugin implements SensorEventListener {
         Context ctx = getContext();
         JSObject ret = new JSObject();
         if (ctx == null) {
-            ret.put("versionName", "11.0.0");
-            ret.put("versionCode", 21);
+            ret.put("versionName", "11.1.0");
+            ret.put("versionCode", 22);
             call.resolve(ret);
             return;
         }
         try {
             PackageInfo pi = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
-            ret.put("versionName", pi.versionName != null ? pi.versionName : "11.0.0");
+            ret.put("versionName", pi.versionName != null ? pi.versionName : "11.1.0");
             long vCode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                 ? pi.getLongVersionCode()
                 : pi.versionCode;
             ret.put("versionCode", vCode);
             ret.put("packageName", ctx.getPackageName());
         } catch (Exception e) {
-            ret.put("versionName", "11.0.0");
-            ret.put("versionCode", 21);
+            ret.put("versionName", "11.1.0");
+            ret.put("versionCode", 22);
         }
         call.resolve(ret);
     }
