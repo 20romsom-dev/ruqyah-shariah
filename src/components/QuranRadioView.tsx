@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React from 'react';
 import {
   ChevronRight,
   Play,
@@ -9,77 +9,14 @@ import {
   RefreshCw,
   Sparkles,
   Wifi,
+  SkipBack,
+  SkipForward,
 } from 'lucide-react';
-
-interface QuranRadioStation {
-  id: string;
-  name: string;
-  location: string;
-  badge: string;
-  url: string;
-  fallbackUrl?: string;
-}
-
-const RADIO_STATIONS: QuranRadioStation[] = [
-  {
-    id: 'cairo',
-    name: 'إذاعة القرآن الكريم من القاهرة',
-    location: 'جمهورية مصر العربية • البث المباشر الرسمي',
-    badge: 'الأشهر • مباشر',
-    url: 'https://stream.radiojar.com/8s5u5tpdtwzuv',
-    fallbackUrl: 'https://qurango.net/radio/tarateel',
-  },
-  {
-    id: 'makkah',
-    name: 'إذاعة القرآن الكريم من مكة المكرمة',
-    location: 'المملكة العربية السعودية • بث مباشر',
-    badge: 'الحرم المكي',
-    url: 'https://stream.radiojar.com/0tpy1h0kxtzuv',
-    fallbackUrl: 'https://qurango.net/radio/tarateel',
-  },
-  {
-    id: 'alafasy',
-    name: 'إذاعة الشيخ مشاري راشد العفاسي',
-    location: 'تلاوات خاشعة على مدار الساعة',
-    badge: 'العفاسي',
-    url: 'https://qurango.net/radio/mishary_alafasi',
-  },
-  {
-    id: 'abdulbasit',
-    name: 'إذاعة الشيخ عبد الباسط عبد الصمد',
-    location: 'المصحف المجوّد • مدرسة التلاوة المصرية',
-    badge: 'مجوّد',
-    url: 'https://qurango.net/radio/abdulbasit_abdulsamad_mojawwad',
-  },
-  {
-    id: 'albanna',
-    name: 'إذاعة الشيخ محمود علي البنا',
-    location: 'تلاوات مجوّدة نادرة وخشوع',
-    badge: 'مجوّد',
-    url: 'https://qurango.net/radio/mahmoud_ali__albanna_mojawwad',
-  },
-  {
-    id: 'tarateel',
-    name: 'إذاعة التراتيل الخاشعة المختارة',
-    location: 'نخبة قراء العالم الإسلامي',
-    badge: 'تراتيل',
-    url: 'https://qurango.net/radio/tarateel',
-  },
-  {
-    id: 'sakeenah',
-    name: 'إذاعة آيات السكينة والطمأنينة',
-    location: 'للهدوء والانشراح وتدبر الآيات',
-    badge: 'سكينة',
-    url: 'https://qurango.net/radio/sakeenah',
-  },
-  {
-    id: 'tafseer',
-    name: 'إذاعة تفسير القرآن الكريم',
-    location: 'شرح وتفسير الآيات الكريمة على مدار اليوم',
-    badge: 'تفسير',
-    url: 'https://qurango.net/radio/tafseer',
-  },
-];
+import {
+  QURAN_RADIO_STATIONS,
+  quranRadioController,
+  useQuranRadio,
+} from '../utils/quranRadioController';
 
 interface QuranRadioViewProps {
   onBack: () => void;
@@ -87,137 +24,13 @@ interface QuranRadioViewProps {
 
 const EQ_BARS = Array.from({ length: 24 }, (_, i) => ({
   id: i,
-  delay: `${((i * 73) % 700)}ms`,
+  delay: `${(i * 73) % 700}ms`,
   duration: `${520 + ((i * 91) % 520)}ms`,
   minH: 18 + (i % 4) * 8,
 }));
 
 export const QuranRadioView: React.FC<QuranRadioViewProps> = ({ onBack }) => {
-  const [selectedStation, setSelectedStation] = useState<QuranRadioStation>(RADIO_STATIONS[0]);
-  const [status, setStatus] = useState<'idle' | 'connecting' | 'playing' | 'error'>('idle');
-  const [muted, setMuted] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string>('');
-  const [liveSessionCount, setLiveSessionCount] = useState(0);
-
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const usedFallbackRef = useRef(false);
-
-  const stopLiveStream = useCallback(() => {
-    const a = audioRef.current;
-    if (a) {
-      try {
-        a.pause();
-        // Fully clear src and call load() so next Play always reconnects fresh to LIVE edge
-        a.removeAttribute('src');
-        a.src = '';
-        a.load();
-      } catch {
-        // ignore
-      }
-    }
-    setStatus('idle');
-    setErrorMsg('');
-  }, []);
-
-  const buildLiveUrl = (rawUrl: string) => {
-    const sep = rawUrl.includes('?') ? '&' : '?';
-    return `${rawUrl}${sep}live=${Date.now()}`;
-  };
-
-  const startLiveStream = useCallback(
-    (station: QuranRadioStation, useFallback = false) => {
-      // Stop any other active audio in the app first
-      window.dispatchEvent(new CustomEvent('ruqyah-stop-all-audio', { detail: { source: 'quran-radio' } }));
-
-      let a = audioRef.current;
-      if (!a) {
-        a = new Audio();
-        a.preload = 'none';
-        audioRef.current = a;
-      }
-
-      try {
-        a.pause();
-        a.removeAttribute('src');
-        a.src = '';
-        a.load();
-      } catch {
-        // ignore
-      }
-
-      usedFallbackRef.current = useFallback;
-      const targetUrl = useFallback && station.fallbackUrl ? station.fallbackUrl : station.url;
-      setStatus('connecting');
-      setErrorMsg('');
-      setLiveSessionCount((c) => c + 1);
-
-      a.muted = muted;
-      a.src = buildLiveUrl(targetUrl);
-      a.load();
-
-      a.onplaying = () => {
-        setStatus('playing');
-        setErrorMsg('');
-      };
-      a.onwaiting = () => {
-        setStatus((prev) => (prev === 'idle' ? 'idle' : 'connecting'));
-      };
-      a.onerror = () => {
-        if (!usedFallbackRef.current && station.fallbackUrl) {
-          startLiveStream(station, true);
-          return;
-        }
-        setStatus('error');
-        setErrorMsg('تعذر الاتصال بالبث المباشر الآن — تأكد من اتصال الإنترنت ثم اضغط تشغيل لإعادة التحميل.');
-      };
-
-      a.play().catch(() => {
-        if (!usedFallbackRef.current && station.fallbackUrl) {
-          startLiveStream(station, true);
-          return;
-        }
-        setStatus('error');
-        setErrorMsg('اضغط زر «تشغيل البث المباشر» مرة أخرى لبدء الاتصال بالراديو.');
-      });
-    },
-    [muted]
-  );
-
-  const handleTogglePlay = () => {
-    if (status === 'playing' || status === 'connecting') {
-      stopLiveStream();
-    } else {
-      startLiveStream(selectedStation, false);
-    }
-  };
-
-  const handleSelectStation = (station: QuranRadioStation) => {
-    setSelectedStation(station);
-    startLiveStream(station, false);
-  };
-
-  const handleToggleMute = () => {
-    setMuted((prev) => {
-      const next = !prev;
-      if (audioRef.current) {
-        audioRef.current.muted = next;
-      }
-      return next;
-    });
-  };
-
-  useEffect(() => {
-    const onStopAll = (ev: Event) => {
-      const detail = (ev as CustomEvent)?.detail;
-      if (detail?.source === 'quran-radio') return;
-      stopLiveStream();
-    };
-    window.addEventListener('ruqyah-stop-all-audio', onStopAll);
-    return () => {
-      window.removeEventListener('ruqyah-stop-all-audio', onStopAll);
-      stopLiveStream();
-    };
-  }, [stopLiveStream]);
+  const { station: selectedStation, status, muted, errorMsg, liveSessionCount } = useQuranRadio();
 
   const isPlaying = status === 'playing';
   const isConnecting = status === 'connecting';
@@ -239,7 +52,7 @@ export const QuranRadioView: React.FC<QuranRadioViewProps> = ({ onBack }) => {
         <button
           type="button"
           className={`qradio-mute-btn ${muted ? 'is-muted' : ''}`}
-          onClick={handleToggleMute}
+          onClick={() => quranRadioController.toggleMute()}
           aria-label={muted ? 'إلغاء كتم الصوت' : 'كتم الصوت'}
           title={muted ? 'إلغاء كتم الصوت' : 'كتم الصوت'}
         >
@@ -249,12 +62,16 @@ export const QuranRadioView: React.FC<QuranRadioViewProps> = ({ onBack }) => {
 
       <div className="qradio-scroll-body">
         {/* Hero Animated Live Stage */}
-        <section className={`qradio-hero-stage ${isPlaying ? 'is-live-playing' : ''} ${isConnecting ? 'is-connecting' : ''}`}>
+        <section
+          className={`qradio-hero-stage ${isPlaying ? 'is-live-playing' : ''} ${
+            isConnecting ? 'is-connecting' : ''
+          }`}
+        >
           <div className="qradio-live-pill">
             <span className={`qradio-live-dot ${isPlaying ? 'is-pulsing' : ''}`} />
             <span>
               {isPlaying
-                ? 'بث مباشر الآن • LIVE'
+                ? 'بث مباشر الآن • LIVE (يعمل في الخلفية وشاشة القفل)'
                 : isConnecting
                 ? 'جاري الاتصال بالبث المباشر...'
                 : 'جاهز للبث المباشر'}
@@ -300,13 +117,23 @@ export const QuranRadioView: React.FC<QuranRadioViewProps> = ({ onBack }) => {
             ))}
           </div>
 
-          {/* Main Live Play / Stop Controls */}
+          {/* Spotify-style Transport Controls: Prev | Play/Stop | Next + Reload */}
           <div className="qradio-controls-row">
+            <button
+              type="button"
+              className="qradio-skip-btn"
+              onClick={() => quranRadioController.prev()}
+              aria-label="الإذاعة السابقة"
+              title="الإذاعة السابقة"
+            >
+              <SkipForward size={20} />
+            </button>
+
             <button
               type="button"
               id="qradio-main-toggle-btn"
               className={`qradio-main-btn ${isPlaying || isConnecting ? 'is-stop' : 'is-play'}`}
-              onClick={handleTogglePlay}
+              onClick={() => quranRadioController.togglePlay()}
             >
               {isPlaying || isConnecting ? (
                 <>
@@ -323,17 +150,30 @@ export const QuranRadioView: React.FC<QuranRadioViewProps> = ({ onBack }) => {
 
             <button
               type="button"
+              className="qradio-skip-btn"
+              onClick={() => quranRadioController.next()}
+              aria-label="الإذاعة التالية"
+              title="الإذاعة التالية"
+            >
+              <SkipBack size={20} />
+            </button>
+          </div>
+
+          <div style={{ marginTop: 10 }}>
+            <button
+              type="button"
               className="qradio-reload-btn"
-              onClick={() => startLiveStream(selectedStation, false)}
+              onClick={() => quranRadioController.play(selectedStation.id, false)}
               title="إعادة تحميل البث المباشر الآن"
             >
-              <RefreshCw size={18} className={isConnecting ? 'qradio-spin' : ''} />
-              <span>تحديث اللايف</span>
+              <RefreshCw size={16} className={isConnecting ? 'qradio-spin' : ''} />
+              <span>تحديث اللايف الآن</span>
             </button>
           </div>
 
           <p className="qradio-live-hint">
-            عند إيقاف الراديو ثم تشغيله مرة أخرى يتم إعادة تحميل البث مباشرةً على اللحظة الحالية (لايف){liveSessionCount > 0 ? ` • اتصال #${liveSessionCount}` : ''}.
+            يستمر البث أثناء تصفحك للتطبيق وخارج التطبيق وعلى شاشة القفل (مثل Spotify و Deezer) مع أزرار تقليب القنوات والتشغيل والإيقاف
+            {liveSessionCount > 0 ? ` • اتصال #${liveSessionCount}` : ''}.
           </p>
 
           {errorMsg && <div className="qradio-error-banner">{errorMsg}</div>}
@@ -343,18 +183,18 @@ export const QuranRadioView: React.FC<QuranRadioViewProps> = ({ onBack }) => {
         <section className="qradio-stations-section">
           <div className="qradio-section-head">
             <h2>قنوات إذاعة القرآن الكريم المباشرة</h2>
-            <span>{RADIO_STATIONS.length} إذاعات</span>
+            <span>{QURAN_RADIO_STATIONS.length} إذاعات</span>
           </div>
 
           <div className="qradio-stations-grid">
-            {RADIO_STATIONS.map((st) => {
+            {QURAN_RADIO_STATIONS.map((st) => {
               const active = st.id === selectedStation.id;
               return (
                 <button
                   key={st.id}
                   type="button"
                   className={`qradio-station-card ${active ? 'is-selected' : ''}`}
-                  onClick={() => handleSelectStation(st)}
+                  onClick={() => quranRadioController.play(st.id, false)}
                 >
                   <div className="qradio-st-icon">
                     <Radio size={18} />

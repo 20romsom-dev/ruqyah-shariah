@@ -29,6 +29,8 @@ import type { SalawatReminderSettings } from '../utils/salawatEngine';
 import type { AdvancedWorshipSettings } from '../utils/advancedWorshipEngine';
 import type { WorshipSettingsSectionId } from './WorshipSettingsModal';
 import type { AdhkarCinemaKind } from '../data/adhkarCinemaData';
+import { KIDS_TAFSIR_CHAPTERS } from '../data/kidsTafsirData';
+import { RadioMiniPlayerBar } from './RadioMiniPlayerBar';
 import { soundEngine } from '../utils/soundEngine';
 
 interface MainDashboardViewProps {
@@ -460,6 +462,9 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
             ))}
           </div>
 
+          {/* Live Spotify/Deezer-style Persistent Radio Bar right on the Dashboard */}
+          <RadioMiniPlayerBar variant="dashboard" onOpenFullRadio={onOpenQuranRadio} />
+
           {/* Featured Interactive Spotlight: Kids Tafsir Video Book & Live Quran Radio */}
           <div className="islam-now-featured-grid">
             <button
@@ -476,7 +481,7 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
               </div>
               <div className="feature-card-copy">
                 <span className="feature-card-pill">
-                  <Sparkles size={12} /> قناة إسلاميات الأطفال • ١٥ فيديو مدمج
+                  <Sparkles size={12} /> قناة إسلاميات الأطفال • {KIDS_TAFSIR_CHAPTERS.length} فيديو مدمج
                 </span>
                 <h3>كتاب تفسير جزء عمّ للأطفال</h3>
                 <p>كتاب تفاعلي بتقليب الصفحات وموشن جرافيك — كل صفحة تضم فيديو تفسير السورة ودرسها المبسط.</p>

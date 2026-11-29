@@ -103,6 +103,12 @@ export interface RuqyahWorshipNativePlugin {
   getNativeTtsStatus(): Promise<{ ready: boolean; speaking: boolean; progressFrac: number }>;
   getAppVersionInfo(): Promise<{ versionName: string; versionCode: number; packageName?: string }>;
   downloadAndInstallApk(options: { apkUrl: string }): Promise<{ started?: boolean; needsInstallPermission?: boolean }>;
+  radioPlay(options: { stationId: string }): Promise<{ ok: boolean }>;
+  radioPause(): Promise<{ ok: boolean }>;
+  radioStop(): Promise<{ ok: boolean }>;
+  radioNext(): Promise<{ ok: boolean }>;
+  radioPrev(): Promise<{ ok: boolean }>;
+  radioGetState(): Promise<{ stationId: string; status: string; isRunning: boolean }>;
 }
 
 const NativePlugin = registerPlugin<RuqyahWorshipNativePlugin>('RuqyahWorship');
@@ -364,5 +370,41 @@ export const RuqyahWorshipBridge = {
       return { started: true };
     }
     return NativePlugin.downloadAndInstallApk({ apkUrl });
+  },
+
+  async radioPlay(stationId: string): Promise<void> {
+    if (!Capacitor.isNativePlatform()) return;
+    await NativePlugin.radioPlay({ stationId });
+  },
+
+  async radioPause(): Promise<void> {
+    if (!Capacitor.isNativePlatform()) return;
+    await NativePlugin.radioPause();
+  },
+
+  async radioStop(): Promise<void> {
+    if (!Capacitor.isNativePlatform()) return;
+    await NativePlugin.radioStop();
+  },
+
+  async radioNext(): Promise<void> {
+    if (!Capacitor.isNativePlatform()) return;
+    await NativePlugin.radioNext();
+  },
+
+  async radioPrev(): Promise<void> {
+    if (!Capacitor.isNativePlatform()) return;
+    await NativePlugin.radioPrev();
+  },
+
+  async radioGetState(): Promise<{ stationId: string; status: string; isRunning: boolean }> {
+    if (!Capacitor.isNativePlatform()) {
+      return { stationId: 'cairo', status: 'idle', isRunning: false };
+    }
+    try {
+      return await NativePlugin.radioGetState();
+    } catch {
+      return { stationId: 'cairo', status: 'idle', isRunning: false };
+    }
   },
 };

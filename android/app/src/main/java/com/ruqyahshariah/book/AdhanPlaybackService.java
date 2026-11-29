@@ -145,6 +145,10 @@ public class AdhanPlaybackService extends Service {
             return START_NOT_STICKY;
         }
 
+        if ("adhan".equals(mode) || "iqamah".equals(mode)) {
+            QuranRadioService.stopIfPlaying(this);
+        }
+
         stopMediaPlayerOnly();
         acquireWakeLock();
 
@@ -445,14 +449,16 @@ public class AdhanPlaybackService extends Service {
             @Override
             public void onReceive(Context context, Intent intent) {
                 if (!isStopOnVolumeEnabled() || intent == null) return;
-                if (System.currentTimeMillis() - playbackStartedWallMs < 1500) return;
+                if (System.currentTimeMillis() - playbackStartedWallMs < 1200) return;
                 int streamType = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1);
-                int newVol = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_VALUE", -1);
-                int prevVol = intent.getIntExtra("android.media.EXTRA_PREV_VOLUME_STREAM_VALUE", -1);
                 if (
-                    (streamType == AudioManager.STREAM_ALARM || streamType == AudioManager.STREAM_MUSIC) &&
-                    newVol != prevVol
+                    streamType == AudioManager.STREAM_ALARM ||
+                    streamType == AudioManager.STREAM_MUSIC ||
+                    streamType == AudioManager.STREAM_RING ||
+                    streamType == AudioManager.STREAM_NOTIFICATION ||
+                    streamType == -1
                 ) {
+                    Log.i(TAG, "Hardware volume button pressed (stream=" + streamType + ") — stopping Adhan/Audio immediately");
                     stopCurrentAudioAndService();
                 }
             }
@@ -460,7 +466,7 @@ public class AdhanPlaybackService extends Service {
         try {
             IntentFilter filter = new IntentFilter("android.media.VOLUME_CHANGED_ACTION");
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                registerReceiver(volumeBroadcastReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+                registerReceiver(volumeBroadcastReceiver, filter, Context.RECEIVER_EXPORTED);
             } else {
                 registerReceiver(volumeBroadcastReceiver, filter);
             }

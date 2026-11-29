@@ -42,6 +42,15 @@ public class MainActivity extends BridgeActivity {
                     )
                 );
             }
+        } else if (intent != null && intent.getBooleanExtra("openQuranRadio", false)) {
+            if (this.bridge != null && this.bridge.getWebView() != null) {
+                this.bridge.getWebView().post(() ->
+                    this.bridge.getWebView().evaluateJavascript(
+                        "window.dispatchEvent(new CustomEvent('islamnow-open-quran-radio'));",
+                        null
+                    )
+                );
+            }
         }
     }
 
@@ -85,18 +94,15 @@ public class MainActivity extends BridgeActivity {
         boolean isAdhanWake = i != null && i.getBooleanExtra("launchedFromNotification", false);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true);
-            if (isAdhanWake) {
-                setTurnScreenOn(true);
-                KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
-                if (km != null) {
-                    km.requestDismissKeyguard(this, null);
-                }
-            }
+            setTurnScreenOn(true);
         } else {
             getWindow().addFlags(
                 WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED |
                 WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
             );
+        }
+        if (isAdhanWake) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
     }
 }

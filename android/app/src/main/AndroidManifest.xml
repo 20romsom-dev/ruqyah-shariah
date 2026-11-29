@@ -36,6 +36,14 @@
             android:stopWithTask="false"
             android:foregroundServiceType="mediaPlayback" />
 
+        <!-- Spotify/Deezer-style Foreground Service for Live Holy Quran Radio (Lock Screen & Notification Controls) -->
+        <service
+            android:name=".QuranRadioService"
+            android:enabled="true"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="mediaPlayback" />
+
         <!-- Exact Alarm Trigger Receiver -->
         <receiver
             android:name=".WorshipAlarmReceiver"

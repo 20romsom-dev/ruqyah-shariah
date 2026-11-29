@@ -132,6 +132,7 @@ public class RuqyahWorshipPlugin extends Plugin implements SensorEventListener {
     @Override
     public void load() {
         super.load();
+        sActivePluginInstance = this;
         Context ctx = getContext();
         if (ctx != null) {
             sensorManager = (SensorManager) ctx.getSystemService(Context.SENSOR_SERVICE);
@@ -916,8 +917,97 @@ public class RuqyahWorshipPlugin extends Plugin implements SensorEventListener {
         }).start();
     }
 
+    private static volatile RuqyahWorshipPlugin sActivePluginInstance = null;
+
+    public static void dispatchRadioStateToWebView(String stationId, String status) {
+        RuqyahWorshipPlugin inst = sActivePluginInstance;
+        if (inst == null || inst.getBridge() == null || inst.getBridge().getWebView() == null) return;
+        String safeId = stationId != null ? stationId.replace("'", "") : "cairo";
+        String safeStatus = status != null ? status.replace("'", "") : "idle";
+        String js =
+            "window.dispatchEvent(new CustomEvent('islamnow-radio-state', { detail: { stationId: '" +
+            safeId +
+            "', status: '" +
+            safeStatus +
+            "' } }));";
+        inst.getBridge().getWebView().post(() -> inst.getBridge().getWebView().evaluateJavascript(js, null));
+    }
+
+    private void sendRadioServiceAction(String action, String stationId) {
+        Context ctx = getContext();
+        if (ctx == null) return;
+        Intent svc = new Intent(ctx, QuranRadioService.class);
+        svc.setAction(action);
+        if (stationId != null && !stationId.isEmpty()) {
+            svc.putExtra("stationId", stationId);
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !QuranRadioService.ACTION_STOP.equals(action)) {
+                ctx.startForegroundService(svc);
+            } else {
+                ctx.startService(svc);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    @PluginMethod
+    public void radioPlay(PluginCall call) {
+        String stationId = call.getString("stationId", "cairo");
+        sendRadioServiceAction(QuranRadioService.ACTION_PLAY, stationId);
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void radioPause(PluginCall call) {
+        sendRadioServiceAction(QuranRadioService.ACTION_PAUSE, null);
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void radioStop(PluginCall call) {
+        sendRadioServiceAction(QuranRadioService.ACTION_STOP, null);
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void radioNext(PluginCall call) {
+        sendRadioServiceAction(QuranRadioService.ACTION_NEXT, null);
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void radioPrev(PluginCall call) {
+        sendRadioServiceAction(QuranRadioService.ACTION_PREV, null);
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void radioGetState(PluginCall call) {
+        int idx = QuranRadioService.sCurrentIndex;
+        if (idx < 0 || idx >= QuranRadioService.STATIONS.length) idx = 0;
+        JSObject ret = new JSObject();
+        ret.put("stationId", QuranRadioService.STATIONS[idx].id);
+        ret.put("status", QuranRadioService.sCurrentStatus);
+        ret.put("isRunning", QuranRadioService.sIsRunning);
+        call.resolve(ret);
+    }
+
     @Override
     protected void handleOnDestroy() {
+        if (sActivePluginInstance == this) {
+            sActivePluginInstance = null;
+        }
         if (nativeTts != null) {
             try {
                 nativeTts.stop();

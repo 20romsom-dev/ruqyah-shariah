@@ -39,6 +39,7 @@ import { TasbihView } from './components/TasbihView';
 import { PrayerCalendarView } from './components/PrayerCalendarView';
 import { NearbyMosquesView } from './components/NearbyMosquesView';
 import { QuranRadioView } from './components/QuranRadioView';
+import { RadioMiniPlayerBar } from './components/RadioMiniPlayerBar';
 import { KidsTafsirBookView } from './components/KidsTafsirBookView';
 import {
   WorshipSettingsModal,
@@ -540,8 +541,15 @@ export function App() {
       e.preventDefault();
       setInstallPrompt(e as BeforeInstallPromptEvent);
     };
+    const openRadioHandler = () => {
+      setAppPhase('quran_radio');
+    };
     window.addEventListener('beforeinstallprompt', handler);
-    return () => window.removeEventListener('beforeinstallprompt', handler);
+    window.addEventListener('islamnow-open-quran-radio', openRadioHandler);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handler);
+      window.removeEventListener('islamnow-open-quran-radio', openRadioHandler);
+    };
   }, []);
 
   const autoIsTwoPage = viewport.w >= viewport.h * 1.12 && viewport.w >= 560;
@@ -1266,6 +1274,14 @@ export function App() {
             onResetAllCounters={handleResetAllCounters}
           />
         </>
+      )}
+
+      {/* 3B. Persistent Floating Spotify-Style Radio Mini-Player across all screens while live */}
+      {appPhase !== 'preload' && appPhase !== 'home' && appPhase !== 'quran_radio' && (
+        <RadioMiniPlayerBar
+          variant="floating"
+          onOpenFullRadio={() => setAppPhase('quran_radio')}
+        />
       )}
 
       {/* 4. Persistent Main Navigation Bar */}
