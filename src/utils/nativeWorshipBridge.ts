@@ -109,6 +109,7 @@ export interface RuqyahWorshipNativePlugin {
   radioNext(): Promise<{ ok: boolean }>;
   radioPrev(): Promise<{ ok: boolean }>;
   radioGetState(): Promise<{ stationId: string; status: string; isRunning: boolean }>;
+  setFlipToSilenceEnabled(options: { enabled: boolean }): Promise<{ enabled: boolean }>;
 }
 
 const NativePlugin = registerPlugin<RuqyahWorshipNativePlugin>('RuqyahWorship');
@@ -122,6 +123,15 @@ export const RuqyahWorshipBridge = {
     if (!Capacitor.isNativePlatform()) return;
     try {
       await NativePlugin.setVolumeKeyStopEnabled({ enabled });
+    } catch {
+      // ignore
+    }
+  },
+
+  async setFlipToSilenceEnabled(enabled: boolean): Promise<void> {
+    if (!Capacitor.isNativePlatform()) return;
+    try {
+      await NativePlugin.setFlipToSilenceEnabled({ enabled });
     } catch {
       // ignore
     }
@@ -353,12 +363,12 @@ export const RuqyahWorshipBridge = {
 
   async getAppVersionInfo(): Promise<{ versionName: string; versionCode: number }> {
     if (!Capacitor.isNativePlatform()) {
-      return { versionName: '11.2.0', versionCode: 23 };
+      return { versionName: '11.3.0', versionCode: 24 };
     }
     try {
       return await NativePlugin.getAppVersionInfo();
     } catch {
-      return { versionName: '11.2.0', versionCode: 23 };
+      return { versionName: '11.3.0', versionCode: 24 };
     }
   },
 

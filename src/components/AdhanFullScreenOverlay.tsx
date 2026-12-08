@@ -49,7 +49,7 @@ export const AdhanFullScreenOverlay: React.FC<AdhanFullScreenOverlayProps> = ({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [elapsedSec, setElapsedSec] = useState<number>(0);
 
-  // Listen for hardware Volume Up / Volume Down global stop event
+  // Listen for hardware Volume Up / Down, Flip-to-Silence, or Native Adhan completion
   useEffect(() => {
     const onStopAll = () => {
       if (audioRef.current) {
@@ -60,28 +60,53 @@ export const AdhanFullScreenOverlay: React.FC<AdhanFullScreenOverlayProps> = ({
       RuqyahWorshipBridge.clearLaunchTrigger().catch(() => {});
       onDismiss();
     };
+    const onNativeCompleted = () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      RuqyahWorshipBridge.clearLaunchTrigger().catch(() => {});
+      onDismiss();
+    };
     window.addEventListener('ruqyah-stop-all-audio', onStopAll);
-    return () => window.removeEventListener('ruqyah-stop-all-audio', onStopAll);
+    window.addEventListener('ruqyah-stop-adhan-only', onStopAll);
+    window.addEventListener('ruqyah-adhan-completed', onNativeCompleted);
+    return () => {
+      window.removeEventListener('ruqyah-stop-all-audio', onStopAll);
+      window.removeEventListener('ruqyah-stop-adhan-only', onStopAll);
+      window.removeEventListener('ruqyah-adhan-completed', onNativeCompleted);
+    };
   }, [onDismiss]);
 
   useEffect(() => {
-    let rafId = 0;
+    let timerId = 0;
+    let dismissTimerId = 0;
     let cancelled = false;
     const baseStartMs = session.startedAtMs || Date.now();
 
+    const finishAndAutoClose = () => {
+      if (cancelled) return;
+      setElapsedSec(totalDurSec);
+      if (timerId) window.clearInterval(timerId);
+      RuqyahWorshipBridge.clearLaunchTrigger().catch(() => {});
+      dismissTimerId = window.setTimeout(() => {
+        if (!cancelled) onDismiss();
+      }, 1200);
+    };
+
     if (session.nativeAudioAlreadyPlaying) {
-      const tickNative = () => {
+      timerId = window.setInterval(() => {
         if (cancelled) return;
         const sec = Math.max(0, (Date.now() - baseStartMs) / 1000);
         setElapsedSec(Math.min(sec, totalDurSec));
-        if (sec < totalDurSec + 1) {
-          rafId = requestAnimationFrame(tickNative);
+        if (sec >= totalDurSec + 1.5) {
+          finishAndAutoClose();
         }
-      };
-      rafId = requestAnimationFrame(tickNative);
+      }, 250);
       return () => {
         cancelled = true;
-        cancelAnimationFrame(rafId);
+        if (timerId) window.clearInterval(timerId);
+        if (dismissTimerId) window.clearTimeout(dismissTimerId);
       };
     }
 
@@ -94,32 +119,26 @@ export const AdhanFullScreenOverlay: React.FC<AdhanFullScreenOverlayProps> = ({
       a.volume = 1.0;
       audioRef.current = a;
 
-      const loop = () => {
-        if (cancelled) return;
-        if (audioRef.current) {
-          setElapsedSec(audioRef.current.currentTime);
-        }
-        rafId = requestAnimationFrame(loop);
-      };
-
       a.onplaying = () => {
-        rafId = requestAnimationFrame(loop);
+        if (timerId) window.clearInterval(timerId);
+        timerId = window.setInterval(() => {
+          if (cancelled || !audioRef.current) return;
+          setElapsedSec(audioRef.current.currentTime);
+        }, 250);
       };
       a.onended = () => {
-        if (!cancelled) {
-          setElapsedSec(totalDurSec);
-          cancelAnimationFrame(rafId);
-        }
+        finishAndAutoClose();
       };
       a.play().catch(() => {
         const t0 = performance.now();
-        const tick = () => {
+        timerId = window.setInterval(() => {
           if (cancelled) return;
           const s = (performance.now() - t0) / 1000;
-          setElapsedSec(s);
-          if (s < totalDurSec) rafId = requestAnimationFrame(tick);
-        };
-        rafId = requestAnimationFrame(tick);
+          setElapsedSec(Math.min(s, totalDurSec));
+          if (s >= totalDurSec) {
+            finishAndAutoClose();
+          }
+        }, 250);
       });
     };
 
@@ -127,7 +146,8 @@ export const AdhanFullScreenOverlay: React.FC<AdhanFullScreenOverlayProps> = ({
 
     return () => {
       cancelled = true;
-      cancelAnimationFrame(rafId);
+      if (timerId) window.clearInterval(timerId);
+      if (dismissTimerId) window.clearTimeout(dismissTimerId);
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current = null;

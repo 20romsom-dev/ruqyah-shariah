@@ -115,8 +115,16 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
 
   const [permStatus, setPermStatus] = useState<WorshipPermissionStatus | null>(null);
   const [appVersion, setAppVersion] = useState<{ versionName: string; versionCode: number }>({
-    versionName: '11.2.0',
-    versionCode: 23,
+    versionName: '11.3.0',
+    versionCode: 24,
+  });
+  const [flipToSilence, setFlipToSilence] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('islamnow_flip_silence_v1');
+      return saved === null ? true : saved === '1';
+    } catch {
+      return true;
+    }
   });
   const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
   const [installingUpdate, setInstallingUpdate] = useState<boolean>(false);
@@ -1880,6 +1888,35 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
                       </button>
                     )}
                   </div>
+                </div>
+              </div>
+
+              {/* FLIP PHONE TO SILENCE AUDIO TOGGLE */}
+              <div className="worship-card-group">
+                <div className="worship-group-head">
+                  <div>
+                    <strong>📱 قلب الهاتف لإيقاف الصوت فوراً (الأذان، الصلاة على النبي، الأذكار، الراديو)</strong>
+                    <p className="worship-status-note">
+                      عند قلب الهاتف على شاشته للناحية الأخرى يتوقف الصوت الحالي فوراً، بينما تبقى جميع المواعيد القادمة (الأذان والتذكيرات التالية) تعمل تلقائياً كالمعتاد. لا يستهلك بطارية إطلاقاً في وضع السكون.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    id="btn-toggle-flip-silence"
+                    className={`topbar-btn ${flipToSilence ? 'gold-accent-btn' : ''}`}
+                    onClick={() => {
+                      const next = !flipToSilence;
+                      setFlipToSilence(next);
+                      try {
+                        localStorage.setItem('islamnow_flip_silence_v1', next ? '1' : '0');
+                      } catch {
+                        // ignore
+                      }
+                      RuqyahWorshipBridge.setFlipToSilenceEnabled(next).catch(() => {});
+                    }}
+                  >
+                    {flipToSilence ? 'مُفَعَّل ✓' : 'مُعَطَّل'}
+                  </button>
                 </div>
               </div>
 

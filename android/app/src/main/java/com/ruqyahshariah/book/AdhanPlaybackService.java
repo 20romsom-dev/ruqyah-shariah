@@ -63,6 +63,7 @@ public class AdhanPlaybackService extends Service {
     private int initialMusicVol = -1;
     private ContentObserver volumeObserver;
     private BroadcastReceiver volumeBroadcastReceiver;
+    private FlipSilenceDetector flipSilenceDetector;
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -385,6 +386,18 @@ public class AdhanPlaybackService extends Service {
             unregisterVolumeButtonStopWatcher();
         }
 
+        // Flip-to-silence: active ONLY while this service is playing audio, zero battery drain when idle
+        SharedPreferences prefs = getSharedPreferences(WorshipScheduleStore.PREFS_NAME, Context.MODE_PRIVATE);
+        if (prefs.getBoolean(WorshipScheduleStore.KEY_FLIP_TO_SILENCE, true)) {
+            if (flipSilenceDetector == null) {
+                flipSilenceDetector = new FlipSilenceDetector(this, () -> {
+                    RuqyahWorshipPlugin.dispatchFlipStopToWebView();
+                    stopCurrentAudioAndService();
+                });
+            }
+            flipSilenceDetector.start();
+        }
+
         return START_NOT_STICKY;
     }
 
@@ -687,7 +700,8 @@ public class AdhanPlaybackService extends Service {
             if (pm != null && (wakeLock == null || !wakeLock.isHeld())) {
                 wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ruqyah:adhanWakeLock");
                 wakeLock.setReferenceCounted(false);
-                wakeLock.acquire(25 * 60 * 1000L);
+                boolean isLongAdhkar = "adhkar_morning".equals(currentPlayingMode) || "adhkar_evening".equals(currentPlayingMode);
+                wakeLock.acquire(isLongAdhkar ? (20 * 60 * 1000L) : (6 * 60 * 1000L));
             }
         } catch (Exception ignored) {
         }
@@ -709,11 +723,18 @@ public class AdhanPlaybackService extends Service {
     }
 
     private void stopCurrentAudioAndService() {
+        boolean wasAdhanOrIqamah = isAdhanOrIqamahPlaying;
         currentPlayingMode = "none";
         isAdhanOrIqamahPlaying = false;
         unregisterVolumeButtonStopWatcher();
+        if (flipSilenceDetector != null) {
+            flipSilenceDetector.stop();
+        }
         stopMediaPlayerOnly();
         clearActiveTriggerPrefs();
+        if (wasAdhanOrIqamah) {
+            RuqyahWorshipPlugin.dispatchAdhanCompletedToWebView();
+        }
         if (wakeLock != null && wakeLock.isHeld()) {
             try {
                 wakeLock.release();
@@ -732,6 +753,9 @@ public class AdhanPlaybackService extends Service {
     public void onDestroy() {
         isAdhanOrIqamahPlaying = false;
         unregisterVolumeButtonStopWatcher();
+        if (flipSilenceDetector != null) {
+            flipSilenceDetector.stop();
+        }
         stopMediaPlayerOnly();
         if (wakeLock != null && wakeLock.isHeld()) {
             try {

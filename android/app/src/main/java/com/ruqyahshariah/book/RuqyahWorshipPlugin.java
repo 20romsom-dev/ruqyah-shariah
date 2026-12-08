@@ -815,22 +815,22 @@ public class RuqyahWorshipPlugin extends Plugin implements SensorEventListener {
         Context ctx = getContext();
         JSObject ret = new JSObject();
         if (ctx == null) {
-            ret.put("versionName", "11.1.0");
-            ret.put("versionCode", 22);
+            ret.put("versionName", "11.3.0");
+            ret.put("versionCode", 24);
             call.resolve(ret);
             return;
         }
         try {
             PackageInfo pi = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
-            ret.put("versionName", pi.versionName != null ? pi.versionName : "11.1.0");
+            ret.put("versionName", pi.versionName != null ? pi.versionName : "11.3.0");
             long vCode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                 ? pi.getLongVersionCode()
                 : pi.versionCode;
             ret.put("versionCode", vCode);
             ret.put("packageName", ctx.getPackageName());
         } catch (Exception e) {
-            ret.put("versionName", "11.1.0");
-            ret.put("versionCode", 22);
+            ret.put("versionName", "11.3.0");
+            ret.put("versionCode", 24);
         }
         call.resolve(ret);
     }
@@ -918,6 +918,41 @@ public class RuqyahWorshipPlugin extends Plugin implements SensorEventListener {
     }
 
     private static volatile RuqyahWorshipPlugin sActivePluginInstance = null;
+
+    public static void dispatchAdhanCompletedToWebView() {
+        RuqyahWorshipPlugin inst = sActivePluginInstance;
+        if (inst == null || inst.getBridge() == null || inst.getBridge().getWebView() == null) return;
+        inst.getBridge().getWebView().post(() ->
+            inst.getBridge().getWebView().evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('ruqyah-adhan-completed'));",
+                null
+            )
+        );
+    }
+
+    public static void dispatchFlipStopToWebView() {
+        RuqyahWorshipPlugin inst = sActivePluginInstance;
+        if (inst == null || inst.getBridge() == null || inst.getBridge().getWebView() == null) return;
+        inst.getBridge().getWebView().post(() ->
+            inst.getBridge().getWebView().evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('ruqyah-stop-all-audio', { detail: { source: 'flip-silence' } }));",
+                null
+            )
+        );
+    }
+
+    @PluginMethod
+    public void setFlipToSilenceEnabled(PluginCall call) {
+        boolean enabled = call.getBoolean("enabled", true);
+        Context ctx = getContext();
+        if (ctx != null) {
+            SharedPreferences prefs = ctx.getSharedPreferences(WorshipScheduleStore.PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit().putBoolean(WorshipScheduleStore.KEY_FLIP_TO_SILENCE, enabled).apply();
+        }
+        JSObject ret = new JSObject();
+        ret.put("enabled", enabled);
+        call.resolve(ret);
+    }
 
     public static void dispatchRadioStateToWebView(String stationId, String status) {
         RuqyahWorshipPlugin inst = sActivePluginInstance;

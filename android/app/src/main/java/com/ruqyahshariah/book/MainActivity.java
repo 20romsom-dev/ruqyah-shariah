@@ -13,6 +13,8 @@ import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private FlipSilenceDetector flipSilenceDetector;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(RuqyahWorshipPlugin.class);
@@ -26,6 +28,44 @@ public class MainActivity extends BridgeActivity {
             settings.setMediaPlaybackRequiresUserGesture(false);
             webView.clearCache(true);
         }
+
+        flipSilenceDetector = new FlipSilenceDetector(this, () -> {
+            SharedPreferences prefs = getSharedPreferences(WorshipScheduleStore.PREFS_NAME, Context.MODE_PRIVATE);
+            if (!prefs.getBoolean(WorshipScheduleStore.KEY_FLIP_TO_SILENCE, true)) return;
+            try {
+                Intent stopSvc = new Intent(this, AdhanPlaybackService.class);
+                stopSvc.setAction(AdhanPlaybackService.ACTION_STOP_AUDIO);
+                startService(stopSvc);
+            } catch (Exception ignored) {
+            }
+            QuranRadioService.stopIfPlaying(this);
+            RuqyahWorshipPlugin.stopStaticNativeTts();
+            if (this.bridge != null && this.bridge.getWebView() != null) {
+                this.bridge.getWebView().post(() ->
+                    this.bridge.getWebView().evaluateJavascript(
+                        "window.dispatchEvent(new CustomEvent('ruqyah-stop-all-audio', { detail: { source: 'flip-silence' } }));",
+                        null
+                    )
+                );
+            }
+        });
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        SharedPreferences prefs = getSharedPreferences(WorshipScheduleStore.PREFS_NAME, Context.MODE_PRIVATE);
+        if (flipSilenceDetector != null && prefs.getBoolean(WorshipScheduleStore.KEY_FLIP_TO_SILENCE, true)) {
+            flipSilenceDetector.start();
+        }
+    }
+
+    @Override
+    public void onPause() {
+        if (flipSilenceDetector != null) {
+            flipSilenceDetector.stop();
+        }
+        super.onPause();
     }
 
     @Override

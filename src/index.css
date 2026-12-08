@@ -8605,3 +8605,521 @@ body,
   background: linear-gradient(135deg, #d94c4c, #992424);
   color: #fff;
 }
+
+
+/* ============================================================================
+   v11.3.0 — KIDS ISLAMIC ACADEMY (30 YOUTUBE VIDEOS) & MUSHAF TEACHER (HUSARY)
+   ============================================================================ */
+.academy-list-stage,
+.teacher-setup-body,
+.teacher-practice-stage {
+  position: relative;
+  z-index: 2;
+  width: min(820px, 100%);
+  margin: 0 auto;
+  padding: 14px 12px 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.academy-hero-banner,
+.teacher-hero-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px;
+  border-radius: 22px;
+  border: 1px solid rgba(242, 205, 112, 0.36);
+  background: linear-gradient(135deg, rgba(14, 62, 48, 0.94), rgba(8, 30, 38, 0.96));
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32);
+}
+
+.academy-hero-icon,
+.teacher-hero-icon {
+  width: 78px;
+  height: 78px;
+  border-radius: 20px;
+  object-fit: cover;
+  border: 2px solid rgba(244, 206, 112, 0.72);
+  flex-shrink: 0;
+}
+
+.academy-hero-copy,
+.teacher-hero-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.academy-hero-copy h1,
+.teacher-hero-text h1 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #fff7df;
+}
+
+.academy-hero-copy p,
+.teacher-hero-text p {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: rgba(241, 234, 214, 0.84);
+}
+
+.academy-cat-strip {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding: 2px 2px 4px;
+  scrollbar-width: none;
+}
+
+.academy-cat-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.academy-vertical-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.academy-list-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: right;
+  padding: 10px;
+  border-radius: 18px;
+  border: 1px solid rgba(235, 194, 92, 0.24);
+  background: rgba(10, 42, 36, 0.86);
+  color: #faf3e1;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+
+.academy-list-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(244, 206, 112, 0.72);
+}
+
+.academy-thumb-box {
+  position: relative;
+  width: 112px;
+  height: 70px;
+  border-radius: 12px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: #071915;
+  border: 1.5px solid rgba(242, 205, 112, 0.4);
+}
+
+.academy-thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.academy-play-badge {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(10, 40, 30, 0.82);
+  border: 1.5px solid #f4cd6d;
+  color: #ffeec0;
+  display: grid;
+  place-items: center;
+}
+
+.academy-card-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.academy-card-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.academy-cat-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  background: rgba(235, 194, 92, 0.18);
+  color: #ffe9ad;
+}
+
+.academy-index-num {
+  font-size: 0.7rem;
+  color: rgba(235, 226, 204, 0.68);
+}
+
+.academy-card-body h3 {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: #fff8e2;
+}
+
+.academy-card-body p {
+  margin: 0;
+  font-size: 0.76rem;
+  color: rgba(236, 228, 206, 0.76);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.academy-card-arrow {
+  color: #f0ca68;
+  flex-shrink: 0;
+}
+
+.academy-iframe-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #000;
+  border: 2.5px solid rgba(14, 74, 56, 0.35);
+  box-shadow: 0 12px 28px rgba(11, 34, 26, 0.28);
+  margin-bottom: 14px;
+}
+
+.academy-yt-iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.academy-yt-fallback-row {
+  margin-top: 10px;
+  display: flex;
+  justify-content: center;
+}
+
+.academy-yt-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #0e4a38;
+  text-decoration: none;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(14, 74, 56, 0.1);
+}
+
+/* ============================================================================
+   MUSHAF TEACHER (AL-HUSARY AL-MUALLIM)
+   ============================================================================ */
+.teacher-screen {
+  position: relative;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(circle at 50% 8%, #0f4b38 0%, #072219 52%, #041510 100%);
+  color: #faf3e1;
+  overflow-x: hidden;
+}
+
+.teacher-bg-glow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 25%, rgba(232, 186, 76, 0.12), transparent 55%);
+}
+
+.teacher-widget-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 15px;
+  border-radius: 20px;
+  border: 1px solid rgba(238, 198, 98, 0.28);
+  background: rgba(9, 41, 31, 0.86);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+}
+
+.teacher-label {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: #ffeab0;
+}
+
+.teacher-search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(238, 198, 98, 0.36);
+  background: rgba(5, 24, 18, 0.78);
+  color: #f3ce6c;
+}
+
+.teacher-search-box input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #fff8e2;
+  font-size: 0.9rem;
+  font-family: inherit;
+}
+
+.teacher-surah-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+  gap: 8px;
+  max-height: 205px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.teacher-surah-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 13px;
+  border: 1px solid rgba(235, 194, 92, 0.22);
+  background: rgba(13, 54, 41, 0.72);
+  color: #f8f0dc;
+  cursor: pointer;
+  text-align: right;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.teacher-surah-chip small {
+  font-size: 0.7rem;
+  color: rgba(236, 228, 206, 0.7);
+}
+
+.teacher-surah-chip.is-selected {
+  background: linear-gradient(135deg, #f3ce6c, #c58a20);
+  color: #0b241b;
+  border-color: #fff2c4;
+}
+
+.teacher-surah-chip.is-selected small {
+  color: #1c3a2e;
+}
+
+.teacher-surah-num {
+  font-size: 0.7rem;
+  opacity: 0.75;
+}
+
+.teacher-range-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.teacher-range-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.teacher-num-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.teacher-num-box label {
+  font-size: 0.8rem;
+  color: rgba(241, 234, 214, 0.82);
+}
+
+.teacher-num-box input {
+  padding: 10px 12px;
+  border-radius: 13px;
+  border: 1px solid rgba(238, 198, 98, 0.36);
+  background: rgba(5, 24, 18, 0.82);
+  color: #fff7e0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.teacher-option-block {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.teacher-option-block small {
+  font-size: 0.8rem;
+  color: rgba(241, 234, 214, 0.84);
+  font-weight: 700;
+}
+
+.teacher-pills-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.teacher-opt-pill {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(235, 194, 92, 0.3);
+  background: rgba(13, 54, 41, 0.75);
+  color: #f8f0dc;
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.teacher-opt-pill.is-active {
+  background: linear-gradient(135deg, #f3ce6c, #c58a20);
+  color: #0b241b;
+  border-color: #fff2c4;
+}
+
+.teacher-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 9px;
+}
+
+.teacher-mode-btn {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  text-align: right;
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(235, 194, 92, 0.28);
+  background: rgba(13, 54, 41, 0.72);
+  color: #f8f0dc;
+  cursor: pointer;
+}
+
+.teacher-mode-btn.is-active {
+  border-color: #f5d273;
+  background: rgba(28, 92, 68, 0.92);
+  box-shadow: 0 0 0 1px rgba(245, 210, 115, 0.45);
+}
+
+.teacher-mode-btn strong {
+  display: block;
+  font-size: 0.88rem;
+  color: #fff7df;
+}
+
+.teacher-mode-btn span {
+  display: block;
+  font-size: 0.74rem;
+  color: rgba(238, 230, 210, 0.78);
+  margin-top: 2px;
+}
+
+/* Single-Ayah Practice Stage */
+.teacher-practice-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.teacher-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.teacher-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #c98f24, #ffe8a3, #35c493);
+  transition: width 0.3s ease;
+}
+
+.teacher-ayah-spotlight {
+  flex: 1;
+  min-height: 290px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 18px;
+  padding: 28px 20px;
+  border-radius: 26px;
+  background: linear-gradient(170deg, #fffaf0 0%, #f5e9d0 100%);
+  color: #102a20;
+  border: 2.5px solid #d9a441;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.45), inset 0 0 0 5px rgba(217, 164, 65, 0.16);
+}
+
+.teacher-ayah-ornament {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #7c5410;
+  letter-spacing: 0.04em;
+}
+
+.teacher-ayah-text {
+  margin: 0;
+  font-family: 'Amiri Quran', 'Scheherazade New', 'Amiri', serif;
+  font-size: clamp(1.75rem, 5.2vw, 2.55rem);
+  line-height: 2.15;
+  color: #0b2c21;
+}
+
+.teacher-ayah-end-mark {
+  color: #b47c16;
+  font-size: 0.82em;
+}
+
+.teacher-state-pill {
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(14, 74, 56, 0.12);
+  border: 1px solid rgba(14, 74, 56, 0.25);
+  color: #0d4a38;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.teacher-status-note {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #8c4d0e;
+}
+
+.teacher-controls-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}

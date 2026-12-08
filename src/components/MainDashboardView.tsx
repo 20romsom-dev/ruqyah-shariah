@@ -49,6 +49,8 @@ interface MainDashboardViewProps {
   onOpenNearbyMosques: () => void;
   onOpenQuranRadio: () => void;
   onOpenKidsTafsir: () => void;
+  onOpenKidsAcademy: () => void;
+  onOpenMushafTeacher: () => void;
   onSelectBook: (bookId: LibraryBookId) => void;
   onOpenAppearance: () => void;
   listeningEnabled: boolean;
@@ -71,6 +73,8 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
   onOpenNearbyMosques,
   onOpenQuranRadio,
   onOpenKidsTafsir,
+  onOpenKidsAcademy,
+  onOpenMushafTeacher,
   onSelectBook,
   onOpenAppearance,
   listeningEnabled,
@@ -79,10 +83,20 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
   const [now, setNow] = useState<Date>(() => new Date());
 
   useEffect(() => {
-    const id = window.setInterval(() => {
-      setNow(new Date());
-    }, 1000);
-    return () => window.clearInterval(id);
+    const tick = () => {
+      if (!document.hidden) {
+        setNow(new Date());
+      }
+    };
+    const id = window.setInterval(tick, 1000);
+    const onVis = () => {
+      if (!document.hidden) setNow(new Date());
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVis);
+    };
   }, []);
 
   const nextInfo = getNextObligatoryPrayer(prayerSettings, now);
@@ -363,6 +377,32 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
           </div>
 
           <div className="library-quick-icons-row">
+            <button
+              type="button"
+              id="btn-quick-icon-mushaf-teacher"
+              className="quick-lib-icon-tile"
+              onClick={() => {
+                soundEngine.playPageFlip('next', true);
+                onOpenMushafTeacher();
+              }}
+            >
+              <img src="/art/icon-mushaf-teacher.webp" alt="المصحف المعلم الحصري" />
+              <span>المُصْحَفُ المُعَلِّم</span>
+            </button>
+
+            <button
+              type="button"
+              id="btn-quick-icon-kids-academy"
+              className="quick-lib-icon-tile"
+              onClick={() => {
+                soundEngine.playPageFlip('next', true);
+                onOpenKidsAcademy();
+              }}
+            >
+              <img src="/art/icon-kids-academy.webp" alt="تعليم الصلاة والوضوء للأطفال" />
+              <span>تَعْلِيمُ الصَّلَاةِ وَالوُضُوء</span>
+            </button>
+
             <button
               type="button"
               id="btn-quick-icon-quran-radio"

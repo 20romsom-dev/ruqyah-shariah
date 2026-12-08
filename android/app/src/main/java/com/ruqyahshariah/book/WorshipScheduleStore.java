@@ -20,6 +20,7 @@ public class WorshipScheduleStore {
     private static final String TAG = "WorshipScheduleStore";
     public static final String PREFS_NAME = "ruqyah_worship_native_prefs";
     public static final String KEY_STOP_ON_VOLUME = "stop_audio_on_volume_key";
+    public static final String KEY_FLIP_TO_SILENCE = "flip_phone_to_silence_audio";
     private static final String KEY_ADHANS_JSON = "scheduled_adhans_json";
     private static final String KEY_SALAWAT_JSON = "scheduled_salawat_json";
     private static final String KEY_EXTRAS_JSON = "scheduled_extras_json";

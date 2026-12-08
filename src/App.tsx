@@ -41,6 +41,8 @@ import { NearbyMosquesView } from './components/NearbyMosquesView';
 import { QuranRadioView } from './components/QuranRadioView';
 import { RadioMiniPlayerBar } from './components/RadioMiniPlayerBar';
 import { KidsTafsirBookView } from './components/KidsTafsirBookView';
+import { KidsAcademyView } from './components/KidsAcademyView';
+import { MushafTeacherView } from './components/MushafTeacherView';
 import {
   WorshipSettingsModal,
   type WorshipSettingsSectionId,
@@ -105,6 +107,8 @@ export type AppScreenPhase =
   | 'ghareeb_tab'
   | 'quran_radio'
   | 'kids_tafsir'
+  | 'kids_academy'
+  | 'mushaf_teacher'
   | 'qibla'
   | 'mushaf'
   | 'tasbih'
@@ -464,7 +468,11 @@ export function App() {
       }
     };
 
-    const timer = window.setInterval(checkForegroundPrayer, 1000);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) {
+        checkForegroundPrayer();
+      }
+    }, 10000);
     return () => window.clearInterval(timer);
   }, [prayerSettings, advancedSettings]);
 
@@ -958,6 +966,8 @@ export function App() {
           onOpenNearbyMosques={() => setAppPhase('mosques')}
           onOpenQuranRadio={() => setAppPhase('quran_radio')}
           onOpenKidsTafsir={() => setAppPhase('kids_tafsir')}
+          onOpenKidsAcademy={() => setAppPhase('kids_academy')}
+          onOpenMushafTeacher={() => setAppPhase('mushaf_teacher')}
           onSelectBook={handleSelectBookFromDashboard}
           onOpenAppearance={() => setAppearanceOpen(true)}
           listeningEnabled={listeningEnabled}
@@ -978,6 +988,16 @@ export function App() {
       {/* 2B-3. Islamic Kids Channel — Interactive Video Tafsir Book («إسلاميات الأطفال») */}
       {appPhase === 'kids_tafsir' && (
         <KidsTafsirBookView onBack={() => setAppPhase('home')} />
+      )}
+
+      {/* 2B-4. Kids Islamic Academy — 30 YouTube Videos for Wudu, Prayer & Manners */}
+      {appPhase === 'kids_academy' && (
+        <KidsAcademyView onBack={() => setAppPhase('home')} />
+      )}
+
+      {/* 2B-5. Al-Mushaf Al-Muallim — Sheikh Mahmoud Khalil Al-Husary Memorization Teacher */}
+      {appPhase === 'mushaf_teacher' && (
+        <MushafTeacherView onBack={() => setAppPhase('home')} />
       )}
 
       {/* 2C. Dedicated «القبلة» Compass & True-North Bearing Tab */}
