@@ -10781,3 +10781,5 @@ button:active:not(:disabled),
   color: #ecfdfa !important;
   border-color: rgba(45, 212, 191, 0.3) !important;
 }
+
+.sheikhs-folders-grid,.sheikh-surahs-list{padding-bottom:130px;}

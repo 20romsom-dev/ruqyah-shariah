@@ -91,6 +91,7 @@ export const AdhanFullScreenOverlay: React.FC<AdhanFullScreenOverlayProps> = ({
       RuqyahWorshipBridge.clearLaunchTrigger().catch(() => {});
       dismissTimerId = window.setTimeout(() => {
         if (!cancelled) onDismiss();
+        RuqyahWorshipBridge.releaseScreen(true);
       }, 1200);
     };
 

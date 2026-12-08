@@ -183,6 +183,15 @@ public class RuqyahWorshipPlugin extends Plugin implements SensorEventListener {
     }
 
     @PluginMethod
+    public void releaseScreen(PluginCall call) {
+        boolean back = call.getBoolean("sendToBack", true);
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).releaseScreen(back);
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
     public void setVolumeKeyStopEnabled(PluginCall call) {
         Context ctx = getContext();
         boolean enabled = call.getBoolean("enabled", true);

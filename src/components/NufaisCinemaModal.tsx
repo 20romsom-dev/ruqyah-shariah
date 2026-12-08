@@ -312,6 +312,10 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
           } else {
             stopAudio();
             setVerseProgress(1);
+            window.setTimeout(() => {
+              onClose();
+              RuqyahWorshipBridge.releaseScreen(true);
+            }, 2000);
             return;
           }
         }

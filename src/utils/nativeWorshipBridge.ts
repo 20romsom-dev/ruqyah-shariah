@@ -73,6 +73,7 @@ export interface RuqyahWorshipNativePlugin {
     extras?: ExtraNativeAlarmPayload[];
   }): Promise<{ scheduledAdhans: number; scheduledSalawat: number; scheduledExtras?: number }>;
   setVolumeKeyStopEnabled(options: { enabled: boolean }): Promise<void>;
+  releaseScreen(options: { sendToBack: boolean }): Promise<void>;
   stopActiveAudioService(): Promise<void>;
   triggerTestAdhanNow(options: {
     prayerId: string;
@@ -121,6 +122,15 @@ const NativePlugin = registerPlugin<RuqyahWorshipNativePlugin>('RuqyahWorship');
 export const RuqyahWorshipBridge = {
   isNative(): boolean {
     return Capacitor.isNativePlatform();
+  },
+
+  async releaseScreen(sendToBack = true): Promise<void> {
+    if (!Capacitor.isNativePlatform()) return;
+    try {
+      await NativePlugin.releaseScreen({ sendToBack });
+    } catch {
+      // ignore
+    }
   },
 
   async setVolumeKeyStopEnabled(enabled: boolean): Promise<void> {

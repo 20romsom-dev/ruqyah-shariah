@@ -368,15 +368,16 @@ export const BOOK_BLOCKS: BookBlock[] = [
     'تكرار آية الكرسي'
   ),
   buildSurahBlock('ch2_mulk', 2, 67, {
-    purposeBadge: '٣ • سُورَةُ المُلْكِ كَامِلَةً (مَعَ تَخْصِيصِ الآيَاتِ ١–٥ بِنِيَّةِ رَجْمِ الشَّيَاطِينِ)',
-    highlightRange: [1, 5],
-    counter: { id: 'cnt_ch2_mulk', target: 3, label: 'تكرار فواتح/سورة الملك' },
+    range: [1, 5],
+    customTitle: 'سُورَةُ المُلْكِ (١ – ٥)',
+    purposeBadge: '٣ • الآيَاتُ ١–٥ مِنْ سُورَةِ المُلْكِ',
+    counter: { id: 'cnt_ch2_mulk', target: 1, label: 'تكرار آيات الملك ١–٥' },
   }),
   buildSurahBlock('ch2_saffat_1_10', 2, 37, {
     range: [1, 10],
     customTitle: 'فَوَاتِحُ سُورَةِ الصَّافَّاتِ (١ – ١٠)',
-    purposeBadge: '٤ • آيَاتُ الزَّجْرِ وَالشُّهُبِ الثَّاقِبَةِ (وَسُورَتُهَا الكَامِلَةُ فِي البَابِ الثَّالِثِ)',
-    counter: { id: 'cnt_ch2_saffat10', target: 7, label: 'تكرار فواتح الصافات' },
+    purposeBadge: '٤ • الآيَاتُ ١–١٠ مِنْ سُورَةِ الصَّافَّاتِ',
+    counter: { id: 'cnt_ch2_saffat10', target: 1, label: 'تكرار آيات الصافات ١–١٠' },
   }),
   buildSurahBlock('ch2_zalzalah', 2, 99, {
     purposeBadge: '٥ • سُورَةُ الزَّلْزَلَةِ كَامِلَةً — لِزَلْزَلَةِ العُقَدِ وَالحُصُونِ',

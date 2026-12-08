@@ -152,6 +152,8 @@ public class MainActivity extends BridgeActivity {
         return super.dispatchKeyEvent(event);
     }
 
+    private boolean launchedByAlarm = false;
+
     private void applyLockScreenFlags() {
         Intent i = getIntent();
         boolean isAdhanWake = i != null && i.getBooleanExtra("launchedFromNotification", false);
@@ -164,8 +166,24 @@ public class MainActivity extends BridgeActivity {
                 WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
             );
         }
+        launchedByAlarm = isAdhanWake;
         if (isAdhanWake) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
+    }
+
+    public void releaseScreen(boolean sendToBack) {
+        runOnUiThread(() -> {
+            getWindow().clearFlags(
+                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON |
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON |
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+            );
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                setShowWhenLocked(false);
+                setTurnScreenOn(false);
+            }
+            if (sendToBack && launchedByAlarm) moveTaskToBack(true);
+        });
     }
 }

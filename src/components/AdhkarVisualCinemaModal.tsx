@@ -224,6 +224,10 @@ export const AdhkarVisualCinemaModal: React.FC<AdhkarVisualCinemaModalProps> = (
     a.onended = () => {
       setIsPlaying(false);
       setCurrentSec(0);
+      window.setTimeout(() => {
+        onClose();
+        RuqyahWorshipBridge.releaseScreen(true);
+      }, 1500);
     };
 
     a.onerror = () => {

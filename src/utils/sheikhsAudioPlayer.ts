@@ -243,10 +243,17 @@ class SheikhsAudioPlayerController {
 
   public stop() {
     if (this.audio) {
-      this.audio.pause();
-      this.audio.src = '';
+      const a = this.audio;
+      a.onerror = null;
+      a.onended = null;
+      a.ontimeupdate = null;
+      a.pause();
+      a.removeAttribute('src');
+      a.load();
     }
     this.revokeObjectUrl();
+    this.sheikh = null;
+    this.errorMsg = '';
     this.status = 'idle';
     this.currentTime = 0;
     this.duration = 0;
