@@ -84,6 +84,13 @@ public class QuranRadioService extends Service {
             "https://qurango.net/radio/tarateel"
         ),
         new Station(
+            "ahmad_nufais",
+            "إذاعة الشيخ أحمد النفيس",
+            "إسلام ناو • تلاوات خاشعة 24 ساعة",
+            "https://cdn.mp3quran.net/audio/ahmad-nufais/r1/002.mp3",
+            "https://cdn.mp3quran.net/audio/ahmad-nufais/r1/018.mp3"
+        ),
+        new Station(
             "alafasy",
             "إذاعة الشيخ مشاري راشد العفاسي",
             "إسلام ناو • تلاوات خاشعة 24 ساعة",

@@ -45,6 +45,7 @@ import { KidsAcademyView } from './components/KidsAcademyView';
 import { KidsProphetsView } from './components/KidsProphetsView';
 import { KidsHubFolderView } from './components/KidsHubFolderView';
 import { MushafTeacherView } from './components/MushafTeacherView';
+import { SheikhsAudioLibraryView } from './components/SheikhsAudioLibraryView';
 import {
   WorshipSettingsModal,
   type WorshipSettingsSectionId,
@@ -113,6 +114,7 @@ export type AppScreenPhase =
   | 'kids_academy'
   | 'kids_prophets'
   | 'mushaf_teacher'
+  | 'sheikhs_library'
   | 'qibla'
   | 'mushaf'
   | 'tasbih'
@@ -971,6 +973,7 @@ export function App() {
           onOpenQuranRadio={() => setAppPhase('quran_radio')}
           onOpenKidsFolder={() => setAppPhase('kids_folder')}
           onOpenMushafTeacher={() => setAppPhase('mushaf_teacher')}
+          onOpenSheikhsLibrary={() => setAppPhase('sheikhs_library')}
           onSelectBook={handleSelectBookFromDashboard}
           onOpenAppearance={() => setAppearanceOpen(true)}
           listeningEnabled={listeningEnabled}
@@ -1016,6 +1019,11 @@ export function App() {
       {/* 2B-5. Al-Mushaf Al-Muallim — Sheikh Mahmoud Khalil Al-Husary Memorization Teacher */}
       {appPhase === 'mushaf_teacher' && (
         <MushafTeacherView onBack={() => setAppPhase('home')} />
+      )}
+
+      {/* 2B-6. Sheikhs Audio Folders Library — 14 Reciters, 114 Surahs Online & Offline */}
+      {appPhase === 'sheikhs_library' && (
+        <SheikhsAudioLibraryView onBackHome={() => setAppPhase('home')} />
       )}
 
       {/* 2C. Dedicated «القبلة» Compass & True-North Bearing Tab */}

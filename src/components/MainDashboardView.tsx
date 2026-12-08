@@ -50,6 +50,7 @@ interface MainDashboardViewProps {
   onOpenQuranRadio: () => void;
   onOpenKidsFolder: () => void;
   onOpenMushafTeacher: () => void;
+  onOpenSheikhsLibrary: () => void;
   onSelectBook: (bookId: LibraryBookId) => void;
   onOpenAppearance: () => void;
   listeningEnabled: boolean;
@@ -73,6 +74,7 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
   onOpenQuranRadio,
   onOpenKidsFolder,
   onOpenMushafTeacher,
+  onOpenSheikhsLibrary,
   onSelectBook,
   onOpenAppearance,
   listeningEnabled,
@@ -375,6 +377,19 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
           </div>
 
           <div className="library-quick-icons-row">
+            <button
+              type="button"
+              id="btn-quick-icon-sheikhs-library"
+              className="quick-lib-icon-tile"
+              onClick={() => {
+                soundEngine.playPageFlip('next', true);
+                onOpenSheikhsLibrary();
+              }}
+            >
+              <img src="/art/icon-sheikhs-folders.webp" alt="تسجيلات فولدرات الشيوخ" />
+              <span>تَسْجِيلَاتُ الشُّيُوخ</span>
+            </button>
+
             <button
               type="button"
               id="btn-quick-icon-mushaf-teacher"

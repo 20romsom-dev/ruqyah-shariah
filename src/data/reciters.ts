@@ -9,6 +9,14 @@ export interface ReciterInfo {
 
 export const RECITERS: ReciterInfo[] = [
   {
+    id: 'ahmad_nufais',
+    name: 'الشيخ أحمد النفيس',
+    shortName: 'أحمد النفيس',
+    styleLabel: 'تلاوة خاشعة مؤثرة • مرتل كامل',
+    folder: 'mp3quran:ahmad-nufais',
+    ruqyahFeatured: true,
+  },
+  {
     id: 'alafasy',
     name: 'الشيخ مشاري راشد العفاسي',
     shortName: 'مشاري العفاسي',
@@ -115,6 +123,10 @@ export const RECITERS: ReciterInfo[] = [
 
 export function buildAyahAudioUrl(reciterFolder: string, surahNumber: number, ayahNumber: number): string {
   const s = String(surahNumber).padStart(3, '0');
+  if (reciterFolder.startsWith('mp3quran:')) {
+    const slug = reciterFolder.replace('mp3quran:', '');
+    return `https://cdn.mp3quran.net/audio/${slug}/r1/${s}.mp3`;
+  }
   const a = String(ayahNumber).padStart(3, '0');
   return `https://everyayah.com/data/${reciterFolder}/${s}${a}.mp3`;
 }

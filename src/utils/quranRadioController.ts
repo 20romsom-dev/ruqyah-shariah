@@ -28,6 +28,14 @@ export const QURAN_RADIO_STATIONS: QuranRadioStation[] = [
     fallbackUrl: 'https://qurango.net/radio/tarateel',
   },
   {
+    id: 'ahmad_nufais',
+    name: 'إذاعة الشيخ أحمد النفيس',
+    location: 'تلاوات خاشعة ومؤثرة على مدار الساعة',
+    badge: 'أحمد النفيس',
+    url: 'https://cdn.mp3quran.net/audio/ahmad-nufais/r1/002.mp3',
+    fallbackUrl: 'https://cdn.mp3quran.net/audio/ahmad-nufais/r1/018.mp3',
+  },
+  {
     id: 'alafasy',
     name: 'إذاعة الشيخ مشاري راشد العفاسي',
     location: 'تلاوات خاشعة على مدار الساعة',
