@@ -55,7 +55,9 @@ import {
   type ActiveAdhanSession,
 } from './components/AdhanFullScreenOverlay';
 import { AdhkarVisualCinemaModal } from './components/AdhkarVisualCinemaModal';
+import { NufaisCinemaModal } from './components/NufaisCinemaModal';
 import type { AdhkarCinemaKind } from './data/adhkarCinemaData';
+import type { NufaisCinemaKind } from './data/nufaisCinemaData';
 import {
   loadPrayerSettings,
   savePrayerSettings,
@@ -165,6 +167,9 @@ export function App() {
   const [adhkarCinemaAutoPlay, setAdhkarCinemaAutoPlay] = useState<boolean>(false);
   const [adhkarCinemaNativePlaying, setAdhkarCinemaNativePlaying] = useState<boolean>(false);
   const [adhkarCinemaStartedAtMs, setAdhkarCinemaStartedAtMs] = useState<number | undefined>(undefined);
+  const [nufaisCinemaOpen, setNufaisCinemaOpen] = useState<boolean>(false);
+  const [nufaisCinemaKind, setNufaisCinemaKind] = useState<NufaisCinemaKind>('sakinah');
+  const [nufaisCinemaAutoPlay, setNufaisCinemaAutoPlay] = useState<boolean>(false);
   const [mushafInitialJumpPage, setMushafInitialJumpPage] = useState<number | null>(null);
 
   const [activeAdhanSession, setActiveAdhanSession] = useState<ActiveAdhanSession | null>(
@@ -325,6 +330,23 @@ export function App() {
           setAdhkarCinemaNativePlaying(RuqyahWorshipBridge.isNative());
           setAdhkarCinemaStartedAtMs(trig.startedAtMs || Date.now());
           setAdhkarCinemaOpen(true);
+        } else if (trig.triggerType === 'adhkar_sleep') {
+          await RuqyahWorshipBridge.clearLaunchTrigger();
+          handleSelectBookFromDashboard('adhkar-sleep');
+        } else if (trig.triggerType === 'nufais_sakinah') {
+          await RuqyahWorshipBridge.clearLaunchTrigger();
+          stopAllAppAudioGlobally();
+          setAppPhase('home');
+          setNufaisCinemaKind('sakinah');
+          setNufaisCinemaAutoPlay(true);
+          setNufaisCinemaOpen(true);
+        } else if (trig.triggerType === 'nufais_ruqyah') {
+          await RuqyahWorshipBridge.clearLaunchTrigger();
+          stopAllAppAudioGlobally();
+          setAppPhase('home');
+          setNufaisCinemaKind('ruqyah');
+          setNufaisCinemaAutoPlay(true);
+          setNufaisCinemaOpen(true);
         } else if (
           trig.triggerType === 'salawat' ||
           trig.triggerType === 'random_dhikr' ||
@@ -1040,6 +1062,12 @@ export function App() {
             setAdhkarCinemaKind(kind);
             setAdhkarCinemaOpen(true);
           }}
+          onOpenNufaisCinema={(kind) => {
+            stopAllAppAudioGlobally();
+            setNufaisCinemaKind(kind);
+            setNufaisCinemaAutoPlay(true);
+            setNufaisCinemaOpen(true);
+          }}
           onOpenSurahAlKahf={handleOpenSurahAlKahf}
           onOpenQiblaTab={() => setAppPhase('qibla')}
           onOpenGhareebTab={() => setAppPhase('ghareeb_tab')}
@@ -1078,6 +1106,12 @@ export function App() {
           onOpenKidsTafsir={() => setAppPhase('kids_tafsir')}
           onOpenKidsAcademy={() => setAppPhase('kids_academy')}
           onOpenKidsProphets={() => setAppPhase('kids_prophets')}
+          onOpenNufaisSakinah={() => {
+            stopAllAppAudioGlobally();
+            setNufaisCinemaKind('sakinah');
+            setNufaisCinemaAutoPlay(true);
+            setNufaisCinemaOpen(true);
+          }}
         />
       )}
 
@@ -1528,6 +1562,15 @@ export function App() {
           setAdhkarCinemaKind(kind);
           setAdhkarCinemaOpen(true);
         }}
+        onOpenNufaisCinema={(kind) => {
+          stopAllAppAudioGlobally();
+          setNufaisCinemaKind(kind);
+          setNufaisCinemaAutoPlay(true);
+          setNufaisCinemaOpen(true);
+        }}
+        onOpenSleepAdhkar={() => {
+          handleSelectBookFromDashboard('adhkar-sleep');
+        }}
       />
 
       {/* 6. Full-Screen Adhan & Iqamah Alert Overlay */}
@@ -1552,6 +1595,18 @@ export function App() {
           setAdhkarCinemaAutoPlay(false);
           setAdhkarCinemaNativePlaying(false);
           setAdhkarCinemaStartedAtMs(undefined);
+        }}
+      />
+
+      {/* 7B. Full-Screen Synchronized Ayat Al-Sakinah & Ruqyah Cinema — Sheikh Ahmad Al-Nufais */}
+      <NufaisCinemaModal
+        isOpen={nufaisCinemaOpen}
+        initialKind={nufaisCinemaKind}
+        autoPlay={nufaisCinemaAutoPlay}
+        onClose={() => {
+          RuqyahWorshipBridge.clearLaunchTrigger().catch(() => {});
+          setNufaisCinemaOpen(false);
+          setNufaisCinemaAutoPlay(false);
         }}
       />
 

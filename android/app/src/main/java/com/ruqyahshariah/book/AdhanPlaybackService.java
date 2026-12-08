@@ -168,7 +168,12 @@ public class AdhanPlaybackService extends Service {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        boolean isAdhkarCinema = "adhkar_morning".equals(mode) || "adhkar_evening".equals(mode);
+        boolean isAdhkarCinema =
+            "adhkar_morning".equals(mode) ||
+            "adhkar_evening".equals(mode) ||
+            "adhkar_sleep".equals(mode) ||
+            "nufais_sakinah".equals(mode) ||
+            "nufais_ruqyah".equals(mode);
 
         if ("adhan".equals(mode) || "iqamah".equals(mode)) {
             String prayerId = intent.getStringExtra("prayerId");
@@ -237,15 +242,28 @@ public class AdhanPlaybackService extends Service {
             }
         } else if (isAdhkarCinema) {
             boolean isMorning = "adhkar_morning".equals(mode);
+            boolean isSleep = "adhkar_sleep".equals(mode);
+            boolean isNufaisSakinah = "nufais_sakinah".equals(mode);
+            boolean isNufaisRuqyah = "nufais_ruqyah".equals(mode);
             String titleAr = intent.getStringExtra("titleAr");
             String bodyAr = intent.getStringExtra("bodyAr");
             if (titleAr == null || titleAr.isEmpty()) {
-                titleAr = isMorning
-                    ? "☀️ أَذْكَارُ الصَّبَاحِ الكَامِلَةُ (بِصَوْتِ العَفَاسِي)"
-                    : "🌙 أَذْكَارُ المَسَاءِ الكَامِلَةُ (بِصَوْتِ العَفَاسِي)";
+                if (isSleep) {
+                    titleAr = "🌌 حَانَ مَوْعِدُ أَذْكَارِ النَّوْمِ";
+                } else if (isNufaisSakinah) {
+                    titleAr = "✨ آيَاتُ السَّكِينَةِ (الشَّيْخُ أَحْمَد النُّفَيْس)";
+                } else if (isNufaisRuqyah) {
+                    titleAr = "🛡️ الرُّقْيَةُ الشَّرْعِيَّةُ (الشَّيْخُ أَحْمَد النُّفَيْس)";
+                } else {
+                    titleAr = isMorning
+                        ? "☀️ أَذْكَارُ الصَّبَاحِ الكَامِلَةُ (بِصَوْتِ العَفَاسِي)"
+                        : "🌙 أَذْكَارُ المَسَاءِ الكَامِلَةُ (بِصَوْتِ العَفَاسِي)";
+                }
             }
             if (bodyAr == null || bodyAr.isEmpty()) {
-                bodyAr = "تعمل الآن تلقائياً بالصوت والصور والكتابة المتزامنة.";
+                bodyAr = isSleep
+                    ? "تُعرض الآن أذكار النوم المباركة للحفظ والطمأنينة."
+                    : "تعمل الآن تلقائياً بالصوت والصور والكتابة المتزامنة.";
             }
 
             saveActiveTriggerToPrefs(mode, "", "", "", "", "", startedAtMs);
@@ -261,9 +279,10 @@ public class AdhanPlaybackService extends Service {
             openIntent.putExtra("triggerType", mode);
             openIntent.putExtra("startedAtMs", startedAtMs);
 
+            int reqCode = isMorning ? 8211 : isSleep ? 8213 : isNufaisSakinah ? 8214 : isNufaisRuqyah ? 8215 : 8212;
             PendingIntent fullScreenPi = PendingIntent.getActivity(
                 this,
-                isMorning ? 8211 : 8212,
+                reqCode,
                 openIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
@@ -278,9 +297,13 @@ public class AdhanPlaybackService extends Service {
                 .setPriority(directNoBanner ? NotificationCompat.PRIORITY_LOW : NotificationCompat.PRIORITY_MAX)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .setOngoing(true)
-                .setContentIntent(fullScreenPi)
-                .addAction(android.R.drawable.ic_media_pause, "إيقاف الأذكار", stopPi);
+                .setOngoing(playSound)
+                .setAutoCancel(!playSound)
+                .setContentIntent(fullScreenPi);
+
+            if (playSound) {
+                adhkarBuilder.addAction(android.R.drawable.ic_media_pause, "إيقاف الأذكار", stopPi);
+            }
 
             if (!directNoBanner) {
                 adhkarBuilder.setFullScreenIntent(fullScreenPi, true);
@@ -288,11 +311,23 @@ public class AdhanPlaybackService extends Service {
 
             startForegroundCompat(NOTIF_ID_ADHAN, adhkarBuilder.build());
 
-            // Launch full-screen Morning/Evening Adhkar Cinema automatically with Sheikh Alafasy auto-playing!
+            // Launch full-screen Adhkar / Nufais Sakinah / Nufais Ruqyah overlay automatically!
             try {
                 startActivity(openIntent);
             } catch (Exception e) {
-                Log.w(TAG, "Direct startActivity for Adhkar Cinema fell back to FullScreenIntent notification", e);
+                Log.w(TAG, "Direct startActivity for Adhkar/Nufais Cinema fell back to FullScreenIntent notification", e);
+            }
+
+            // For WebView-played modes (adhkar_sleep, nufais_sakinah, nufais_ruqyah), stop foreground service cleanly
+            // WITHOUT clearing active trigger prefs so WebView immediately picks up and auto-plays!
+            if (!playSound) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    stopForeground(STOP_FOREGROUND_DETACH);
+                } else {
+                    stopForeground(false);
+                }
+                stopSelf();
+                return START_NOT_STICKY;
             }
         } else {
             String titleAr = intent.getStringExtra("titleAr");

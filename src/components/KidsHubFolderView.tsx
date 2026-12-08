@@ -9,6 +9,7 @@ interface KidsHubFolderViewProps {
   onOpenKidsTafsir: () => void;
   onOpenKidsAcademy: () => void;
   onOpenKidsProphets: () => void;
+  onOpenNufaisSakinah: () => void;
 }
 
 export const KidsHubFolderView: React.FC<KidsHubFolderViewProps> = ({
@@ -16,6 +17,7 @@ export const KidsHubFolderView: React.FC<KidsHubFolderViewProps> = ({
   onOpenKidsTafsir,
   onOpenKidsAcademy,
   onOpenKidsProphets,
+  onOpenNufaisSakinah,
 }) => {
   return (
     <div className="kids-book-screen" dir="rtl">
@@ -32,7 +34,7 @@ export const KidsHubFolderView: React.FC<KidsHubFolderViewProps> = ({
           <span>مجلّد عالم الطفل المسلم</span>
         </div>
 
-        <span className="kids-count-badge">٣ أقسام</span>
+        <span className="kids-count-badge">٤ أقسام</span>
       </header>
 
       <main className="academy-list-stage">
@@ -49,13 +51,35 @@ export const KidsHubFolderView: React.FC<KidsHubFolderViewProps> = ({
             <h1>عالم الطفل المسلم — إسلام ناو</h1>
             <p>
               اختر القسم التعليمي المناسب لطفلك: تفسير جزء عمّ المدمج، تعليم الصلاة والوضوء والآداب،
-              أو قصص الأنبياء المصوّرة.
+              قصص الأنبياء المصوّرة، وآيات السكينة الهادئة بصوت الشيخ أحمد النفيس قبل النوم.
             </p>
           </div>
         </section>
 
         <div className="islam-now-featured-grid">
-          {/* 1. تفسير جزء عمّ للأطفال (مدمج) */}
+          {/* 1. آيات السكينة للأطفال (الشيخ أحمد النفيس — تركيز كلمة بكلمة وصور هادئة) */}
+          <button
+            type="button"
+            id="btn-kids-folder-nufais-sakinah"
+            className="islam-now-feature-card is-kids-card"
+            onClick={onOpenNufaisSakinah}
+          >
+            <div className="feature-card-art">
+              <img src="/art/icon-nufais-cinema.webp" alt="آيات السكينة للأطفال بصوت أحمد النفيس" />
+            </div>
+            <div className="feature-card-copy">
+              <span className="feature-card-pill">
+                <Sparkles size={12} /> صوت + صور + تركيز كلمةً بكلمة
+              </span>
+              <h3>آيات السكينة للأطفال — أحمد النفيس</h3>
+              <p>تلاوة خاشعة مريحة للأعصاب قبل النوم مع صور هادئة ومتابعة كل كلمة تُتلى تلقائياً.</p>
+              <span className="feature-card-cta">
+                <Play size={14} fill="currentColor" /> تشغيل آيات السكينة
+              </span>
+            </div>
+          </button>
+
+          {/* 2. تفسير جزء عمّ للأطفال (مدمج) */}
           <button
             type="button"
             id="btn-kids-folder-tafsir"
@@ -77,7 +101,7 @@ export const KidsHubFolderView: React.FC<KidsHubFolderViewProps> = ({
             </div>
           </button>
 
-          {/* 2. تعليم الصلاة والوضوء والآداب (30 درس يوتيوب) */}
+          {/* 3. تعليم الصلاة والوضوء والآداب (30 درس يوتيوب) */}
           <button
             type="button"
             id="btn-kids-folder-academy"
@@ -99,7 +123,7 @@ export const KidsHubFolderView: React.FC<KidsHubFolderViewProps> = ({
             </div>
           </button>
 
-          {/* 3. قصص الأنبياء للأطفال (16 قصة يوتيوب) */}
+          {/* 4. قصص الأنبياء للأطفال (16 قصة يوتيوب) */}
           <button
             type="button"
             id="btn-kids-folder-prophets"

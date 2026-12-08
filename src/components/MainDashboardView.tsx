@@ -29,6 +29,7 @@ import type { SalawatReminderSettings } from '../utils/salawatEngine';
 import type { AdvancedWorshipSettings } from '../utils/advancedWorshipEngine';
 import type { WorshipSettingsSectionId } from './WorshipSettingsModal';
 import type { AdhkarCinemaKind } from '../data/adhkarCinemaData';
+import type { NufaisCinemaKind } from '../data/nufaisCinemaData';
 import { KIDS_TAFSIR_CHAPTERS } from '../data/kidsTafsirData';
 import { RadioMiniPlayerBar } from './RadioMiniPlayerBar';
 import { soundEngine } from '../utils/soundEngine';
@@ -40,6 +41,7 @@ interface MainDashboardViewProps {
   onOpenWorshipSettings: (tab?: WorshipSettingsSectionId) => void;
   onForceTriggerAdhanNow: () => void;
   onOpenAdhkarCinema: (kind: AdhkarCinemaKind) => void;
+  onOpenNufaisCinema: (kind: NufaisCinemaKind) => void;
   onOpenSurahAlKahf: () => void;
   onOpenQiblaTab: () => void;
   onOpenGhareebTab: () => void;
@@ -64,6 +66,7 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
   onOpenWorshipSettings,
   onForceTriggerAdhanNow,
   onOpenAdhkarCinema,
+  onOpenNufaisCinema,
   onOpenSurahAlKahf,
   onOpenQiblaTab,
   onOpenGhareebTab,
@@ -278,10 +281,10 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
               type="button"
               id="btn-open-iqamah-advanced"
               className="prayer-action-btn"
-              onClick={() => onOpenWorshipSettings('iqamah_advanced')}
+              onClick={() => onOpenWorshipSettings('auto_overlays')}
             >
               <Sliders size={14} />
-              <span>مُتَقَدِّم: الإِقَامَةُ وَالتَّذْكِيرَات</span>
+              <span>الإِعْدَادَاتُ وَالتَّشْغِيلُ التِّلْقَائِي</span>
             </button>
 
             <button
@@ -308,8 +311,42 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
           </div>
         </section>
 
-        {/* 1B. SYNCHRONIZED VIDEO CINEMA STRIP: MORNING ADHKAR (OFFLINE) + EVENING ADHKAR + SURAH AL-KAHF */}
+        {/* 1B. SYNCHRONIZED VIDEO CINEMA STRIP: MORNING ADHKAR (OFFLINE) + EVENING ADHKAR + NUFAIS SAKINAH & RUQYAH + SURAH AL-KAHF */}
         <section className="cinema-quick-cards-row" aria-label="عروض الفيديو المتزامنة وسورة الكهف">
+          <button
+            type="button"
+            id="btn-hero-nufais-sakinah"
+            className="cinema-promo-card is-morning"
+            style={{ backgroundImage: `url('/art/nufais_bg_01.webp')` }}
+            onClick={() => onOpenNufaisCinema('sakinah')}
+          >
+            <div className="cinema-promo-scrim" />
+            <div className="cinema-promo-body">
+              <span className="cinema-promo-tag">
+                <Sparkles size={12} /> تَرْكِيزٌ كَلِمَةً بِكَلِمَةٍ • الشَّيْخُ أَحْمَد النُّفَيْس
+              </span>
+              <h3>آيَاتُ السَّكِينَةِ (أَحْمَد النُّفَيْس)</h3>
+              <p>تلاوة خاشعة بالصور المولّدة والتركيز الحي على كل كلمة — للأطفال والكبار</p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            id="btn-hero-nufais-ruqyah"
+            className="cinema-promo-card is-evening"
+            style={{ backgroundImage: `url('/art/nufais_bg_02.webp')` }}
+            onClick={() => onOpenNufaisCinema('ruqyah')}
+          >
+            <div className="cinema-promo-scrim" />
+            <div className="cinema-promo-body">
+              <span className="cinema-promo-tag">
+                <Sparkles size={12} /> تَرْكِيزٌ كَلِمَةً بِكَلِمَةٍ • الشَّيْخُ أَحْمَد النُّفَيْس
+              </span>
+              <h3>الرُّقْيَةُ الشَّرْعِيَّةُ (أَحْمَد النُّفَيْس)</h3>
+              <p>آيات الرقية الكاملة بالصوت والترانسكرايب المتزامن مع الصور الإسلامية</p>
+            </div>
+          </button>
+
           <button
             type="button"
             id="btn-hero-cinema-morning"
@@ -377,6 +414,19 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
           </div>
 
           <div className="library-quick-icons-row">
+            <button
+              type="button"
+              id="btn-quick-icon-nufais-cinema"
+              className="quick-lib-icon-tile"
+              onClick={() => {
+                soundEngine.playPageFlip('next', true);
+                onOpenNufaisCinema('sakinah');
+              }}
+            >
+              <img src="/art/icon-nufais-cinema.webp" alt="الرقية وآيات السكينة أحمد النفيس" />
+              <span>الرُّقْيَةُ وَالسَّكِينَةُ (النُّفَيْس)</span>
+            </button>
+
             <button
               type="button"
               id="btn-quick-icon-sheikhs-library"

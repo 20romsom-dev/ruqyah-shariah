@@ -19,6 +19,18 @@ export interface AdhkarScheduleSettings {
   morningTimeHHMM: string; // e.g., "06:15"
   eveningAutoNotify: boolean;
   eveningTimeHHMM: string; // e.g., "17:15"
+  /** Auto-display Sleep Adhkar at a scheduled bedtime — OFF by default */
+  sleepAutoNotify: boolean;
+  sleepTimeHHMM: string; // e.g., "22:00"
+}
+
+export interface NufaisAutoScheduleSettings {
+  /** Auto-launch Ayat Al-Sakinah (Sheikh Ahmad Al-Nufais) visual+audio overlay — OFF by default */
+  sakinahEnabled: boolean;
+  sakinahTimeHHMM: string; // e.g., "21:30"
+  /** Auto-launch Ruqyah Shariah (Sheikh Ahmad Al-Nufais) visual+audio overlay — OFF by default */
+  ruqyahEnabled: boolean;
+  ruqyahTimeHHMM: string; // e.g., "20:00"
 }
 
 export interface FridayKahfSettings {
@@ -54,11 +66,14 @@ export interface RandomDhikrReminderSettings {
 export interface AdvancedWorshipSettings {
   iqamah: IqamahAdvancedSettings;
   adhkarSchedule: AdhkarScheduleSettings;
+  nufaisAutoSchedule: NufaisAutoScheduleSettings;
   fridayKahf: FridayKahfSettings;
   duha: DuhaReminderSettings;
   randomDhikr: RandomDhikrReminderSettings;
-  /** Pressing hardware Volume Up or Volume Down immediately stops any active app audio */
+  /** Pressing hardware Volume Up or Volume Down immediately stops Adhan/Iqamah audio */
   stopAudioOnVolumeKey: boolean;
+  /** Automatically reset Adhkar counters to 0 whenever exiting an Adhkar section */
+  autoResetAdhkarOnExit: boolean;
 }
 
 export const ADVANCED_WORSHIP_STORAGE_KEY = 'ruqyah_advanced_worship_v1';
@@ -94,6 +109,14 @@ export const DEFAULT_ADVANCED_WORSHIP_SETTINGS: AdvancedWorshipSettings = {
     morningTimeHHMM: '06:15',
     eveningAutoNotify: true,
     eveningTimeHHMM: '17:15',
+    sleepAutoNotify: false,
+    sleepTimeHHMM: '22:00',
+  },
+  nufaisAutoSchedule: {
+    sakinahEnabled: false,
+    sakinahTimeHHMM: '21:30',
+    ruqyahEnabled: false,
+    ruqyahTimeHHMM: '20:00',
   },
   fridayKahf: {
     enabled: true,
@@ -120,6 +143,7 @@ export const DEFAULT_ADVANCED_WORSHIP_SETTINGS: AdvancedWorshipSettings = {
     showScreenOverlay: true,
   },
   stopAudioOnVolumeKey: true,
+  autoResetAdhkarOnExit: true,
 };
 
 export function loadAdvancedWorshipSettings(): AdvancedWorshipSettings {
@@ -142,6 +166,10 @@ export function loadAdvancedWorshipSettings(): AdvancedWorshipSettings {
       adhkarSchedule: {
         ...DEFAULT_ADVANCED_WORSHIP_SETTINGS.adhkarSchedule,
         ...(parsed.adhkarSchedule || {}),
+      },
+      nufaisAutoSchedule: {
+        ...DEFAULT_ADVANCED_WORSHIP_SETTINGS.nufaisAutoSchedule,
+        ...(parsed.nufaisAutoSchedule || {}),
       },
       fridayKahf: {
         ...DEFAULT_ADVANCED_WORSHIP_SETTINGS.fridayKahf,
@@ -551,7 +579,16 @@ function parseHHMM(hhmm: string, fallbackH = 8, fallbackM = 0): { h: number; m: 
 export interface ExtraNativeAlarmPayload {
   id: number;
   triggerAtMs: number;
-  alarmType: 'iqamah' | 'duha' | 'kahf' | 'adhkar_morning' | 'adhkar_evening' | 'random_dhikr';
+  alarmType:
+    | 'iqamah'
+    | 'duha'
+    | 'kahf'
+    | 'adhkar_morning'
+    | 'adhkar_evening'
+    | 'adhkar_sleep'
+    | 'nufais_sakinah'
+    | 'nufais_ruqyah'
+    | 'random_dhikr';
   titleAr: string;
   bodyAr: string;
   prayerId?: string;
@@ -713,6 +750,54 @@ export function buildExtraNativeAlarms(options: {
           playSound: true,
           showOverlay: false,
           audioPath: 'public/audio/adhkar/evening_alafasy.mp3',
+        });
+      }
+    }
+    if (advanced.adhkarSchedule.sleepAutoNotify) {
+      const { h, m } = parseHHMM(advanced.adhkarSchedule.sleepTimeHHMM, 22, 0);
+      const t = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, h, m, 0, 0);
+      if (t.getTime() > nowMs + 2000) {
+        list.push({
+          id: 4120 + d,
+          triggerAtMs: t.getTime(),
+          alarmType: 'adhkar_sleep',
+          titleAr: '🌌 حَانَ مَوْعِدُ أَذْكَارِ النَّوْمِ التِّلْقَائِيَّةِ',
+          bodyAr: 'تُعرض الآن أذكار النوم المباركة للحفظ والطمأنينة قبل النوم.',
+          playSound: false,
+          showOverlay: true,
+          audioPath: '',
+        });
+      }
+    }
+    if (advanced.nufaisAutoSchedule?.sakinahEnabled) {
+      const { h, m } = parseHHMM(advanced.nufaisAutoSchedule.sakinahTimeHHMM, 21, 30);
+      const t = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, h, m, 0, 0);
+      if (t.getTime() > nowMs + 2000) {
+        list.push({
+          id: 4130 + d,
+          triggerAtMs: t.getTime(),
+          alarmType: 'nufais_sakinah',
+          titleAr: '✨ آيَاتُ السَّكِينَةِ (بِصَوْتِ الشَّيْخِ أَحْمَد النُّفَيْس)',
+          bodyAr: 'تعمل الآن تلقائياً بالصوت والصور والتركيز كلمةً بكلمة.',
+          playSound: false,
+          showOverlay: true,
+          audioPath: '',
+        });
+      }
+    }
+    if (advanced.nufaisAutoSchedule?.ruqyahEnabled) {
+      const { h, m } = parseHHMM(advanced.nufaisAutoSchedule.ruqyahTimeHHMM, 20, 0);
+      const t = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, h, m, 0, 0);
+      if (t.getTime() > nowMs + 2000) {
+        list.push({
+          id: 4140 + d,
+          triggerAtMs: t.getTime(),
+          alarmType: 'nufais_ruqyah',
+          titleAr: '🛡️ الرُّقْيَةُ الشَّرْعِيَّةُ (بِصَوْتِ الشَّيْخِ أَحْمَد النُّفَيْس)',
+          bodyAr: 'تعمل الآن تلقائياً بالصوت والصور والتركيز كلمةً بكلمة.',
+          playSound: false,
+          showOverlay: true,
+          audioPath: '',
         });
       }
     }

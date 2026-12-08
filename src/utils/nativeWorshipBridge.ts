@@ -41,6 +41,9 @@ export interface LaunchTriggerInfo {
     | 'kahf'
     | 'adhkar_morning'
     | 'adhkar_evening'
+    | 'adhkar_sleep'
+    | 'nufais_sakinah'
+    | 'nufais_ruqyah'
     | 'random_dhikr'
     | 'none';
   prayerId?: string;
