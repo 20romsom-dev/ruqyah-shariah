@@ -24,7 +24,7 @@ import android.widget.TextView;
  */
 public class DhikrOverlayManager {
     private static final String TAG = "DhikrOverlayManager";
-    private static final long AUTO_DISMISS_MS = 20_000L;
+    private static final long AUTO_DISMISS_MS = 10_000L;
 
     private static final Handler mainHandler = new Handler(Looper.getMainLooper());
     private static View currentOverlayView = null;

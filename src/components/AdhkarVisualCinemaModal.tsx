@@ -111,6 +111,8 @@ export const AdhkarVisualCinemaModal: React.FC<AdhkarVisualCinemaModalProps> = (
             rafRef.current = requestAnimationFrame(tickNative);
           } else {
             setIsPlaying(false);
+            onClose();
+            RuqyahWorshipBridge.releaseScreen(true).catch(() => {});
           }
         };
         rafRef.current = requestAnimationFrame(tickNative);
@@ -129,14 +131,25 @@ export const AdhkarVisualCinemaModal: React.FC<AdhkarVisualCinemaModalProps> = (
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initialKind, autoPlay, nativeAudioAlreadyPlaying, startedAtMs]);
 
-  // Listen to hardware Volume Up / Volume Down global stop signal
+  // Listen to hardware Volume Up / Volume Down global stop signal & native completion
   useEffect(() => {
     const onStopAll = () => {
       stopAudio();
     };
+    const onNativeDone = () => {
+      if (isOpen && (usingNativeSync || nativeAudioAlreadyPlaying)) {
+        stopAudio();
+        onClose();
+        RuqyahWorshipBridge.releaseScreen(true).catch(() => {});
+      }
+    };
     window.addEventListener('ruqyah-stop-all-audio', onStopAll);
-    return () => window.removeEventListener('ruqyah-stop-all-audio', onStopAll);
-  }, []);
+    window.addEventListener('ruqyah-adhan-completed', onNativeDone);
+    return () => {
+      window.removeEventListener('ruqyah-stop-all-audio', onStopAll);
+      window.removeEventListener('ruqyah-adhan-completed', onNativeDone);
+    };
+  }, [isOpen, usingNativeSync, nativeAudioAlreadyPlaying, onClose]);
 
   const stopAudio = () => {
     if (rafRef.current !== null) {

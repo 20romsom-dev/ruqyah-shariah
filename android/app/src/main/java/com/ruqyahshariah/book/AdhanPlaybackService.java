@@ -759,6 +759,7 @@ public class AdhanPlaybackService extends Service {
 
     private void stopCurrentAudioAndService() {
         boolean wasAdhanOrIqamah = isAdhanOrIqamahPlaying;
+        String finishedMode = currentPlayingMode;
         currentPlayingMode = "none";
         isAdhanOrIqamahPlaying = false;
         unregisterVolumeButtonStopWatcher();
@@ -767,8 +768,11 @@ public class AdhanPlaybackService extends Service {
         }
         stopMediaPlayerOnly();
         clearActiveTriggerPrefs();
-        if (wasAdhanOrIqamah) {
+        if (wasAdhanOrIqamah || "adhkar_morning".equals(finishedMode) || "adhkar_evening".equals(finishedMode)) {
             RuqyahWorshipPlugin.dispatchAdhanCompletedToWebView();
+            MainActivity.releaseScreenStatic(true);
+        } else if ("salawat".equals(finishedMode) || "random_dhikr".equals(finishedMode) || "duha".equals(finishedMode)) {
+            DhikrOverlayManager.dismiss();
         }
         if (wakeLock != null && wakeLock.isHeld()) {
             try {

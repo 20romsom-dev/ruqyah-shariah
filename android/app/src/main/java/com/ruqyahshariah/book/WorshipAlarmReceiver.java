@@ -130,11 +130,11 @@ public class WorshipAlarmReceiver extends BroadcastReceiver {
             PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
             if (pm == null) return;
             int flags = wakeScreen
-                ? (PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP | PowerManager.ON_AFTER_RELEASE)
+                ? (PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP)
                 : PowerManager.PARTIAL_WAKE_LOCK;
             PowerManager.WakeLock wl = pm.newWakeLock(flags, "ruqyah:alarmReceiverWake");
             wl.setReferenceCounted(false);
-            wl.acquire(10_000L);
+            wl.acquire(3_000L);
         } catch (Exception e) {
             Log.w(TAG, "WakeLock acquire warning", e);
         }

@@ -12,11 +12,15 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
 
+import java.lang.ref.WeakReference;
+
 public class MainActivity extends BridgeActivity {
+    private static WeakReference<MainActivity> activeInstance;
     private FlipSilenceDetector flipSilenceDetector;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        activeInstance = new WeakReference<>(this);
         registerPlugin(RuqyahWorshipPlugin.class);
         super.onCreate(savedInstanceState);
         applyLockScreenFlags();
@@ -157,18 +161,27 @@ public class MainActivity extends BridgeActivity {
     private void applyLockScreenFlags() {
         Intent i = getIntent();
         boolean isAdhanWake = i != null && i.getBooleanExtra("launchedFromNotification", false);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            setShowWhenLocked(true);
-            setTurnScreenOn(true);
-        } else {
-            getWindow().addFlags(
-                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED |
-                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
-            );
-        }
         launchedByAlarm = isAdhanWake;
         if (isAdhanWake) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                setShowWhenLocked(true);
+                setTurnScreenOn(true);
+            } else {
+                getWindow().addFlags(
+                    WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED |
+                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+                );
+            }
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        } else {
+            releaseScreen(false);
+        }
+    }
+
+    public static void releaseScreenStatic(boolean sendToBack) {
+        MainActivity act = activeInstance != null ? activeInstance.get() : null;
+        if (act != null && !act.isFinishing() && !act.isDestroyed()) {
+            act.releaseScreen(sendToBack);
         }
     }
 
@@ -183,7 +196,10 @@ public class MainActivity extends BridgeActivity {
                 setShowWhenLocked(false);
                 setTurnScreenOn(false);
             }
-            if (sendToBack && launchedByAlarm) moveTaskToBack(true);
+            if (sendToBack && launchedByAlarm) {
+                launchedByAlarm = false;
+                moveTaskToBack(true);
+            }
         });
     }
 }

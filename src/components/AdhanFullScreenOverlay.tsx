@@ -58,6 +58,7 @@ export const AdhanFullScreenOverlay: React.FC<AdhanFullScreenOverlayProps> = ({
       }
       RuqyahWorshipBridge.stopActiveAudioService().catch(() => {});
       RuqyahWorshipBridge.clearLaunchTrigger().catch(() => {});
+      RuqyahWorshipBridge.releaseScreen(true).catch(() => {});
       onDismiss();
     };
     const onNativeCompleted = () => {
@@ -66,6 +67,7 @@ export const AdhanFullScreenOverlay: React.FC<AdhanFullScreenOverlayProps> = ({
         audioRef.current = null;
       }
       RuqyahWorshipBridge.clearLaunchTrigger().catch(() => {});
+      RuqyahWorshipBridge.releaseScreen(true).catch(() => {});
       onDismiss();
     };
     window.addEventListener('ruqyah-stop-all-audio', onStopAll);
