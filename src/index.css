@@ -10432,11 +10432,14 @@ button:active:not(:disabled),
   .prayer-card-actions-bar {
     display: flex;
     flex-wrap: nowrap;
+    justify-content: flex-start;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
     gap: 8px;
-    padding-bottom: 2px;
+    padding: 2px 2px 4px;
+    width: 100%;
+    flex-shrink: 0;
   }
 
   .prayer-card-actions-bar::-webkit-scrollbar {
@@ -10454,14 +10457,20 @@ button:active:not(:disabled),
   /* Play-Store Horizontal Snap Carousel for Cinema Promo Cards on Mobile */
   .cinema-quick-cards-row {
     display: flex !important;
+    flex-direction: row !important;
     flex-wrap: nowrap !important;
+    flex-shrink: 0 !important;
+    width: 100% !important;
+    min-height: 146px !important;
     overflow-x: auto !important;
+    overflow-y: hidden !important;
     -webkit-overflow-scrolling: touch;
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
     gap: 10px;
-    padding: 2px 2px 6px;
+    padding: 4px 2px 8px;
     margin-bottom: 14px;
+    align-items: stretch;
   }
 
   .cinema-quick-cards-row::-webkit-scrollbar {
@@ -10469,9 +10478,10 @@ button:active:not(:disabled),
   }
 
   .cinema-promo-card {
-    flex: 0 0 80vw;
+    flex: 0 0 80vw !important;
     max-width: 310px;
-    min-height: 126px;
+    height: 134px;
+    min-height: 134px;
     scroll-snap-align: start;
     border-radius: 18px;
   }
