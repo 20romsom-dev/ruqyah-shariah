@@ -1532,12 +1532,12 @@ export function App() {
             id="nav-tab-adhan-settings"
             className={`bottom-nav-item ${worshipModalOpen ? 'is-active' : ''}`}
             onClick={() => {
-              setWorshipModalTab('adhan');
+              setWorshipModalTab('auto_overlays');
               setWorshipModalOpen(true);
             }}
           >
             <Settings size={18} />
-            <span>الأَذَان</span>
+            <span>الإِعْدَادَات</span>
           </button>
         </nav>
       )}

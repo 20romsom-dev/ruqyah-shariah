@@ -10154,3 +10154,620 @@ body,
   opacity: 0.8;
   line-height: 1.45;
 }
+
+/* ============================================================================
+   v11.9.0 — GOOGLE PLAY STORE POLISH, MOBILE RESPONSIVENESS & 4 NEW THEMES
+   ============================================================================ */
+
+/* 1. Global Mobile Touch & Overflow Hygiene */
+html,
+body,
+#root,
+.app-sanctuary-shell {
+  max-width: 100vw;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+a,
+.quick-lib-icon-tile,
+.cinema-promo-card,
+.library-book-card,
+.islam-now-feature-card,
+.prayer-action-btn,
+.worship-tab-btn,
+.theme-card,
+.bottom-nav-item {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+button:active:not(:disabled),
+.quick-lib-icon-tile:active,
+.cinema-promo-card:active,
+.islam-now-feature-card:active,
+.theme-card:active {
+  transform: scale(0.97);
+}
+
+/* 2. Theme Badge Pill in Appearance Modal */
+.theme-swatch {
+  position: relative;
+}
+
+.theme-new-pill {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  font-size: 0.6rem;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f59e0b, #eab308);
+  color: #111827;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+/* 3. Bottom Navigation Bar — Native Play-Store Feel + Safe-Area Support */
+.sanctuary-bottom-tabbar {
+  height: auto;
+  min-height: 64px;
+  padding: 6px 6px max(8px, env(safe-area-inset-bottom, 8px));
+  gap: 2px;
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.28);
+}
+
+.bottom-nav-item {
+  position: relative;
+  min-height: 50px;
+  padding: 6px 2px 4px;
+  gap: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  border-radius: 14px;
+  transition: color 0.18s ease, background 0.18s ease, transform 0.14s ease;
+}
+
+.bottom-nav-item.is-active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 24%;
+  right: 24%;
+  height: 3px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(90deg, #d9a432, #fde68a, #d9a432);
+}
+
+.bottom-nav-item .bottom-nav-ai-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  object-fit: cover;
+  border: 1px solid hsla(43, 85%, 62%, 0.65);
+}
+
+.app-sanctuary-shell.has-bottom-nav .home-menu-scroll-stage {
+  padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+}
+
+/* 4. Settings Modal — Single-Row Scrollable Tabs & Mobile Bottom-Sheet Polish */
+.worship-modal-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  padding: 10px 14px;
+  gap: 8px;
+}
+
+.worship-modal-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.worship-tab-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  scroll-snap-align: start;
+  padding: 8px 13px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  transition: all 0.18s ease;
+}
+
+@media (max-width: 640px) {
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .worship-settings-modal {
+    width: 100%;
+    max-width: 100%;
+    height: 92dvh;
+    max-height: 92dvh;
+    border-radius: 24px 24px 0 0;
+    border-bottom: none;
+    border-left: none;
+    border-right: none;
+  }
+
+  .worship-modal-header {
+    padding: 14px 16px 12px;
+  }
+
+  .worship-modal-title {
+    font-size: 1.02rem;
+    line-height: 1.3;
+  }
+
+  .worship-modal-body {
+    padding: 12px 14px calc(24px + env(safe-area-inset-bottom, 12px));
+  }
+
+  .settings-modern-card-head {
+    flex-wrap: wrap;
+  }
+
+  .settings-modern-card-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .settings-time-field {
+    justify-content: space-between;
+  }
+
+  .appearance-sheet {
+    width: 100%;
+    max-width: 100%;
+    max-height: 90dvh;
+    border-radius: 24px 24px 0 0;
+  }
+
+  .theme-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+}
+
+/* 5. Mobile Dashboard Polish (360px - 768px) */
+@media (max-width: 768px) {
+  .home-menu-topbar {
+    padding: max(10px, env(safe-area-inset-top, 10px)) 12px 10px;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .home-brand-pill {
+    font-size: 0.74rem;
+    padding: 5px 10px;
+    gap: 6px;
+    white-space: nowrap;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .home-menu-actions {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .home-menu-actions .topbar-btn {
+    padding: 6px 9px;
+    font-size: 0.7rem;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+
+  .home-menu-scroll-stage {
+    padding-left: 12px;
+    padding-right: 12px;
+    padding-top: 10px;
+  }
+
+  .prayer-dashboard-hero-card {
+    padding: 14px 12px;
+    border-radius: 20px;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .prayer-card-top-row {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .prayer-city-pill {
+    font-size: 0.78rem;
+    padding: 5px 11px;
+    max-width: 56%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .prayer-dates-stack {
+    font-size: 0.7rem;
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  .prayer-next-banner {
+    padding: 12px 14px;
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+
+  .next-prayer-name {
+    font-size: 1.28rem;
+  }
+
+  .next-prayer-countdown-box {
+    padding: 7px 12px;
+    flex-shrink: 0;
+  }
+
+  .countdown-digits {
+    font-size: 1.15rem;
+  }
+
+  .prayer-six-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .prayer-time-cell {
+    padding: 8px 6px;
+    border-radius: 12px;
+  }
+
+  /* Single-row horizontal scrollable action pills on mobile */
+  .prayer-card-actions-bar {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 8px;
+    padding-bottom: 2px;
+  }
+
+  .prayer-card-actions-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .prayer-action-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 8px 12px;
+    font-size: 0.76rem;
+    border-radius: 12px;
+  }
+
+  /* Play-Store Horizontal Snap Carousel for Cinema Promo Cards on Mobile */
+  .cinema-quick-cards-row {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    gap: 10px;
+    padding: 2px 2px 6px;
+    margin-bottom: 14px;
+  }
+
+  .cinema-quick-cards-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .cinema-promo-card {
+    flex: 0 0 80vw;
+    max-width: 310px;
+    min-height: 126px;
+    scroll-snap-align: start;
+    border-radius: 18px;
+  }
+
+  .cinema-promo-body h3 {
+    font-size: 0.96rem;
+    line-height: 1.35;
+  }
+
+  .cinema-promo-body p {
+    font-size: 0.74rem;
+    line-height: 1.45;
+  }
+
+  /* Crisp 3-Column Library Icons Grid */
+  .library-quick-icons-row {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .quick-lib-icon-tile {
+    padding: 10px 5px;
+    border-radius: 16px;
+    min-height: 98px;
+    justify-content: center;
+  }
+
+  .quick-lib-icon-tile img {
+    width: 48px;
+    height: 48px;
+    border-radius: 13px;
+  }
+
+  .quick-lib-icon-tile span {
+    font-size: 0.7rem;
+    line-height: 1.28;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .dashboard-section-title {
+    font-size: 1.12rem;
+  }
+
+  .dashboard-section-sub {
+    font-size: 0.76rem;
+  }
+}
+
+/* ============================================================================
+   6. FOUR NEW LUXURY PLAY-STORE THEMES (WHOLE-APP COHESIVE PALETTES)
+   ============================================================================ */
+
+/* THEME A: KAABA OBSIDIAN (TRUE AMOLED BLACK + 24K GOLD) */
+[data-theme='kaaba-obsidian'] {
+  --emerald-950: #040406;
+  --emerald-900: #0b0c10;
+  --emerald-800: #14161e;
+  --emerald-700: #222530;
+  --paper-base: #0d0e13;
+  --paper-warm: #13151d;
+  --paper-edge: #1c1f2b;
+  --ink-primary: #f6efe0;
+  --ink-secondary: #cbb992;
+  --ink-muted: #93866a;
+  --gold-main: #eab308;
+  --gold-bright: #fde047;
+  --gold-deep: #a16207;
+  --border-ornate: #4f3d16;
+}
+
+[data-theme='kaaba-obsidian'].app-sanctuary-shell,
+[data-theme='kaaba-obsidian'] .sanctuary-home-menu {
+  background: radial-gradient(circle at top, #131318 0%, #050507 65%, #000000 100%) !important;
+}
+
+[data-theme='kaaba-obsidian'] .sanctuary-topbar,
+[data-theme='kaaba-obsidian'] .home-menu-topbar,
+[data-theme='kaaba-obsidian'] .sanctuary-bottom-tabbar,
+[data-theme='kaaba-obsidian'] .sanctuary-audio-footer {
+  background: rgba(5, 5, 7, 0.96) !important;
+  border-color: rgba(234, 179, 8, 0.34) !important;
+}
+
+[data-theme='kaaba-obsidian'] .prayer-dashboard-hero-card,
+[data-theme='kaaba-obsidian'] .quick-lib-icon-tile,
+[data-theme='kaaba-obsidian'] .library-book-card,
+[data-theme='kaaba-obsidian'] .worship-settings-modal {
+  background: linear-gradient(145deg, #101116, #070709) !important;
+  border-color: rgba(234, 179, 8, 0.38) !important;
+}
+
+[data-theme='kaaba-obsidian'] .book-paper-page,
+[data-theme='kaaba-obsidian'] .mushaf-sacred-page,
+[data-theme='kaaba-obsidian'] .mushaf-inner-scroll-frame {
+  background: #0d0e13 !important;
+  color: #f6efe0 !important;
+  border-color: rgba(234, 179, 8, 0.3) !important;
+}
+
+/* THEME B: MAKKAH MARBLE (MODERN LUXURY DAYLIGHT MARBLE + CHAMPAGNE GOLD) */
+[data-theme='makkah-marble'] {
+  --emerald-950: #f3efe6;
+  --emerald-900: #ebe5d8;
+  --emerald-800: #ded6c5;
+  --emerald-700: #b8860b;
+  --paper-base: #fffdf9;
+  --paper-warm: #f8f4ec;
+  --paper-edge: #e5dccb;
+  --ink-primary: #1c1917;
+  --ink-secondary: #44403c;
+  --ink-muted: #78716c;
+  --gold-main: #b8860b;
+  --gold-bright: #d97706;
+  --gold-deep: #854d0e;
+  --border-ornate: #d6c39c;
+}
+
+[data-theme='makkah-marble'].app-sanctuary-shell,
+[data-theme='makkah-marble'] .sanctuary-home-menu {
+  background: linear-gradient(180deg, #faf7f0 0%, #f1ece1 100%) !important;
+  color: #1c1917 !important;
+}
+
+[data-theme='makkah-marble'] .home-menu-topbar,
+[data-theme='makkah-marble'] .sanctuary-topbar,
+[data-theme='makkah-marble'] .sanctuary-bottom-tabbar {
+  background: rgba(255, 253, 249, 0.96) !important;
+  border-color: rgba(184, 134, 11, 0.28) !important;
+  color: #1c1917 !important;
+}
+
+[data-theme='makkah-marble'] .home-brand-pill {
+  background: rgba(184, 134, 11, 0.12) !important;
+  color: #5c4007 !important;
+  border-color: rgba(184, 134, 11, 0.35) !important;
+}
+
+[data-theme='makkah-marble'] .bottom-nav-item {
+  color: #57534e !important;
+}
+
+[data-theme='makkah-marble'] .bottom-nav-item.is-active {
+  color: #9a6b08 !important;
+  background: rgba(184, 134, 11, 0.14) !important;
+}
+
+[data-theme='makkah-marble'] .prayer-dashboard-hero-card {
+  background: linear-gradient(145deg, #ffffff, #f7f1e3) !important;
+  border-color: rgba(184, 134, 11, 0.38) !important;
+  box-shadow: 0 12px 30px rgba(120, 90, 30, 0.12) !important;
+  color: #1c1917 !important;
+}
+
+[data-theme='makkah-marble'] .prayer-city-pill {
+  background: rgba(184, 134, 11, 0.12) !important;
+  color: #5c4007 !important;
+}
+
+[data-theme='makkah-marble'] .prayer-dates-stack,
+[data-theme='makkah-marble'] .next-prayer-clock,
+[data-theme='makkah-marble'] .dashboard-section-sub {
+  color: #57534e !important;
+}
+
+[data-theme='makkah-marble'] .prayer-date-hijri,
+[data-theme='makkah-marble'] .next-prayer-kicker,
+[data-theme='makkah-marble'] .dashboard-section-title {
+  color: #9a6b08 !important;
+}
+
+[data-theme='makkah-marble'] .prayer-next-banner {
+  background: linear-gradient(120deg, rgba(217, 164, 50, 0.16), rgba(245, 238, 222, 0.85)) !important;
+  border-color: rgba(184, 134, 11, 0.35) !important;
+}
+
+[data-theme='makkah-marble'] .next-prayer-name {
+  color: #1c1917 !important;
+}
+
+[data-theme='makkah-marble'] .next-prayer-countdown-box {
+  background: #1f2937 !important;
+}
+
+[data-theme='makkah-marble'] .prayer-time-cell {
+  background: rgba(184, 134, 11, 0.06) !important;
+  border-color: rgba(184, 134, 11, 0.18) !important;
+  color: #1c1917 !important;
+}
+
+[data-theme='makkah-marble'] .prayer-time-cell.is-next-active {
+  background: rgba(184, 134, 11, 0.2) !important;
+  border-color: #b8860b !important;
+}
+
+[data-theme='makkah-marble'] .prayer-action-btn:not(.primary-gold) {
+  background: #ffffff !important;
+  color: #292524 !important;
+  border-color: rgba(184, 134, 11, 0.32) !important;
+}
+
+[data-theme='makkah-marble'] .quick-lib-icon-tile,
+[data-theme='makkah-marble'] .library-book-card {
+  background: #ffffff !important;
+  color: #1c1917 !important;
+  border-color: rgba(184, 134, 11, 0.28) !important;
+  box-shadow: 0 4px 14px rgba(120, 90, 30, 0.08) !important;
+}
+
+[data-theme='makkah-marble'] .book-paper-page,
+[data-theme='makkah-marble'] .mushaf-inner-scroll-frame {
+  background: #fffdf9 !important;
+  color: #1c1917 !important;
+}
+
+/* THEME C: MADINAH SAGE (SERENE PROPHETIC MOSQUE SAGE GREEN + PEARL) */
+[data-theme='madinah-sage'] {
+  --emerald-950: #0a241c;
+  --emerald-900: #11382c;
+  --emerald-800: #184e3d;
+  --emerald-700: #1f8a65;
+  --paper-base: #f2f8f4;
+  --paper-warm: #e6f2ea;
+  --paper-edge: #cfe5d8;
+  --ink-primary: #0f2920;
+  --ink-secondary: #285243;
+  --ink-muted: #52796b;
+  --gold-main: #2a9d74;
+  --gold-bright: #52c49b;
+  --gold-deep: #16654a;
+  --border-ornate: #7ab89f;
+}
+
+[data-theme='madinah-sage'].app-sanctuary-shell,
+[data-theme='madinah-sage'] .sanctuary-home-menu {
+  background: linear-gradient(180deg, #0d2f24 0%, #092119 100%) !important;
+}
+
+[data-theme='madinah-sage'] .prayer-dashboard-hero-card,
+[data-theme='madinah-sage'] .quick-lib-icon-tile,
+[data-theme='madinah-sage'] .worship-settings-modal {
+  background: linear-gradient(145deg, rgba(16, 62, 47, 0.96), rgba(10, 41, 31, 0.96)) !important;
+  border-color: rgba(82, 196, 155, 0.42) !important;
+}
+
+[data-theme='madinah-sage'] .book-paper-page,
+[data-theme='madinah-sage'] .mushaf-inner-scroll-frame {
+  background: #f2f8f4 !important;
+  color: #0f2920 !important;
+}
+
+/* THEME D: ANDALUS TEAL (DEEP CORDOBA TURQUOISE + PEARL) */
+[data-theme='andalus-teal'] {
+  --emerald-950: #041820;
+  --emerald-900: #082733;
+  --emerald-800: #0e3b4c;
+  --emerald-700: #155e75;
+  --paper-base: #0b242e;
+  --paper-warm: #10313e;
+  --paper-edge: #1a4759;
+  --ink-primary: #ecfdfa;
+  --ink-secondary: #99f6e4;
+  --ink-muted: #5eead4;
+  --gold-main: #2dd4bf;
+  --gold-bright: #5eead4;
+  --gold-deep: #0f766e;
+  --border-ornate: #1d6473;
+}
+
+[data-theme='andalus-teal'].app-sanctuary-shell,
+[data-theme='andalus-teal'] .sanctuary-home-menu {
+  background: radial-gradient(circle at top, #0c3544 0%, #051b24 70%, #031117 100%) !important;
+}
+
+[data-theme='andalus-teal'] .sanctuary-topbar,
+[data-theme='andalus-teal'] .home-menu-topbar,
+[data-theme='andalus-teal'] .sanctuary-bottom-tabbar,
+[data-theme='andalus-teal'] .sanctuary-audio-footer {
+  background: rgba(4, 24, 32, 0.96) !important;
+  border-color: rgba(45, 212, 191, 0.34) !important;
+}
+
+[data-theme='andalus-teal'] .prayer-dashboard-hero-card,
+[data-theme='andalus-teal'] .quick-lib-icon-tile,
+[data-theme='andalus-teal'] .library-book-card,
+[data-theme='andalus-teal'] .worship-settings-modal {
+  background: linear-gradient(145deg, rgba(11, 46, 59, 0.96), rgba(6, 28, 37, 0.96)) !important;
+  border-color: rgba(45, 212, 191, 0.38) !important;
+}
+
+[data-theme='andalus-teal'] .book-paper-page,
+[data-theme='andalus-teal'] .mushaf-sacred-page,
+[data-theme='andalus-teal'] .mushaf-inner-scroll-frame {
+  background: #0b242e !important;
+  color: #ecfdfa !important;
+  border-color: rgba(45, 212, 191, 0.3) !important;
+}

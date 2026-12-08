@@ -1,5 +1,9 @@
 export type BookThemeId =
   | 'emerald-cream'
+  | 'kaaba-obsidian'
+  | 'makkah-marble'
+  | 'madinah-sage'
+  | 'andalus-teal'
   | 'pure-light'
   | 'amber-parchment'
   | 'midnight-gold'
@@ -12,6 +16,7 @@ export interface BookThemeOption {
   id: BookThemeId;
   name: string;
   subtitle: string;
+  badge?: string;
   swatchBg: string;
   swatchPaper: string;
   swatchAccent: string;
@@ -28,17 +33,46 @@ export const BOOK_THEMES: BookThemeOption[] = [
     id: 'emerald-cream',
     name: 'المصحف الملكي',
     subtitle: 'زمردي وورق شاموا عاجي',
+    badge: 'الافتراضي',
     swatchBg: '#062018',
     swatchPaper: '#fbf5e6',
     swatchAccent: '#d9a432',
   },
   {
-    id: 'pure-light',
-    name: 'النهار الساطع',
-    subtitle: 'صفحة بيضاء ناصعة وحبر فاحم',
-    swatchBg: '#e8e4da',
-    swatchPaper: '#ffffff',
-    swatchAccent: '#0d5940',
+    id: 'kaaba-obsidian',
+    name: 'كسوة الكعبة (AMOLED)',
+    subtitle: 'أسود فاحم موفّر للبطارية وذهب خالص',
+    badge: 'جديد',
+    swatchBg: '#050507',
+    swatchPaper: '#0d0e12',
+    swatchAccent: '#eab308',
+  },
+  {
+    id: 'makkah-marble',
+    name: 'رخام الحرم المكي',
+    subtitle: 'رخامي فاتح عصري وذهب شامبين',
+    badge: 'جديد',
+    swatchBg: '#f3efe6',
+    swatchPaper: '#fffdf9',
+    swatchAccent: '#b8860b',
+  },
+  {
+    id: 'madinah-sage',
+    name: 'الروضة النبوية',
+    subtitle: 'أخضر نعناعي هادئ وورق لؤلؤي مريح',
+    badge: 'جديد',
+    swatchBg: '#0c2b22',
+    swatchPaper: '#eef6f1',
+    swatchAccent: '#1f8a65',
+  },
+  {
+    id: 'andalus-teal',
+    name: 'فيروز قرطبة',
+    subtitle: 'أزرق فيروزي عميق وإضاءة زمردية',
+    badge: 'جديد',
+    swatchBg: '#061d26',
+    swatchPaper: '#0d2b36',
+    swatchAccent: '#2dd4bf',
   },
   {
     id: 'midnight-gold',
@@ -47,6 +81,14 @@ export const BOOK_THEMES: BookThemeOption[] = [
     swatchBg: '#070a10',
     swatchPaper: '#121722',
     swatchAccent: '#f0c45a',
+  },
+  {
+    id: 'pure-light',
+    name: 'النهار الساطع',
+    subtitle: 'صفحة بيضاء ناصعة وحبر فاحم',
+    swatchBg: '#e8e4da',
+    swatchPaper: '#ffffff',
+    swatchAccent: '#0d5940',
   },
   {
     id: 'rose-ivory',

@@ -141,7 +141,7 @@ export const AppearanceModal: React.FC<AppearanceModalProps> = ({
           <section className="appearance-section">
             <div className="appearance-section-label">
               <Palette size={14} />
-              <span>اخْتَرْ ثِيمَ القِرَاءَةِ</span>
+              <span>اخْتَرْ ثِيمَ التَّطْبِيقِ وَالقِرَاءَةِ ({toArabicDigits(BOOK_THEMES.length)} ثيمات)</span>
             </div>
             <div className="theme-grid">
               {BOOK_THEMES.map((t) => {
@@ -165,6 +165,9 @@ export const AppearanceModal: React.FC<AppearanceModalProps> = ({
                           borderColor: t.swatchAccent,
                         }}
                       />
+                      {t.badge && !active && (
+                        <span className="theme-new-pill">{t.badge}</span>
+                      )}
                       {active && (
                         <span className="theme-check-badge">
                           <Check size={11} />

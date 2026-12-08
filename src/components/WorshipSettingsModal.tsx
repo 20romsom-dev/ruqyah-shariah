@@ -121,8 +121,8 @@ export const WorshipSettingsModal: React.FC<WorshipSettingsModalProps> = ({
 
   const [permStatus, setPermStatus] = useState<WorshipPermissionStatus | null>(null);
   const [appVersion, setAppVersion] = useState<{ versionName: string; versionCode: number }>({
-    versionName: '11.8.0',
-    versionCode: 29,
+    versionName: '11.9.0',
+    versionCode: 30,
   });
   const [flipToSilence, setFlipToSilence] = useState<boolean>(() => {
     try {
