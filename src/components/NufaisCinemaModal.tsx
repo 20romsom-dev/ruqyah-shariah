@@ -17,10 +17,12 @@ import {
 import {
   NUFAIS_CINEMA_ITEMS,
   NUFAIS_CINEMA_GALLERY,
+  NUFAIS_CINEMA_TRACKS,
   NUFAIS_YOUTUBE_LINKS,
   type NufaisCinemaKind,
   type NufaisCinemaVerseItem,
 } from '../data/nufaisCinemaData';
+import { RuqyahWorshipBridge } from '../utils/nativeWorshipBridge';
 import { toArabicDigits } from '../utils/arabicNumerals';
 
 interface NufaisCinemaModalProps {
@@ -36,6 +38,45 @@ function cleanArabicWeight(word: string): number {
   return Math.max(2, base.length);
 }
 
+const AUDIO_CACHE_NAME = 'islamnow-nufais-audio-v1';
+
+async function resolveNufaisAudioSource(kind: NufaisCinemaKind): Promise<string> {
+  const track = NUFAIS_CINEMA_TRACKS[kind];
+  const candidates = RuqyahWorshipBridge.isNative()
+    ? [track.primaryUrl, track.fallbackUrl]
+    : [track.localPath, track.primaryUrl, track.fallbackUrl];
+
+  // Check offline Cache Storage first for instant offline playback
+  if (typeof caches !== 'undefined') {
+    try {
+      const cache = await caches.open(AUDIO_CACHE_NAME);
+      for (const url of candidates) {
+        const hit = await cache.match(url);
+        if (hit && hit.ok) {
+          const blob = await hit.blob();
+          return URL.createObjectURL(blob);
+        }
+      }
+    } catch {
+      // ignore cache errors
+    }
+  }
+
+  // Background cache warm-up (non-blocking) for future offline plays
+  if (typeof caches !== 'undefined') {
+    caches
+      .open(AUDIO_CACHE_NAME)
+      .then((cache) => {
+        cache.add(candidates[0]).catch(() => {
+          if (candidates[1]) cache.add(candidates[1]).catch(() => {});
+        });
+      })
+      .catch(() => {});
+  }
+
+  return candidates[0];
+}
+
 export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
   isOpen,
   initialKind = 'sakinah',
@@ -44,6 +85,7 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
 }) => {
   const [kind, setKind] = useState<NufaisCinemaKind>(initialKind);
   const [verseIdx, setVerseIdx] = useState<number>(0);
+  const [cycleNum, setCycleNum] = useState<number>(1);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [repeatCurrent, setRepeatCurrent] = useState<boolean>(false);
@@ -53,19 +95,27 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
   const [subImageStep, setSubImageStep] = useState<number>(0);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const loadedUrlRef = useRef<string>('');
+  const blobUrlRef = useRef<string | null>(null);
+  const loadedKindRef = useRef<NufaisCinemaKind | null>(null);
+  const fallbackAttemptedRef = useRef<boolean>(false);
   const rafRef = useRef<number | null>(null);
   const verseIdxRef = useRef<number>(0);
+  const cycleNumRef = useRef<number>(1);
   const kindRef = useRef<NufaisCinemaKind>(initialKind);
   const repeatRef = useRef<boolean>(false);
   const isPlayingRef = useRef<boolean>(false);
 
+  const track = NUFAIS_CINEMA_TRACKS[kind];
   const items: NufaisCinemaVerseItem[] = NUFAIS_CINEMA_ITEMS[kind];
   const activeVerse: NufaisCinemaVerseItem = items[verseIdx] || items[0];
 
   useEffect(() => {
     verseIdxRef.current = verseIdx;
   }, [verseIdx]);
+
+  useEffect(() => {
+    cycleNumRef.current = cycleNum;
+  }, [cycleNum]);
 
   useEffect(() => {
     kindRef.current = kind;
@@ -79,7 +129,7 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
     isPlayingRef.current = isPlaying;
   }, [isPlaying]);
 
-  // Split active verse into Arabic words + cumulative weights for accurate word-by-word focus
+  // Split active verse/dua into Arabic words + cumulative weights for accurate word-by-word focus
   const wordMeta = useMemo(() => {
     const words = activeVerse.text.trim().split(/\s+/);
     const weights = words.map(cleanArabicWeight);
@@ -103,13 +153,14 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
     return verseProgress >= 0.99 ? wordMeta.words.length - 1 : 0;
   }, [isPlaying, verseProgress, wordMeta]);
 
-  // Dynamic background image: each verse has its own scenic artwork, and longer verses smoothly cycle additional scenic artworks
+  // Dynamic background image: each item has its own scenic artwork, plus smooth mid-segment variation on longer passages
   const currentBgImage = useMemo(() => {
-    if (subImageStep === 0) return activeVerse.bgImage;
+    if (subImageStep === 0 && cycleNum === 1) return activeVerse.bgImage;
     const baseIdx = NUFAIS_CINEMA_GALLERY.indexOf(activeVerse.bgImage);
-    const nextIdx = (Math.max(0, baseIdx) + subImageStep) % NUFAIS_CINEMA_GALLERY.length;
+    const offset = subImageStep + (cycleNum - 1) * 3;
+    const nextIdx = (Math.max(0, baseIdx) + offset) % NUFAIS_CINEMA_GALLERY.length;
     return NUFAIS_CINEMA_GALLERY[nextIdx];
-  }, [activeVerse.bgImage, subImageStep]);
+  }, [activeVerse.bgImage, subImageStep, cycleNum]);
 
   const stopRaf = useCallback(() => {
     if (rafRef.current !== null) {
@@ -131,17 +182,13 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
     setIsLoading(false);
   }, [stopRaf]);
 
-  const playVerseAtIndex = useCallback(
-    (targetKind: NufaisCinemaKind, targetIdx: number) => {
-      const list = NUFAIS_CINEMA_ITEMS[targetKind];
-      if (!list || list.length === 0) return;
-      const safeIdx = Math.max(0, Math.min(list.length - 1, targetIdx));
-      const v = list[safeIdx];
-
+  const loadAndPlayAtSec = useCallback(
+    async (targetKind: NufaisCinemaKind, targetSec: number, targetIdx: number) => {
+      const targetTrack = NUFAIS_CINEMA_TRACKS[targetKind];
       setKind(targetKind);
-      setVerseIdx(safeIdx);
-      verseIdxRef.current = safeIdx;
       kindRef.current = targetKind;
+      setVerseIdx(targetIdx);
+      verseIdxRef.current = targetIdx;
       setVerseProgress(0);
       setSubImageStep(0);
       setErrorMsg(null);
@@ -161,7 +208,7 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
 
       const seekAndPlay = () => {
         try {
-          audio.currentTime = Math.max(0, v.startSec);
+          audio.currentTime = Math.max(0, targetSec);
         } catch {
           // ignore if seekable not ready yet
         }
@@ -173,7 +220,7 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
           }).catch(() => {
             setIsLoading(false);
             setIsPlaying(false);
-            setErrorMsg('تعذّر بدء التلاوة تلقائياً — اضغط زر التشغيل للمتابعة.');
+            setErrorMsg('اضغط زر التشغيل لبدء التلاوة الأصلية للشيخ أحمد النفيس.');
           });
         } else {
           setIsLoading(false);
@@ -181,83 +228,124 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
         }
       };
 
-      if (loadedUrlRef.current === v.audioUrl && audio.readyState >= 1) {
+      if (loadedKindRef.current === targetKind && audio.readyState >= 1) {
         setIsLoading(false);
         seekAndPlay();
-      } else {
-        setIsLoading(true);
-        loadedUrlRef.current = v.audioUrl;
-        audio.src = v.audioUrl;
-        audio.onloadedmetadata = () => {
-          seekAndPlay();
-        };
-        audio.onerror = () => {
-          setIsLoading(false);
-          setIsPlaying(false);
-          setErrorMsg('تحقق من اتصال الإنترنت لتشغيل تلاوة الشيخ أحمد النفيس.');
-        };
-        audio.load();
+        return;
       }
+
+      setIsLoading(true);
+      fallbackAttemptedRef.current = false;
+      loadedKindRef.current = targetKind;
+
+      if (blobUrlRef.current) {
+        URL.revokeObjectURL(blobUrlRef.current);
+        blobUrlRef.current = null;
+      }
+
+      const resolvedUrl = await resolveNufaisAudioSource(targetKind);
+      if (resolvedUrl.startsWith('blob:')) {
+        blobUrlRef.current = resolvedUrl;
+      }
+
+      audio.src = resolvedUrl;
+      audio.onloadedmetadata = () => {
+        seekAndPlay();
+      };
+      audio.onerror = () => {
+        if (!fallbackAttemptedRef.current) {
+          fallbackAttemptedRef.current = true;
+          audio.src = targetTrack.fallbackUrl;
+          audio.load();
+          return;
+        }
+        setIsLoading(false);
+        setIsPlaying(false);
+        setErrorMsg('تحقق من اتصال الإنترنت لتحميل التسجيل الصوتي الأصلي للشيخ أحمد النفيس.');
+      };
+      audio.load();
     },
     []
   );
 
-  // Sync progress loop at 60fps for smooth word-by-word focus & auto-advance
+  // Sync progress loop at 60fps: tracks exact live audio.currentTime -> active verse + active word + seamless 8x/4x loop
   useEffect(() => {
     stopRaf();
     if (!isOpen || !isPlaying) return;
 
     const tick = () => {
       const audio = audioRef.current;
-      const list = NUFAIS_CINEMA_ITEMS[kindRef.current];
-      const v = list[verseIdxRef.current];
-      if (audio && v) {
-        const dur = Math.max(0.5, v.endSec - v.startSec);
-        const elapsed = audio.currentTime - v.startSec;
-        const frac = Math.max(0, Math.min(1, elapsed / dur));
-        setVerseProgress(frac);
+      const curKind = kindRef.current;
+      const curTrack = NUFAIS_CINEMA_TRACKS[curKind];
+      const list = NUFAIS_CINEMA_ITEMS[curKind];
 
-        // For long verses (>16s), gently shift to a second/third scenic artwork mid-verse
-        if (dur > 16) {
-          const step = Math.floor(elapsed / 12);
-          setSubImageStep((prev) => (prev === step ? prev : step));
+      if (audio && list.length > 0) {
+        const t = audio.currentTime;
+
+        // If user enabled "Repeat single segment"
+        if (repeatRef.current) {
+          const curItem = list[verseIdxRef.current];
+          if (curItem && t >= curItem.endSec - 0.08) {
+            audio.currentTime = Math.max(0, curItem.startSec);
+            setVerseProgress(0);
+            rafRef.current = requestAnimationFrame(tick);
+            return;
+          }
         }
 
-        if (audio.currentTime >= v.endSec - 0.12 || audio.ended) {
-          if (repeatRef.current) {
-            audio.currentTime = Math.max(0, v.startSec);
+        // Seamless cycle loop matching the full YouTube video (8x = 32:45 for Sakinah, 4x = 60:00 for Ruqyah)
+        if (t >= curTrack.cycleEndSec - 0.1 || audio.ended) {
+          const nextCycle = cycleNumRef.current + 1;
+          if (nextCycle <= curTrack.totalCycles) {
+            setCycleNum(nextCycle);
+            cycleNumRef.current = nextCycle;
+            const loopIdx = list.findIndex((item) => item.startSec >= curTrack.loopStartSec - 0.2);
+            const targetIdx = loopIdx >= 0 ? loopIdx : 0;
+            setVerseIdx(targetIdx);
+            verseIdxRef.current = targetIdx;
             setVerseProgress(0);
             setSubImageStep(0);
-          } else if (verseIdxRef.current + 1 < list.length) {
-            const nextIdx = verseIdxRef.current + 1;
-            const nextV = list[nextIdx];
-            // Seamless continuation if next verse is immediately contiguous in the same Surah MP3
-            if (
-              nextV.audioUrl === v.audioUrl &&
-              Math.abs(nextV.startSec - v.endSec) <= 2.5
-            ) {
-              setVerseIdx(nextIdx);
-              verseIdxRef.current = nextIdx;
-              setVerseProgress(0);
-              setSubImageStep(0);
-            } else {
-              playVerseAtIndex(kindRef.current, nextIdx);
-              return;
-            }
+            audio.currentTime = curTrack.loopStartSec;
+            audio.play().catch(() => {});
+            rafRef.current = requestAnimationFrame(tick);
+            return;
           } else {
-            // Reached end of playlist — loop smoothly to start or stop cleanly
             stopAudio();
             setVerseProgress(1);
             return;
           }
         }
+
+        // Find exact segment matching current playback time
+        let foundIdx = list.findIndex((item) => t >= item.startSec && t < item.endSec);
+        if (foundIdx === -1) {
+          foundIdx = t < list[0].startSec ? 0 : list.length - 1;
+        }
+        if (foundIdx !== verseIdxRef.current) {
+          setVerseIdx(foundIdx);
+          verseIdxRef.current = foundIdx;
+          setSubImageStep(0);
+        }
+
+        const v = list[foundIdx];
+        const dur = Math.max(0.5, v.endSec - v.startSec);
+        const elapsed = Math.max(0, t - v.startSec);
+        const frac = Math.max(0, Math.min(1, elapsed / dur));
+        setVerseProgress(frac);
+
+        // Smooth ambient background shift on longer passages (> 20s)
+        if (dur > 20) {
+          const step = Math.floor(elapsed / 14);
+          setSubImageStep((prev) => (prev === step ? prev : step));
+        }
       }
+
       rafRef.current = requestAnimationFrame(tick);
     };
 
     rafRef.current = requestAnimationFrame(tick);
     return () => stopRaf();
-  }, [isOpen, isPlaying, playVerseAtIndex, stopAudio, stopRaf]);
+  }, [isOpen, isPlaying, stopAudio, stopRaf]);
 
   // Handle open / close lifecycle
   useEffect(() => {
@@ -266,23 +354,29 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
       kindRef.current = initialKind;
       setVerseIdx(0);
       verseIdxRef.current = 0;
+      setCycleNum(1);
+      cycleNumRef.current = 1;
       setVerseProgress(0);
       setSubImageStep(0);
       setErrorMsg(null);
       if (autoPlay) {
         const t = window.setTimeout(() => {
-          playVerseAtIndex(initialKind, 0);
-        }, 220);
+          loadAndPlayAtSec(initialKind, 0, 0);
+        }, 200);
         return () => window.clearTimeout(t);
       }
     } else {
       stopAudio();
-      loadedUrlRef.current = '';
+      loadedKindRef.current = null;
       if (audioRef.current) {
         audioRef.current.src = '';
       }
+      if (blobUrlRef.current) {
+        URL.revokeObjectURL(blobUrlRef.current);
+        blobUrlRef.current = null;
+      }
     }
-  }, [isOpen, initialKind, autoPlay, playVerseAtIndex, stopAudio]);
+  }, [isOpen, initialKind, autoPlay, loadAndPlayAtSec, stopAudio]);
 
   // Listen to global audio stop (Flip-to-silence / Adhan priority)
   useEffect(() => {
@@ -313,18 +407,13 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
     if (isPlaying) {
       if (audioRef.current) audioRef.current.pause();
       setIsPlaying(false);
-    } else if (
-      audioRef.current &&
-      loadedUrlRef.current === activeVerse.audioUrl &&
-      audioRef.current.currentTime >= activeVerse.startSec &&
-      audioRef.current.currentTime < activeVerse.endSec - 0.2
-    ) {
+    } else if (audioRef.current && loadedKindRef.current === kind && audioRef.current.readyState >= 1) {
       audioRef.current
         .play()
         .then(() => setIsPlaying(true))
-        .catch(() => playVerseAtIndex(kind, verseIdx));
+        .catch(() => loadAndPlayAtSec(kind, activeVerse.startSec, verseIdx));
     } else {
-      playVerseAtIndex(kind, verseIdx);
+      loadAndPlayAtSec(kind, activeVerse.startSec, verseIdx);
     }
   };
 
@@ -332,25 +421,28 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
     if (nextKind === kind) return;
     const wasPlaying = isPlayingRef.current;
     stopAudio();
+    loadedKindRef.current = null;
     setKind(nextKind);
     kindRef.current = nextKind;
     setVerseIdx(0);
     verseIdxRef.current = 0;
+    setCycleNum(1);
+    cycleNumRef.current = 1;
     setVerseProgress(0);
     setSubImageStep(0);
     if (wasPlaying) {
-      window.setTimeout(() => playVerseAtIndex(nextKind, 0), 120);
+      window.setTimeout(() => loadAndPlayAtSec(nextKind, 0, 0), 120);
     }
   };
 
   const handlePrev = () => {
     const nextIdx = verseIdx > 0 ? verseIdx - 1 : items.length - 1;
-    playVerseAtIndex(kind, nextIdx);
+    loadAndPlayAtSec(kind, items[nextIdx].startSec, nextIdx);
   };
 
   const handleNext = () => {
     const nextIdx = verseIdx + 1 < items.length ? verseIdx + 1 : 0;
-    playVerseAtIndex(kind, nextIdx);
+    loadAndPlayAtSec(kind, items[nextIdx].startSec, nextIdx);
   };
 
   const handleJumpWord = (wordIndex: number) => {
@@ -358,14 +450,14 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
     if (!range) return;
     const dur = Math.max(0.5, activeVerse.endSec - activeVerse.startSec);
     const targetSec = activeVerse.startSec + range.start * dur;
-    if (audioRef.current && loadedUrlRef.current === activeVerse.audioUrl) {
+    if (audioRef.current && loadedKindRef.current === kind && audioRef.current.readyState >= 1) {
       audioRef.current.currentTime = targetSec;
       setVerseProgress(range.start);
       if (!isPlaying) {
         audioRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
       }
     } else {
-      playVerseAtIndex(kind, verseIdx);
+      loadAndPlayAtSec(kind, targetSec, verseIdx);
     }
   };
 
@@ -390,12 +482,8 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
             className="nufais-cinema-avatar"
           />
           <div>
-            <h2 className="nufais-cinema-title">
-              {kind === 'sakinah' ? 'آيَاتُ السَّكِينَةِ وَالطُّمَأْنِينَةِ' : 'الرُّقْيَةُ الشَّرْعِيَّةُ الشَّامِلَةُ'}
-            </h2>
-            <p className="nufais-cinema-subtitle">
-              بِصَوْتِ الشَّيْخِ أَحْمَد النُّفَيْس • تَرْكِيزٌ كَلِمَةً بِكَلِمَةٍ
-            </p>
+            <h2 className="nufais-cinema-title">{track.titleAr}</h2>
+            <p className="nufais-cinema-subtitle">{track.subtitleAr}</p>
           </div>
         </div>
 
@@ -420,7 +508,7 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
           onClick={() => handleSwitchKind('sakinah')}
         >
           <Sparkles size={15} />
-          <span>آيات السكينة ({toArabicDigits(NUFAIS_CINEMA_ITEMS.sakinah.length)})</span>
+          <span>آيات السكينة (٣٢:٤٥)</span>
         </button>
         <button
           type="button"
@@ -428,18 +516,17 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
           onClick={() => handleSwitchKind('ruqyah')}
         >
           <ShieldCheck size={15} />
-          <span>الرقية الشرعية ({toArabicDigits(NUFAIS_CINEMA_ITEMS.ruqyah.length)})</span>
+          <span>الرقية من السنة (٦٠:٠٠)</span>
         </button>
       </div>
 
-      {/* Main Centered Synchronized Verse Stage */}
+      {/* Main Centered Synchronized Verse/Dua Stage */}
       <main className="nufais-cinema-stage">
         <div className="nufais-verse-badge-row">
-          <span className="nufais-verse-pill">
-            {activeVerse.label}
-          </span>
+          <span className="nufais-verse-pill">{activeVerse.label}</span>
           <span className="nufais-verse-counter">
-            الآية {toArabicDigits(activeVerse.ayahNumber)} • {toArabicDigits(verseIdx + 1)} / {toArabicDigits(items.length)}
+            الدورة {toArabicDigits(cycleNum)} / {toArabicDigits(track.totalCycles)} •{' '}
+            {toArabicDigits(verseIdx + 1)} / {toArabicDigits(items.length)}
           </span>
         </div>
 
@@ -462,12 +549,9 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
                 </span>
               );
             })}
-            <span className="nufais-ayah-ornament">
-              ﴿{toArabicDigits(activeVerse.ayahNumber)}﴾
-            </span>
           </p>
 
-          {/* Current verse progress bar */}
+          {/* Current segment progress bar */}
           <div className="nufais-verse-progress-track">
             <div
               className="nufais-verse-progress-fill"
@@ -476,11 +560,7 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
           </div>
         </div>
 
-        {errorMsg && (
-          <div className="nufais-cinema-error">
-            {errorMsg}
-          </div>
-        )}
+        {errorMsg && <div className="nufais-cinema-error">{errorMsg}</div>}
       </main>
 
       {/* Bottom Controls Dock */}
@@ -488,11 +568,11 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
         <div className="nufais-cinema-meta-bar">
           <span className="nufais-cinema-meta-chip">
             <Volume2 size={13} />
-            الشيخ أحمد النفيس
+            {track.durationBadgeAr}
           </span>
           <span className="nufais-cinema-meta-chip">
             <ImageIcon size={13} />
-            خلفية {toArabicDigits((verseIdx % 16) + 1)} من {toArabicDigits(NUFAIS_CINEMA_GALLERY.length)}
+            ٣٢ خلفية مولّدة
           </span>
           <span className="nufais-cinema-meta-chip">
             التقدّم {toArabicDigits(overallPercent)}٪
@@ -504,7 +584,7 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
             type="button"
             className={`nufais-ctrl-icon-btn ${repeatCurrent ? 'active' : ''}`}
             onClick={() => setRepeatCurrent((r) => !r)}
-            title="تكرار الآية الحالية"
+            title="تكرار المقطع الحالي"
           >
             <Repeat size={18} />
           </button>
@@ -513,7 +593,7 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
             type="button"
             className="nufais-ctrl-icon-btn"
             onClick={handlePrev}
-            title="الآية السابقة"
+            title="المقطع السابق"
           >
             <SkipForward size={20} />
           </button>
@@ -538,7 +618,7 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
             type="button"
             className="nufais-ctrl-icon-btn"
             onClick={handleNext}
-            title="الآية التالية"
+            title="المقطع التالي"
           >
             <SkipBack size={20} />
           </button>
@@ -547,7 +627,7 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
             type="button"
             className={`nufais-ctrl-icon-btn ${showList ? 'active' : ''}`}
             onClick={() => setShowList((s) => !s)}
-            title="قائمة الآيات"
+            title="قائمة الآيات والأدعية"
           >
             <List size={18} />
           </button>
@@ -561,17 +641,18 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
             className="nufais-yt-link"
           >
             <ExternalLink size={15} />
-            <span>مشاهدة المقطع الأصلي على يوتيوب</span>
+            <span>المصدر الأصلي على يوتيوب</span>
           </a>
         </div>
       </footer>
 
-      {/* Verse Selector Drawer */}
+      {/* Verse/Dua Selector Drawer */}
       {showList && (
         <div className="nufais-list-drawer">
           <div className="nufais-list-drawer-head">
             <h3>
-              {kind === 'sakinah' ? 'قائمة آيات السكينة' : 'قائمة آيات الرقية الشرعية'} ({toArabicDigits(items.length)})
+              {kind === 'sakinah' ? 'مقاطع آيات السكينة (٨ دورات)' : 'مقاطع الرقية من السنة (٤ دورات)'} (
+              {toArabicDigits(items.length)})
             </h3>
             <button
               type="button"
@@ -584,12 +665,12 @@ export const NufaisCinemaModal: React.FC<NufaisCinemaModalProps> = ({
           <div className="nufais-list-scroll">
             {items.map((item, idx) => (
               <button
-                key={`${kind}-${item.surahNumber}-${item.ayahNumber}-${idx}`}
+                key={item.id}
                 type="button"
                 className={`nufais-list-row ${idx === verseIdx ? 'active' : ''}`}
                 onClick={() => {
                   setShowList(false);
-                  playVerseAtIndex(kind, idx);
+                  loadAndPlayAtSec(kind, item.startSec, idx);
                 }}
               >
                 <img src={item.bgImage} alt="" className="nufais-list-thumb" />
