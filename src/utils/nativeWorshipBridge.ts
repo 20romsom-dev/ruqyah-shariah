@@ -110,6 +110,7 @@ export interface RuqyahWorshipNativePlugin {
   radioPrev(): Promise<{ ok: boolean }>;
   radioGetState(): Promise<{ stationId: string; status: string; isRunning: boolean }>;
   setFlipToSilenceEnabled(options: { enabled: boolean }): Promise<{ enabled: boolean }>;
+  exitApp(): Promise<void>;
 }
 
 const NativePlugin = registerPlugin<RuqyahWorshipNativePlugin>('RuqyahWorship');
@@ -132,6 +133,15 @@ export const RuqyahWorshipBridge = {
     if (!Capacitor.isNativePlatform()) return;
     try {
       await NativePlugin.setFlipToSilenceEnabled({ enabled });
+    } catch {
+      // ignore
+    }
+  },
+
+  async exitApp(): Promise<void> {
+    if (!Capacitor.isNativePlatform()) return;
+    try {
+      await NativePlugin.exitApp();
     } catch {
       // ignore
     }

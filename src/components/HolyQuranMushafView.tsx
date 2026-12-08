@@ -515,6 +515,38 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
     };
   }, [stopAudio]);
 
+  const mp3QuranTimingsCacheRef = useRef<
+    Map<number, Array<{ ayah: number; start_time: number; end_time: number }>>
+  >(new Map());
+  const activeTimedSurahUrlRef = useRef<string>('');
+
+  const getMp3QuranAyahTiming = useCallback(
+    async (surahNum: number, ayahNum: number): Promise<{ startSec: number; endSec: number } | null> => {
+      try {
+        let arr = mp3QuranTimingsCacheRef.current.get(surahNum);
+        if (!arr) {
+          const resp = await fetch(
+            `https://www.mp3quran.net/api/v3/ayat_timing?surah=${surahNum}&read=259`
+          );
+          if (!resp.ok) return null;
+          arr = await resp.json();
+          if (Array.isArray(arr)) {
+            mp3QuranTimingsCacheRef.current.set(surahNum, arr);
+          }
+        }
+        const entry = arr?.find((x) => Number(x.ayah) === ayahNum);
+        if (!entry) return null;
+        return {
+          startSec: Math.max(0, Number(entry.start_time) / 1000),
+          endSec: Math.max(0.2, Number(entry.end_time) / 1000),
+        };
+      } catch {
+        return null;
+      }
+    },
+    []
+  );
+
   const playQueueAtIndex = useCallback(
     async (idx: number, resetAyahPass = true, resetSurahPass = false) => {
       const q = mushafQueueRef.current;
@@ -549,54 +581,22 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
 
       const audioSurah = item.isBismillah ? 1 : item.surahNumber;
       const audioAyah = item.isBismillah ? 1 : item.ayahNumber;
+      const isTimedFullSurahReciter = reciterRef.current.folder.startsWith('mp3quran:');
 
-      const playableUrl = await resolveMushafAudioPlayableUrl(
-        reciterRef.current.folder,
-        audioSurah,
-        audioAyah
-      );
+      const [playableUrl, timingWindow] = await Promise.all([
+        resolveMushafAudioPlayableUrl(reciterRef.current.folder, audioSurah, audioAyah),
+        isTimedFullSurahReciter
+          ? getMp3QuranAyahTiming(audioSurah, audioAyah)
+          : Promise.resolve(null),
+      ]);
 
-      // Guard if user switched tracks while resolving CacheStorage blob
+      // Guard if user switched tracks while resolving CacheStorage blob or timing
       if (currentQIdxRef.current !== idx) return;
 
       const audio = audioRef.current;
       if (!audio) return;
 
-      audio.src = playableUrl;
-
-      let lastFollowSnapMs = 0;
-      const syncLoop = () => {
-        if (!audio || audio.paused) return;
-        const dur = audio.duration;
-        if (dur && Number.isFinite(dur) && dur > 0) {
-          const frac = Math.min(1, Math.max(0, audio.currentTime / dur));
-          if (progressFillRef.current) {
-            progressFillRef.current.style.transform = `scaleX(${frac.toFixed(4)})`;
-          }
-          // If the user flipped pages away while recitation is active, snap back cleanly to the recited verse's page!
-          const expectedPos = isTwoPage ? Math.ceil(item.page / 2) : item.page;
-          const nowMs = performance.now();
-          if (
-            positionRef.current !== expectedPos &&
-            !isSettlingRef.current &&
-            !dragRef.current.active &&
-            nowMs - lastFollowSnapMs > 900
-          ) {
-            lastFollowSnapMs = nowMs;
-            animateToMushafPage(item.page);
-          }
-          updateSynchronizedWordsDOM(item.domId, frac);
-        }
-        syncRafRef.current = requestAnimationFrame(syncLoop);
-      };
-
-      audio.onplaying = () => {
-        setIsLoadingAudio(false);
-        stopSyncRaf();
-        syncRafRef.current = requestAnimationFrame(syncLoop);
-      };
-
-      audio.onended = () => {
+      const finishCurrentAyah = () => {
         stopSyncRaf();
         updateSynchronizedWordsDOM(item.domId, 1);
 
@@ -638,6 +638,86 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
         }
       };
 
+      const reusingSameTimedSurah =
+        isTimedFullSurahReciter &&
+        timingWindow &&
+        activeTimedSurahUrlRef.current === playableUrl &&
+        audio.readyState >= 1;
+
+      if (!reusingSameTimedSurah) {
+        activeTimedSurahUrlRef.current = isTimedFullSurahReciter ? playableUrl : '';
+        audio.src = playableUrl;
+      }
+
+      if (timingWindow) {
+        const seekToStart = () => {
+          try {
+            audio.currentTime = timingWindow.startSec;
+          } catch {
+            // ignore
+          }
+        };
+        if (reusingSameTimedSurah) {
+          seekToStart();
+        } else {
+          audio.onloadedmetadata = seekToStart;
+        }
+      } else {
+        audio.onloadedmetadata = null;
+      }
+
+      let lastFollowSnapMs = 0;
+      let timedFinished = false;
+      const syncLoop = () => {
+        if (!audio || audio.paused) return;
+        const dur = audio.duration;
+        if (timingWindow) {
+          const curT = audio.currentTime;
+          if (curT >= timingWindow.endSec - 0.05 && !timedFinished) {
+            timedFinished = true;
+            finishCurrentAyah();
+            return;
+          }
+          const span = Math.max(0.2, timingWindow.endSec - timingWindow.startSec);
+          const frac = Math.min(1, Math.max(0, (curT - timingWindow.startSec) / span));
+          if (progressFillRef.current) {
+            progressFillRef.current.style.transform = `scaleX(${frac.toFixed(4)})`;
+          }
+          updateSynchronizedWordsDOM(item.domId, frac);
+        } else if (dur && Number.isFinite(dur) && dur > 0) {
+          const frac = Math.min(1, Math.max(0, audio.currentTime / dur));
+          if (progressFillRef.current) {
+            progressFillRef.current.style.transform = `scaleX(${frac.toFixed(4)})`;
+          }
+          const expectedPos = isTwoPage ? Math.ceil(item.page / 2) : item.page;
+          const nowMs = performance.now();
+          if (
+            positionRef.current !== expectedPos &&
+            !isSettlingRef.current &&
+            !dragRef.current.active &&
+            nowMs - lastFollowSnapMs > 900
+          ) {
+            lastFollowSnapMs = nowMs;
+            animateToMushafPage(item.page);
+          }
+          updateSynchronizedWordsDOM(item.domId, frac);
+        }
+        syncRafRef.current = requestAnimationFrame(syncLoop);
+      };
+
+      audio.onplaying = () => {
+        setIsLoadingAudio(false);
+        stopSyncRaf();
+        syncRafRef.current = requestAnimationFrame(syncLoop);
+      };
+
+      audio.onended = () => {
+        if (!timedFinished) {
+          timedFinished = true;
+          finishCurrentAyah();
+        }
+      };
+
       audio.onerror = () => {
         stopSyncRaf();
         setIsLoadingAudio(false);
@@ -649,7 +729,13 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
         setIsPlaying(false);
       });
     },
-    [animateToMushafPage, isTwoPage, stopAudio]
+    [
+      animateToMushafPage,
+      getMp3QuranAyahTiming,
+      isTwoPage,
+      stopAudio,
+      stopSyncRaf,
+    ]
   );
 
   const handleTogglePlayPause = () => {
@@ -1040,7 +1126,7 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
         </div>
       </header>
 
-      {/* Main 3D Mushaf Stage (supports Two-Finger Pinch-to-Zoom & Double-Tap Comfort Zoom) */}
+      {/* Main 3D Mushaf Stage (supports 1-Finger Horizontal Page Swipe, 2-Finger Pinch-to-Zoom & Double-Tap) */}
       <main
         className="sanctuary-book-main"
         onTouchStart={(e) => {
@@ -1052,6 +1138,10 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
               startDist: Math.hypot(dx, dy) || 1,
               startZoom: mushafZoom,
             };
+          } else if (e.touches.length === 1) {
+            (e.currentTarget as HTMLElement).dataset.swipeStartX = String(e.touches[0].clientX);
+            (e.currentTarget as HTMLElement).dataset.swipeStartY = String(e.touches[0].clientY);
+            (e.currentTarget as HTMLElement).dataset.swipeStartT = String(Date.now());
           }
         }}
         onTouchMove={(e) => {
@@ -1064,8 +1154,29 @@ export const HolyQuranMushafView: React.FC<HolyQuranMushafViewProps> = ({
           }
         }}
         onTouchEnd={(e) => {
-          if (e.touches.length < 2) {
-            pinchRef.current.active = false;
+          if (pinchRef.current.active) {
+            if (e.touches.length < 2) pinchRef.current.active = false;
+            return;
+          }
+          const el = e.currentTarget as HTMLElement;
+          const sx = Number(el.dataset.swipeStartX || 'NaN');
+          const sy = Number(el.dataset.swipeStartY || 'NaN');
+          const st = Number(el.dataset.swipeStartT || '0');
+          delete el.dataset.swipeStartX;
+          delete el.dataset.swipeStartY;
+          delete el.dataset.swipeStartT;
+          if (!Number.isFinite(sx) || !Number.isFinite(sy) || !e.changedTouches.length) return;
+          const dx = e.changedTouches[0].clientX - sx;
+          const dy = e.changedTouches[0].clientY - sy;
+          const dt = Date.now() - st;
+          // Crisp horizontal swipe (works even alongside vertical scrolling)
+          if (dt < 750 && Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+            // RTL Arabic Mushaf: swipe right -> Next page, swipe left -> Previous page
+            if (dx > 0) {
+              triggerNext();
+            } else {
+              triggerPrev();
+            }
           }
         }}
         onDoubleClick={(e) => {

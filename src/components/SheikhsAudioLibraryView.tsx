@@ -62,6 +62,18 @@ export const SheikhsAudioLibraryView: React.FC<SheikhsAudioLibraryViewProps> = (
   const player = useSheikhsAudioPlayer();
 
   useEffect(() => {
+    const onNativeBack = (e: Event) => {
+      if (selectedSheikh) {
+        e.preventDefault();
+        setSelectedSheikh(null);
+        setSearchQuery('');
+      }
+    };
+    window.addEventListener('islamnow-android-back', onNativeBack);
+    return () => window.removeEventListener('islamnow-android-back', onNativeBack);
+  }, [selectedSheikh]);
+
+  useEffect(() => {
     if (!selectedSheikh) return;
     let active = true;
     getDownloadedSurahsForSheikh(selectedSheikh).then((set) => {

@@ -954,6 +954,20 @@ public class RuqyahWorshipPlugin extends Plugin implements SensorEventListener {
         call.resolve(ret);
     }
 
+    @PluginMethod
+    public void exitApp(PluginCall call) {
+        call.resolve();
+        if (getActivity() != null) {
+            getActivity().runOnUiThread(() -> {
+                try {
+                    getActivity().finishAffinity();
+                } catch (Exception e) {
+                    getActivity().finish();
+                }
+            });
+        }
+    }
+
     public static void dispatchRadioStateToWebView(String stationId, String status) {
         RuqyahWorshipPlugin inst = sActivePluginInstance;
         if (inst == null || inst.getBridge() == null || inst.getBridge().getWebView() == null) return;

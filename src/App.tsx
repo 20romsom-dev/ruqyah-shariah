@@ -123,7 +123,28 @@ export type AppScreenPhase =
   | 'reader';
 
 export function App() {
-  const [appPhase, setAppPhase] = useState<AppScreenPhase>('preload');
+  const [appPhase, setAppPhaseRaw] = useState<AppScreenPhase>('preload');
+  const phaseHistoryRef = useRef<AppScreenPhase[]>([]);
+  const [exitConfirmOpen, setExitConfirmOpen] = useState<boolean>(false);
+
+  const setAppPhase = useCallback((next: AppScreenPhase) => {
+    setAppPhaseRaw((prev) => {
+      if (next === prev) return prev;
+      if (prev !== 'preload') {
+        if (next === 'home') {
+          phaseHistoryRef.current = [];
+        } else {
+          const stack = phaseHistoryRef.current;
+          if (stack[stack.length - 1] !== prev) {
+            stack.push(prev);
+            if (stack.length > 25) stack.shift();
+          }
+        }
+      }
+      return next;
+    });
+  }, []);
+
   const [selectedBookId, setSelectedBookId] = useState<LibraryBookId>('mas-ashiq');
 
   const [prayerSettings, setPrayerSettings] = useState<PrayerSettings>(() =>
@@ -570,6 +591,65 @@ export function App() {
       window.removeEventListener('ruqyah-stop-adhan-only', stopAdhanOnlyHandler);
     };
   }, []);
+
+  // Android Hardware Back Button: step-by-step history navigation + exit confirmation on Home
+  useEffect(() => {
+    const onAndroidBack = (e: Event) => {
+      queueMicrotask(() => {
+        if (e.defaultPrevented) return;
+        if (exitConfirmOpen) {
+          setExitConfirmOpen(false);
+          return;
+        }
+        if (worshipModalOpen) {
+          setWorshipModalOpen(false);
+          return;
+        }
+        if (appearanceOpen) {
+          setAppearanceOpen(false);
+          return;
+        }
+        if (tocOpen) {
+          setTocOpen(false);
+          return;
+        }
+        if (adhkarCinemaOpen) {
+          RuqyahWorshipBridge.stopActiveAudioService().catch(() => {});
+          RuqyahWorshipBridge.clearLaunchTrigger().catch(() => {});
+          setAdhkarCinemaOpen(false);
+          return;
+        }
+        if (activeAdhanSession) {
+          RuqyahWorshipBridge.stopActiveAudioService().catch(() => {});
+          RuqyahWorshipBridge.clearLaunchTrigger().catch(() => {});
+          setActiveAdhanSession(null);
+          return;
+        }
+        if (phaseHistoryRef.current.length > 0) {
+          const prevPhase = phaseHistoryRef.current.pop()!;
+          setAppPhaseRaw(prevPhase);
+          return;
+        }
+        if (appPhase !== 'home' && appPhase !== 'preload') {
+          setAppPhaseRaw('home');
+          return;
+        }
+        if (appPhase === 'home') {
+          setExitConfirmOpen(true);
+        }
+      });
+    };
+    window.addEventListener('islamnow-android-back', onAndroidBack);
+    return () => window.removeEventListener('islamnow-android-back', onAndroidBack);
+  }, [
+    appPhase,
+    exitConfirmOpen,
+    worshipModalOpen,
+    appearanceOpen,
+    tocOpen,
+    adhkarCinemaOpen,
+    activeAdhanSession,
+  ]);
 
   const autoIsTwoPage = viewport.w >= viewport.h * 1.12 && viewport.w >= 560;
   const isTwoPage = modeOverride === 'auto' ? autoIsTwoPage : modeOverride === 'spread';
@@ -1503,6 +1583,46 @@ export function App() {
           setInstallPrompt(null);
         }}
       />
+      {/* 8. Android Exit Confirmation Dialog */}
+      {exitConfirmOpen && (
+        <div
+          className="exit-confirm-backdrop"
+          dir="rtl"
+          role="dialog"
+          aria-modal="true"
+          aria-label="تأكيد الخروج من التطبيق"
+          onClick={() => setExitConfirmOpen(false)}
+        >
+          <div className="exit-confirm-card" onClick={(e) => e.stopPropagation()}>
+            <img
+              src="/art/islam-now-logo.webp"
+              alt="إسلام ناو"
+              className="exit-confirm-logo"
+            />
+            <h3>هل تريد الخروج من تطبيق إسلام ناو؟</h3>
+            <p>يمكنك البقاء داخل التطبيق أو الخروج بأمان مع استمرار عمل الأذان والتذكيرات في الخلفية.</p>
+            <div className="exit-confirm-actions">
+              <button
+                type="button"
+                className="exit-btn-cancel"
+                onClick={() => setExitConfirmOpen(false)}
+              >
+                إلغاء (البقاء)
+              </button>
+              <button
+                type="button"
+                className="exit-btn-confirm"
+                onClick={() => {
+                  setExitConfirmOpen(false);
+                  RuqyahWorshipBridge.exitApp().catch(() => {});
+                }}
+              >
+                نعم، خروج
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

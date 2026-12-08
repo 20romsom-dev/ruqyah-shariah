@@ -13,25 +13,13 @@ import {
   BookOpen,
   RotateCcw,
 } from 'lucide-react';
-import quranDataRaw from '../data/quranData.json';
+import {
+  ALL_114_SURAHS,
+  loadFullSurahAyahs,
+  type FullSurahAyah,
+  type FullSurahMeta,
+} from '../utils/fullQuranLoader';
 import { toArabicDigits } from '../utils/arabicNumerals';
-
-interface RawAyah {
-  n: number;
-  t: string;
-}
-
-interface RawSurah {
-  number: number;
-  name: string;
-  revelationType: string;
-  numberOfAyahs: number;
-  ayahs: RawAyah[];
-}
-
-const ALL_SURAHS: RawSurah[] = Object.values(
-  (quranDataRaw as { surahs: Record<string, RawSurah> }).surahs
-).sort((a, b) => a.number - b.number);
 
 function normalizeArabicSearch(s: string): string {
   return s
@@ -62,6 +50,7 @@ export const MushafTeacherView: React.FC<MushafTeacherViewProps> = ({ onBack }) 
   const [step, setStep] = useState<'setup' | 'practice'>('setup');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSurahNum, setSelectedSurahNum] = useState<number>(1);
+  const [surahAyahs, setSurahAyahs] = useState<FullSurahAyah[]>([]);
   const [fromAyah, setFromAyah] = useState<number>(1);
   const [toAyah, setToAyah] = useState<number>(7);
   const [ayahRepeats, setAyahRepeats] = useState<number>(3);
@@ -81,15 +70,25 @@ export const MushafTeacherView: React.FC<MushafTeacherViewProps> = ({ onBack }) 
   const isStoppedRef = useRef<boolean>(true);
   const playAyahStepRef = useRef<(ayahNum: number, pass: number, cycle: number, useFallback?: boolean) => void>(() => {});
 
-  const selectedSurah = useMemo(
-    () => ALL_SURAHS.find((s) => s.number === selectedSurahNum) || ALL_SURAHS[0],
+  const selectedSurah: FullSurahMeta = useMemo(
+    () => ALL_114_SURAHS.find((s) => s.number === selectedSurahNum) || ALL_114_SURAHS[0],
     [selectedSurahNum]
   );
 
+  useEffect(() => {
+    let active = true;
+    loadFullSurahAyahs(selectedSurahNum).then((list) => {
+      if (active) setSurahAyahs(list);
+    });
+    return () => {
+      active = false;
+    };
+  }, [selectedSurahNum]);
+
   const filteredSurahs = useMemo(() => {
     const q = normalizeArabicSearch(searchQuery);
-    if (!q) return ALL_SURAHS;
-    return ALL_SURAHS.filter(
+    if (!q) return ALL_114_SURAHS;
+    return ALL_114_SURAHS.filter(
       (s) =>
         normalizeArabicSearch(s.name).includes(q) ||
         String(s.number) === q ||
@@ -102,10 +101,10 @@ export const MushafTeacherView: React.FC<MushafTeacherViewProps> = ({ onBack }) 
 
   const currentAyahObj = useMemo(() => {
     return (
-      selectedSurah.ayahs.find((a) => a.n === currentAyahNum) ||
-      selectedSurah.ayahs[0]
+      surahAyahs.find((a) => a.n === currentAyahNum) ||
+      surahAyahs[0] || { n: currentAyahNum, t: 'جارٍ تحميل نص الآية...' }
     );
-  }, [selectedSurah, currentAyahNum]);
+  }, [surahAyahs, currentAyahNum]);
 
   const clearTimersAndAudio = useCallback(() => {
     if (pauseTimerRef.current !== null) {
@@ -234,7 +233,19 @@ export const MushafTeacherView: React.FC<MushafTeacherViewProps> = ({ onBack }) 
     };
   }, [stopPractice]);
 
-  const handleSelectSurah = (s: RawSurah) => {
+  useEffect(() => {
+    const onNativeBack = (e: Event) => {
+      if (step === 'practice') {
+        e.preventDefault();
+        stopPractice();
+        setStep('setup');
+      }
+    };
+    window.addEventListener('islamnow-android-back', onNativeBack);
+    return () => window.removeEventListener('islamnow-android-back', onNativeBack);
+  }, [step, stopPractice]);
+
+  const handleSelectSurah = (s: FullSurahMeta) => {
     setSelectedSurahNum(s.number);
     setFromAyah(1);
     setToAyah(Math.min(7, s.numberOfAyahs));
@@ -338,7 +349,7 @@ export const MushafTeacherView: React.FC<MushafTeacherViewProps> = ({ onBack }) 
             </div>
 
             <div className="teacher-surah-chips">
-              {filteredSurahs.slice(0, 24).map((s) => (
+              {filteredSurahs.map((s) => (
                 <button
                   key={s.number}
                   type="button"

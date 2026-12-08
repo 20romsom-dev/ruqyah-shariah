@@ -16,8 +16,8 @@ export const QURAN_RADIO_STATIONS: QuranRadioStation[] = [
     name: 'إذاعة القرآن الكريم من القاهرة',
     location: 'جمهورية مصر العربية • البث المباشر الرسمي',
     badge: 'الأشهر • مباشر',
-    url: 'https://stream.radiojar.com/8s5u5tpdtwzuv',
-    fallbackUrl: 'https://qurango.net/radio/tarateel',
+    url: 'https://radio.xecod.com/station/quran-cairo',
+    fallbackUrl: 'https://stream.radiojar.com/8s5u5tpdtwzuv',
   },
   {
     id: 'makkah',

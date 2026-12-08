@@ -49,6 +49,22 @@ public class MainActivity extends BridgeActivity {
                 );
             }
         });
+
+        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (MainActivity.this.bridge != null && MainActivity.this.bridge.getWebView() != null) {
+                    MainActivity.this.bridge.getWebView().post(() ->
+                        MainActivity.this.bridge.getWebView().evaluateJavascript(
+                            "window.dispatchEvent(new CustomEvent('islamnow-android-back', { cancelable: true }));",
+                            null
+                        )
+                    );
+                } else {
+                    finish();
+                }
+            }
+        });
     }
 
     @Override

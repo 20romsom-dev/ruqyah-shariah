@@ -4,25 +4,9 @@ import {
   buildSheikhSurahUrl,
   type SheikhFolderProfile,
 } from '../data/sheikhsLibraryData';
-import quranDataRaw from '../data/quranData.json';
+import { ALL_114_SURAHS } from './fullQuranLoader';
 
-interface RawSurahMeta {
-  number: number;
-  name: string;
-  revelationType: string;
-  numberOfAyahs: number;
-}
-
-export const ALL_114_SURAHS: RawSurahMeta[] = Object.values(
-  (quranDataRaw as { surahs: Record<string, RawSurahMeta> }).surahs
-)
-  .map((s) => ({
-    number: s.number,
-    name: s.name,
-    revelationType: s.revelationType,
-    numberOfAyahs: s.numberOfAyahs,
-  }))
-  .sort((a, b) => a.number - b.number);
+export { ALL_114_SURAHS };
 
 const CACHE_NAME = 'islamnow-sheikhs-offline-v1';
 

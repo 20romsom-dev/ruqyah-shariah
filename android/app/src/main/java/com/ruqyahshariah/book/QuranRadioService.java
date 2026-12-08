@@ -73,8 +73,8 @@ public class QuranRadioService extends Service {
             "cairo",
             "إذاعة القرآن الكريم من القاهرة",
             "إسلام ناو • بث مباشر من القاهرة",
-            "https://stream.radiojar.com/8s5u5tpdtwzuv",
-            "https://qurango.net/radio/tarateel"
+            "https://radio.xecod.com/station/quran-cairo",
+            "https://stream.radiojar.com/8s5u5tpdtwzuv"
         ),
         new Station(
             "makkah",
@@ -341,32 +341,30 @@ public class QuranRadioService extends Service {
      * so Android MediaPlayer connects directly to the Icecast edge node without stalling.
      */
     private String resolveDirectStreamUrl(String rawUrl) {
-        String current = rawUrl;
-        for (int hop = 0; hop < 4; hop++) {
-            HttpURLConnection conn = null;
-            try {
-                conn = (HttpURLConnection) new URL(current).openConnection();
-                conn.setInstanceFollowRedirects(false);
-                conn.setConnectTimeout(5000);
-                conn.setReadTimeout(5000);
-                conn.setRequestProperty("Icy-MetaData", "0");
-                conn.setRequestProperty("User-Agent", "IslamNowRadio/11.5");
-                int code = conn.getResponseCode();
-                if (code >= 300 && code < 400) {
-                    String loc = conn.getHeaderField("Location");
-                    if (loc != null && !loc.isEmpty()) {
-                        current = loc;
-                        continue;
-                    }
-                }
-                return current;
-            } catch (Exception e) {
-                return current;
-            } finally {
-                if (conn != null) conn.disconnect();
-            }
+        if (!rawUrl.contains("radiojar.com")) {
+            return rawUrl;
         }
-        return current;
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(rawUrl).openConnection();
+            conn.setInstanceFollowRedirects(false);
+            conn.setConnectTimeout(5000);
+            conn.setReadTimeout(5000);
+            conn.setRequestProperty("Icy-MetaData", "0");
+            conn.setRequestProperty("User-Agent", "IslamNowRadio/11.7");
+            int code = conn.getResponseCode();
+            if (code >= 300 && code < 400) {
+                String loc = conn.getHeaderField("Location");
+                if (loc != null && !loc.isEmpty()) {
+                    // Return immediately WITHOUT connecting to `loc`, so Radiojar's rj-tok token is not consumed!
+                    return loc;
+                }
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+        return rawUrl;
     }
 
     private void startStation(int idx, boolean useFallback) {

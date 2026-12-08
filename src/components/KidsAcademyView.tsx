@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Home,
   ChevronRight,
@@ -25,6 +25,17 @@ export const KidsAcademyView: React.FC<KidsAcademyViewProps> = ({ onBack }) => {
   const [activeVideoIndex, setActiveVideoIndex] = useState<number | null>(null);
   const [flipDirection, setFlipDirection] = useState<'next' | 'prev' | 'open'>('open');
   const [animKey, setAnimKey] = useState(0);
+
+  useEffect(() => {
+    const onNativeBack = (e: Event) => {
+      if (activeVideoIndex !== null) {
+        e.preventDefault();
+        setActiveVideoIndex(null);
+      }
+    };
+    window.addEventListener('islamnow-android-back', onNativeBack);
+    return () => window.removeEventListener('islamnow-android-back', onNativeBack);
+  }, [activeVideoIndex]);
 
   const filteredVideos = useMemo(() => {
     if (selectedCategory === 'الكل') return KIDS_ACADEMY_VIDEOS;

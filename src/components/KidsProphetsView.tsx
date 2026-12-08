@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ChevronRight,
   ChevronLeft,
@@ -22,6 +22,17 @@ export const KidsProphetsView: React.FC<KidsProphetsViewProps> = ({ onBackToFold
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [flipDirection, setFlipDirection] = useState<'next' | 'prev' | 'open'>('open');
   const [animKey, setAnimKey] = useState(0);
+
+  useEffect(() => {
+    const onNativeBack = (e: Event) => {
+      if (activeIndex !== null) {
+        e.preventDefault();
+        setActiveIndex(null);
+      }
+    };
+    window.addEventListener('islamnow-android-back', onNativeBack);
+    return () => window.removeEventListener('islamnow-android-back', onNativeBack);
+  }, [activeIndex]);
 
   const activeStory = activeIndex !== null ? KIDS_PROPHETS_STORIES[activeIndex] || null : null;
 
