@@ -42,6 +42,8 @@ import { QuranRadioView } from './components/QuranRadioView';
 import { RadioMiniPlayerBar } from './components/RadioMiniPlayerBar';
 import { KidsTafsirBookView } from './components/KidsTafsirBookView';
 import { KidsAcademyView } from './components/KidsAcademyView';
+import { KidsProphetsView } from './components/KidsProphetsView';
+import { KidsHubFolderView } from './components/KidsHubFolderView';
 import { MushafTeacherView } from './components/MushafTeacherView';
 import {
   WorshipSettingsModal,
@@ -106,8 +108,10 @@ export type AppScreenPhase =
   | 'home'
   | 'ghareeb_tab'
   | 'quran_radio'
+  | 'kids_folder'
   | 'kids_tafsir'
   | 'kids_academy'
+  | 'kids_prophets'
   | 'mushaf_teacher'
   | 'qibla'
   | 'mushaf'
@@ -965,8 +969,7 @@ export function App() {
           onOpenPrayerCalendar={() => setAppPhase('calendar')}
           onOpenNearbyMosques={() => setAppPhase('mosques')}
           onOpenQuranRadio={() => setAppPhase('quran_radio')}
-          onOpenKidsTafsir={() => setAppPhase('kids_tafsir')}
-          onOpenKidsAcademy={() => setAppPhase('kids_academy')}
+          onOpenKidsFolder={() => setAppPhase('kids_folder')}
           onOpenMushafTeacher={() => setAppPhase('mushaf_teacher')}
           onSelectBook={handleSelectBookFromDashboard}
           onOpenAppearance={() => setAppearanceOpen(true)}
@@ -985,14 +988,29 @@ export function App() {
         <QuranRadioView onBack={() => setAppPhase('home')} />
       )}
 
-      {/* 2B-3. Islamic Kids Channel — Interactive Video Tafsir Book («إسلاميات الأطفال») */}
-      {appPhase === 'kids_tafsir' && (
-        <KidsTafsirBookView onBack={() => setAppPhase('home')} />
+      {/* 2B-3. Unified Kids Islamic World Folder («عالم الطفل المسلم») */}
+      {appPhase === 'kids_folder' && (
+        <KidsHubFolderView
+          onBackHome={() => setAppPhase('home')}
+          onOpenKidsTafsir={() => setAppPhase('kids_tafsir')}
+          onOpenKidsAcademy={() => setAppPhase('kids_academy')}
+          onOpenKidsProphets={() => setAppPhase('kids_prophets')}
+        />
       )}
 
-      {/* 2B-4. Kids Islamic Academy — 30 YouTube Videos for Wudu, Prayer & Manners */}
+      {/* 2B-3a. Islamic Kids Channel — Interactive Video Tafsir Book */}
+      {appPhase === 'kids_tafsir' && (
+        <KidsTafsirBookView onBack={() => setAppPhase('kids_folder')} />
+      )}
+
+      {/* 2B-3b. Kids Islamic Academy — 30 YouTube Videos for Wudu, Prayer & Manners */}
       {appPhase === 'kids_academy' && (
-        <KidsAcademyView onBack={() => setAppPhase('home')} />
+        <KidsAcademyView onBack={() => setAppPhase('kids_folder')} />
+      )}
+
+      {/* 2B-3c. Kids Prophets Stories — 16 YouTube Videos with List & Next/Prev */}
+      {appPhase === 'kids_prophets' && (
+        <KidsProphetsView onBackToFolder={() => setAppPhase('kids_folder')} />
       )}
 
       {/* 2B-5. Al-Mushaf Al-Muallim — Sheikh Mahmoud Khalil Al-Husary Memorization Teacher */}

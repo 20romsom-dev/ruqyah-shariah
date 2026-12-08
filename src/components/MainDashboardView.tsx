@@ -48,8 +48,7 @@ interface MainDashboardViewProps {
   onOpenPrayerCalendar: () => void;
   onOpenNearbyMosques: () => void;
   onOpenQuranRadio: () => void;
-  onOpenKidsTafsir: () => void;
-  onOpenKidsAcademy: () => void;
+  onOpenKidsFolder: () => void;
   onOpenMushafTeacher: () => void;
   onSelectBook: (bookId: LibraryBookId) => void;
   onOpenAppearance: () => void;
@@ -72,8 +71,7 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
   onOpenPrayerCalendar,
   onOpenNearbyMosques,
   onOpenQuranRadio,
-  onOpenKidsTafsir,
-  onOpenKidsAcademy,
+  onOpenKidsFolder,
   onOpenMushafTeacher,
   onSelectBook,
   onOpenAppearance,
@@ -392,15 +390,15 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
 
             <button
               type="button"
-              id="btn-quick-icon-kids-academy"
+              id="btn-quick-icon-kids-folder"
               className="quick-lib-icon-tile"
               onClick={() => {
                 soundEngine.playPageFlip('next', true);
-                onOpenKidsAcademy();
+                onOpenKidsFolder();
               }}
             >
-              <img src="/art/icon-kids-academy.webp" alt="تعليم الصلاة والوضوء للأطفال" />
-              <span>تَعْلِيمُ الصَّلَاةِ وَالوُضُوء</span>
+              <img src="/art/icon-kids-folder.webp" alt="عالم الطفل المسلم" />
+              <span>عَالَمُ الطِّفْلِ المُسْلِم</span>
             </button>
 
             <button
@@ -414,19 +412,6 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
             >
               <img src="/art/icon-quran-radio.webp" alt="إذاعة القرآن الكريم" />
               <span>إِذَاعَةُ القُرْآن</span>
-            </button>
-
-            <button
-              type="button"
-              id="btn-quick-icon-kids-tafsir"
-              className="quick-lib-icon-tile"
-              onClick={() => {
-                soundEngine.playPageFlip('next', true);
-                onOpenKidsTafsir();
-              }}
-            >
-              <img src="/art/cover-kids-tafsir.webp" alt="إسلاميات الأطفال" />
-              <span>إِسْلَامِيَّاتُ الأَطْفَال</span>
             </button>
 
             <button
@@ -509,24 +494,24 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({
           <div className="islam-now-featured-grid">
             <button
               type="button"
-              id="btn-dashboard-kids-tafsir"
+              id="btn-dashboard-kids-folder"
               className="islam-now-feature-card is-kids-card"
               onClick={() => {
                 soundEngine.playPageFlip('next', true);
-                onOpenKidsTafsir();
+                onOpenKidsFolder();
               }}
             >
               <div className="feature-card-art">
-                <img src="/art/cover-kids-tafsir.webp" alt="إسلاميات الأطفال — تفسير جزء عمّ" />
+                <img src="/art/icon-kids-folder.webp" alt="مجلد عالم الطفل المسلم" />
               </div>
               <div className="feature-card-copy">
                 <span className="feature-card-pill">
-                  <Sparkles size={12} /> قناة إسلاميات الأطفال • {KIDS_TAFSIR_CHAPTERS.length} فيديو مدمج
+                  <Sparkles size={12} /> مجلّد عالم الطفل • ٣ أقسام ({KIDS_TAFSIR_CHAPTERS.length} تفسير + ٣٠ درس + ١٦ قصة)
                 </span>
-                <h3>كتاب تفسير جزء عمّ للأطفال</h3>
-                <p>كتاب تفاعلي بتقليب الصفحات وموشن جرافيك — كل صفحة تضم فيديو تفسير السورة ودرسها المبسط.</p>
+                <h3>عالم الطفل المسلم (القرآن والصلاة والأنبياء)</h3>
+                <p>مجلّد واحد يجمع تفسير جزء عمّ المدمج، تعليم الصلاة والوضوء والآداب، وقصص الأنبياء للأطفال.</p>
                 <span className="feature-card-cta">
-                  <BookOpen size={14} /> افتح كتاب التفسير
+                  <BookOpen size={14} /> افتح مجلّد الأطفال
                 </span>
               </div>
             </button>
